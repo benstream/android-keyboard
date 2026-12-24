@@ -447,8 +447,10 @@ class KeyboardState(private val switchActions: SwitchActions) {
             // Return back to main layout if on symbols, and space or enter was pressed
             Constants.CODE_SPACE, Constants.CODE_ENTER -> {
                 if(symbolKeyState.isReleasing
-                    && currentLayout.page == KeyboardLayoutPage.Base
                     && currentLayout.kind == KeyboardLayoutKind.Symbols
+                    && (currentLayout.page == KeyboardLayoutPage.Base
+                        || (currentLayoutSet == "swiftkey_parity"
+                            && currentLayout.page == KeyboardLayoutPage.Shifted))
                 ) {
                     setAlphabetLayout(autoCapsFlags)
                 }

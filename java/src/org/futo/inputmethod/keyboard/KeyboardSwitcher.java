@@ -234,6 +234,8 @@ public final class KeyboardSwitcher implements SwitchActions {
         keyboardView.setKeyboard(newKeyboard);
         if (newKeyboard.mId.mElement.getKind() == KeyboardLayoutKind.Symbols) {
             mLatinIMELegacy.getLatinIME().getImeManager().setNeutralSuggestionStrip();
+        } else if (oldKeyboard != null && oldKeyboard.mId.mElement.getKind() == KeyboardLayoutKind.Symbols) {
+            mLatinIMELegacy.getLatinIME().getImeManager().refreshSuggestionStrip();
         }
         SwipeDecoderDictionary.updateKeyboard(newKeyboard);
         keyboardView.updateStateHint(mStateHint);

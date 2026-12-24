@@ -110,7 +110,7 @@ object LayoutManager {
         ensureInitialized()
         return getAllLayoutPaths(context.assets).map {
             it.split("/").last().split(".yaml").first()
-        }.filter { it != "names" }
+        }.filter { it != "names" && !it.startsWith("swiftkey_symbols") }
     }
 
     private val unexceptionalLocales = mutableSetOf<Locale>()
