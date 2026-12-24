@@ -68,6 +68,45 @@ class ClipboardShortcutSuggestionsTest {
     }
 
     @Test
+    fun applyToSuggestedWordsKeepsOneSpaceClipOutOfAutocorrect() {
+        ClipboardShortcutSuggestions.updateShortcuts(mapOf("ben" to "Ben Smith"))
+        val typed = wordInfo("ben", SuggestedWordInfo.KIND_TYPED)
+        val correction = wordInfo("Ben", SuggestedWordInfo.KIND_CORRECTION)
+        val original = SuggestedWords(
+            arrayListOf(typed, correction),
+            null,
+            typed,
+            false,
+            true,
+            false,
+            SuggestedWords.INPUT_STYLE_TYPING,
+            SuggestedWords.NOT_A_SEQUENCE_NUMBER
+        )
+
+        val result = ClipboardShortcutSuggestions.applyToSuggestedWords(original, "ben")
+
+        assertEquals(false, result.mWillAutoCorrect)
+        val shortcut = result.mSuggestedWordInfoList[1]
+        assertEquals("Ben Smith", shortcut.mWord)
+        assertEquals(SuggestedWordInfo.KIND_CLIPBOARD_SHORTCUT, shortcut.getKind())
+        assertEquals(SuggestedWordInfo.KIND_CLIPBOARD_SHORTCUT, shortcut.mKindAndFlags)
+    }
+
+    @Test
+    fun applyToSuggestedWordsPreservesClipTextForCapitalizedTypedWord() {
+        ClipboardShortcutSuggestions.updateShortcuts(mapOf("addr" to "addr@example.com"))
+        for (typedWord in listOf("Addr", "ADDR")) {
+            val typed = wordInfo(typedWord, SuggestedWordInfo.KIND_TYPED)
+            val original = suggestedWords(typed)
+
+            val result = ClipboardShortcutSuggestions.applyToSuggestedWords(original, typedWord)
+
+            assertEquals("addr@example.com", result.mSuggestedWordInfoList[1].mWord)
+            assertEquals(SuggestedWordInfo.KIND_CLIPBOARD_SHORTCUT, result.mSuggestedWordInfoList[1].getKind())
+        }
+    }
+
+    @Test
     fun applyToSuggestedWordsLeavesWordsUnchangedWithoutShortcut() {
         ClipboardShortcutSuggestions.updateShortcuts(mapOf("addr" to "123 Main Street"))
         val original = suggestedWords(wordInfo("hello", SuggestedWordInfo.KIND_TYPED))

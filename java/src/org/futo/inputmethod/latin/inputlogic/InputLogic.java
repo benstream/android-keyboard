@@ -54,7 +54,6 @@ import org.futo.inputmethod.latin.settings.SettingsValuesForSuggestion;
 import org.futo.inputmethod.latin.settings.SpacingAndPunctuations;
 import org.futo.inputmethod.latin.suggestions.SuggestionStripViewAccessor;
 import org.futo.inputmethod.latin.uix.actions.BugViewerKt;
-import org.futo.inputmethod.latin.uix.actions.clipboard.ClipboardShortcutSuggestions;
 import org.futo.inputmethod.latin.utils.InputTypeUtils;
 import org.futo.inputmethod.latin.utils.RecapitalizeStatus;
 import org.futo.inputmethod.latin.utils.StatsUtils;
@@ -404,12 +403,13 @@ public final class InputLogic {
     /** Only used when automatic spaces is set to NONE */
     private void insertSuggestionAndKeepComposing(final SettingsValues settingsValues,
                                                   final String word,
-                                                  final boolean updateSuggestions) {
+                                                  final boolean updateSuggestions,
+                                                  final boolean learn) {
         final boolean needToUpdateSuggestionStrip = updateSuggestions && word != mWordComposer.getTypedWord();
 
         if(word.indexOf(' ') != -1 || mWordComposer.isBatchMode()) {
             commitChosenWord(settingsValues, word, LastComposedWord.COMMIT_TYPE_MANUAL_PICK,
-                    LastComposedWord.NOT_A_SEPARATOR, 1, true);
+                    LastComposedWord.NOT_A_SEPARATOR, 1, learn);
             mLastComposedWord.deactivate();
             resetComposingWord(settingsValues, false);
         } else {
@@ -503,7 +503,8 @@ public final class InputLogic {
         // The logic for no auto-spaces is a little different, we need to stay in composing
         // state. If the suggestion has spaces in it, then we have to compose the final word.
         if(settingsValues.mAltSpacesMode == Settings.SPACES_MODE_NONE) {
-            insertSuggestionAndKeepComposing(settingsValues, suggestion, true);
+            insertSuggestionAndKeepComposing(settingsValues, suggestion, true,
+                    !suggestionInfo.isKindOf(SuggestedWordInfo.KIND_CLIPBOARD_SHORTCUT));
             mConnection.endBatchEdit();
             return inputTransaction;
         }
@@ -2891,10 +2892,6 @@ public final class InputLogic {
             final int sequenceNumber, final OnGetSuggestedWordsCallback callback) {
         mWordComposer.adviseCapitalizedModeBeforeFetchingSuggestions(
                 getActualCapsMode(settingsValues, keyboardShiftMode));
-        final String typedWord = mWordComposer.getTypedWord();
-        final OnGetSuggestedWordsCallback wrappedCallback = suggestedWords ->
-                callback.onGetSuggestedWords(
-                        ClipboardShortcutSuggestions.applyToSuggestedWords(suggestedWords, typedWord));
         mSuggest.getSuggestedWords(mWordComposer,
                 getNgramContextFromNthPreviousWordForSuggestion(
                         settingsValues.mSpacingAndPunctuations,
@@ -2908,7 +2905,7 @@ public final class InputLogic {
                     settingsValues.mTransformerPredictionEnabled
                 ),
                 settingsValues.mAutoCorrectionEnabledPerUserSettings,
-                inputStyle, sequenceNumber, wrappedCallback);
+                inputStyle, sequenceNumber, callback);
     }
 
     /**

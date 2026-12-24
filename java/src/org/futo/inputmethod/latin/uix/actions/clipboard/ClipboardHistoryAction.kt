@@ -31,7 +31,9 @@ import androidx.compose.foundation.layout.requiredHeightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -101,6 +103,7 @@ import org.futo.inputmethod.latin.R
 import org.futo.inputmethod.latin.common.Constants
 import org.futo.inputmethod.latin.uix.Action
 import org.futo.inputmethod.latin.uix.ActionHeaderSearch
+import org.futo.inputmethod.latin.uix.ActionTextEditor
 import org.futo.inputmethod.latin.uix.ActionWindow
 import org.futo.inputmethod.latin.uix.DialogRequestItem
 import org.futo.inputmethod.latin.uix.IncognitoMode
@@ -108,7 +111,6 @@ import org.futo.inputmethod.latin.uix.PersistentActionState
 import org.futo.inputmethod.latin.uix.PersistentStateInitialization
 import org.futo.inputmethod.latin.uix.QuickClip
 import org.futo.inputmethod.latin.uix.SettingsKey
-import org.futo.inputmethod.latin.uix.SettingsTextEdit
 import org.futo.inputmethod.latin.uix.actions.BugInfo
 import org.futo.inputmethod.latin.uix.actions.BugViewerAction
 import org.futo.inputmethod.latin.uix.actions.BugViewerState
@@ -258,7 +260,7 @@ object ClipboardThumbCache {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ClipboardEntryView(modifier: Modifier, clipboardEntry: ClipboardEntry, onPaste: (ClipboardEntry) -> Unit, onRemove: (ClipboardEntry) -> Unit, onPin: (ClipboardEntry) -> Unit, bitmapOverride: ImageBitmap? = null, onSetShortcut: (ClipboardEntry) -> Unit = {}, onMoveUp: (ClipboardEntry) -> Unit = {}, onMoveDown: (ClipboardEntry) -> Unit = {}, canMoveUp: Boolean = false, canMoveDown: Boolean = false) {
+fun ClipboardEntryView(modifier: Modifier, clipboardEntry: ClipboardEntry, onPaste: (ClipboardEntry) -> Unit, onRemove: (ClipboardEntry) -> Unit, onPin: (ClipboardEntry) -> Unit, bitmapOverride: ImageBitmap? = null, onSetShortcut: (ClipboardEntry) -> Unit = {}, onMoveUp: (ClipboardEntry) -> Unit = {}, onMoveDown: (ClipboardEntry) -> Unit = {}, canMoveUp: Boolean = false, canMoveDown: Boolean = false, showShortcutButton: Boolean = true) {
     val context = LocalContext.current
 
     val bitmap = remember(clipboardEntry) {
@@ -369,7 +371,7 @@ fun ClipboardEntryView(modifier: Modifier, clipboardEntry: ClipboardEntry, onPas
                     )
                 }
 
-                if(clipboardEntry.text != null) {
+                if(clipboardEntry.text != null && showShortcutButton) {
                     IconButton(onClick = {
                         onSetShortcut(clipboardEntry)
                     }, modifier = Modifier.size(24.dp)) {
@@ -529,36 +531,50 @@ fun ClipboardShortcutDialog(entry: ClipboardEntry, onDismiss: () -> Unit, onConf
                     onClick = {}
                 )
         ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    stringResource(R.string.action_clipboard_manager_shortcut_dialog_title),
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Text(
-                    stringResource(
-                        R.string.action_clipboard_manager_shortcut_dialog_text,
-                        sanitizeClipboardText(entry.text ?: "", 64)
-                    ),
-                    style = Typography.SmallMl
-                )
-                SettingsTextEdit(
-                    shortcut,
-                    placeholder = stringResource(R.string.action_clipboard_manager_shortcut_dialog_hint),
-                    autocorrect = false,
-                    error = shortcutError
-                )
-                if (shortcutError) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Text(
-                        stringResource(R.string.action_clipboard_manager_shortcut_dialog_single_word_error),
+                        stringResource(R.string.action_clipboard_manager_shortcut_dialog_title),
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        stringResource(
+                            R.string.action_clipboard_manager_shortcut_dialog_text,
+                            sanitizeClipboardText(entry.text ?: "", 64)
+                        ),
+                        style = Typography.SmallMl
+                    )
+                    ActionTextEditor(
+                        text = shortcut,
+                        placeholder = stringResource(R.string.action_clipboard_manager_shortcut_dialog_hint),
+                        autocorrect = false,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        onEnter = {
+                            val value = shortcut.value.trim()
+                            if (!value.any { it.isWhitespace() }) onConfirm(value)
+                        }
+                    )
+                    if (shortcutError) {
+                        Text(
+                            stringResource(R.string.action_clipboard_manager_shortcut_dialog_single_word_error),
+                            style = Typography.SmallMl,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                    Text(
+                        stringResource(R.string.action_clipboard_manager_shortcut_dialog_explanation),
                         style = Typography.SmallMl,
-                        color = MaterialTheme.colorScheme.error
+                        color = MaterialTheme.colorScheme.outline
                     )
                 }
-                Text(
-                    stringResource(R.string.action_clipboard_manager_shortcut_dialog_explanation),
-                    style = Typography.SmallMl,
-                    color = MaterialTheme.colorScheme.outline
-                )
+                Spacer(Modifier.height(8.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     if (entry.shortcut != null) {
                         TextButton(onClick = { onConfirm(null) }) {
@@ -701,9 +717,8 @@ class ClipboardHistoryManager(val context: Context, val coroutineScope: Lifecycl
                 tempFile.delete()
             }
 
-            val isAlreadyPinned = clipboardHistory.firstOrNull {
-                it.backingFile == finalFile.name && it.pinned
-            }?.pinned == true
+            val existingIndex = clipboardHistory.indexOfFirst { it.backingFile == finalFile.name }
+            val isAlreadyPinned = existingIndex >= 0 && clipboardHistory[existingIndex].pinned
 
             clipboardHistory.removeAll { it.backingFile == finalFile.name }
 
@@ -716,7 +731,11 @@ class ClipboardHistoryManager(val context: Context, val coroutineScope: Lifecycl
                 sizeMb = totalBytes / (1024f * 1024f),
                 mimeTypes = listOf(targetMime)
             )
-            clipboardHistory.add(newEntry)
+            if (isAlreadyPinned && existingIndex >= 0) {
+                clipboardHistory.add(existingIndex.coerceAtMost(clipboardHistory.size), newEntry)
+            } else {
+                clipboardHistory.add(newEntry)
+            }
         }catch(e: Exception) {
             throwIfDebug(e)
         } finally {
@@ -771,7 +790,8 @@ class ClipboardHistoryManager(val context: Context, val coroutineScope: Lifecycl
                 if(isSensitive && !canSaveSensitive) return
 
                 if(text != null) {
-                    val existing = clipboardHistory.firstOrNull { it.text != null && it.text == text }
+                    val existingIndex = clipboardHistory.indexOfFirst { it.text != null && it.text == text }
+                    val existing = if (existingIndex >= 0) clipboardHistory[existingIndex] else null
                     val isAlreadyPinned = existing?.pinned == true
                     val existingShortcut = existing?.shortcut
 
@@ -785,7 +805,11 @@ class ClipboardHistoryManager(val context: Context, val coroutineScope: Lifecycl
                         mimeTypes = mimeTypes,
                         shortcut = existingShortcut
                     )
-                    clipboardHistory.add(newEntry)
+                    if (isAlreadyPinned && existingIndex >= 0) {
+                        clipboardHistory.add(existingIndex.coerceAtMost(clipboardHistory.size), newEntry)
+                    } else {
+                        clipboardHistory.add(newEntry)
+                    }
                     updateShortcutSuggestions()
 
                     saveClipboard()
@@ -832,9 +856,8 @@ class ClipboardHistoryManager(val context: Context, val coroutineScope: Lifecycl
         val numItemsToKeep = context.getSetting(ClipboardHistoryItemsToKeep)
         val megabytesToKeep = context.getSetting(ClipboardHistoryUnpinnedFileMbToKeep)
         val minimumTimestamp = System.currentTimeMillis() - (numHoursToKeep * 60L * 60L * 1000L)
-        clipboardHistory.removeAll {
-            (!it.pinned) && (it.timestamp < minimumTimestamp)
-        }
+        val entriesToPruneByAge = clipboardEntriesToPruneByAge(clipboardHistory, minimumTimestamp)
+        entriesToPruneByAge.forEach { clipboardHistory.remove(it) }
 
         // Remove duplicates of entries, if any appeared
         // Duplicates will have same timestamp, same text, etc
@@ -844,17 +867,8 @@ class ClipboardHistoryManager(val context: Context, val coroutineScope: Lifecycl
             clipboardHistory.addAll(set)
         }
 
-        val maxItems = numItemsToKeep
-        val numUnpinnedItems = clipboardHistory.filter { !it.pinned }.size
-
-        val numItemsToRemove = numUnpinnedItems - maxItems
-        if(numItemsToRemove > 0) {
-            for(i in 0 until numItemsToRemove) {
-                val idx = clipboardHistory.indexOfFirst { !it.pinned }
-                if(idx == -1) break
-                clipboardHistory.removeAt(idx)
-            }
-        }
+        val entriesToPruneByCount = clipboardEntriesToPruneByCount(clipboardHistory, numItemsToKeep)
+        entriesToPruneByCount.forEach { clipboardHistory.remove(it) }
 
         // Remove entries with nonexistent files
         clipboardHistory.removeAll {
@@ -1205,6 +1219,7 @@ val ClipboardHistoryAction = Action(
     windowImpl = { manager, persistent ->
         val searching = mutableStateOf(false)
         val searchText = mutableStateOf("")
+        val shortcutEntry = mutableStateOf<ClipboardEntry?>(null)
         val unlocked = !manager.isDeviceLocked()
         val clipboardHistoryManager = persistent as ClipboardHistoryManager
 
@@ -1235,6 +1250,7 @@ val ClipboardHistoryAction = Action(
                     && !clipboardHistoryManager.clipboardIOFailure.value
                 ) {
                     IconButton(onClick = {
+                        shortcutEntry.value = null
                         searching.value = true
                     }) {
                         Icon(
@@ -1302,7 +1318,6 @@ val ClipboardHistoryAction = Action(
                 val context = LocalContext.current
                 val resources = LocalResources.current
                 val clipboardHistory = useDataStore(ClipboardHistoryEnabled, blocking = true)
-                val shortcutEntry = remember { mutableStateOf<ClipboardEntry?>(null) }
                 if(!unlocked) {
                     ScrollableList {
                         PaymentSurface(isPrimary = true) {
@@ -1355,9 +1370,12 @@ val ClipboardHistoryAction = Action(
                     ScrollableList {
                         PaymentSurface(isPrimary = true) {
                             PaymentSurfaceHeading(title = stringResource(R.string.action_clipboard_manager_error_clipboard_history_disabled_title))
-                            ParagraphText(stringResource(R.string.action_clipboard_manager_error_clipboard_history_disabled_text_v3,
+                            val hoursToKeep = context.getSetting(ClipboardHistoryTimeToKeep)
+                            ParagraphText(resources.getQuantityString(
+                                    R.plurals.action_clipboard_manager_error_clipboard_history_disabled_text_v3,
+                                    hoursToKeep,
                                     context.getSetting(ClipboardHistoryItemsToKeep),
-                                    context.getSetting(ClipboardHistoryTimeToKeep)
+                                    hoursToKeep
                                 )
                             )
                             Button(onClick = {
@@ -1459,6 +1477,7 @@ val ClipboardHistoryAction = Action(
                                     onSetShortcut = {
                                         shortcutEntry.value = it
                                     },
+                                    showShortcutButton = !searching.value,
                                     onPaste = {
                                         if(it.text != null) {
                                             manager.typeText(it.text)

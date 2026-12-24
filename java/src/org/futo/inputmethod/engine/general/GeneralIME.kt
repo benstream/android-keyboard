@@ -43,6 +43,7 @@ import org.futo.inputmethod.latin.inputlogic.InputLogic
 import org.futo.inputmethod.latin.settings.Settings
 import org.futo.inputmethod.latin.suggestions.SuggestionStripViewAccessor
 import org.futo.inputmethod.latin.uix.SettingsKey
+import org.futo.inputmethod.latin.uix.actions.clipboard.ClipboardShortcutSuggestions
 import org.futo.inputmethod.latin.uix.actions.throwIfDebug
 import org.futo.inputmethod.latin.uix.getSetting
 import org.futo.inputmethod.latin.uix.isDirectBootUnlocked
@@ -463,9 +464,16 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
 
     var updateSuggestionJob: Job? = null
     var lmUpdateJob: Job? = null
+    private fun applyClipboardShortcuts(words: SuggestedWords, inputStyle: Int, typedWord: String): SuggestedWords {
+        if (inputStyle == SuggestedWords.INPUT_STYLE_TAIL_BATCH
+            || inputStyle == SuggestedWords.INPUT_STYLE_UPDATE_BATCH) return words
+        return ClipboardShortcutSuggestions.applyToSuggestedWords(words, typedWord)
+    }
+
     private suspend fun updateSuggestionsDictionaryInternal(inputStyle: Int, sequenceNumber: Int) {
         // This method returns null for us if LM is disabled
         val predictionInputValues = languageModelFacilitator.makePredictionInputValues(inputStyle)
+        val typedWord = inputLogic.mWordComposer.getTypedWord()
 
         var dictResult: SuggestedWords? = null
         var lmResult: ArrayList<SuggestedWordInfo>? = null
@@ -508,18 +516,18 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
                     lmResult
                 )
                 if(processed != null) {
-                    onGetSuggestedWords(processed, inputStyle, sequenceNumber)
+                    onGetSuggestedWords(applyClipboardShortcuts(processed, inputStyle, typedWord), inputStyle, sequenceNumber)
                 } else {
                     throwIfDebug(IllegalStateException(
                         "The processAndMergeSuggestions method should not typically return null"
                     ))
 
-                    onGetSuggestedWords(dictResult, inputStyle, sequenceNumber)
+                    onGetSuggestedWords(applyClipboardShortcuts(dictResult!!, inputStyle, typedWord), inputStyle, sequenceNumber)
                 }
             }
 
             dictResult != null -> {
-                onGetSuggestedWords(dictResult, inputStyle, sequenceNumber)
+                onGetSuggestedWords(applyClipboardShortcuts(dictResult!!, inputStyle, typedWord), inputStyle, sequenceNumber)
             }
 
             // Note: we don't support LM results but not dict

@@ -100,7 +100,10 @@
     <string name="action_clipboard_manager_delete_corrupted_clipboard_button">Delete</string>
     <string name="action_clipboard_manager_error_clipboard_history_disabled_title">Clipboard History Inactive</string>
     <string name="action_clipboard_manager_error_clipboard_history_disabled_text_v2">To save clipboard items, you can enable clipboard history. This will keep up to <xliff:g id="numItems" example="25">%1$s</xliff:g> items for <xliff:g id="numDays" example="3">%2$s</xliff:g> days (pinned items are exempt). You can configure this in settings.</string>
-    <string name="action_clipboard_manager_error_clipboard_history_disabled_text_v3">To save clipboard items, you can enable clipboard history. This will keep up to <xliff:g id="numItems" example="25">%1$s</xliff:g> items for <xliff:g id="numHours" example="1">%2$s</xliff:g> hours (pinned items are exempt). You can configure this in settings.</string>
+    <plurals name="action_clipboard_manager_error_clipboard_history_disabled_text_v3">
+        <item quantity="one">To save clipboard items, you can enable clipboard history. This will keep up to <xliff:g id="numItems" example="25">%1$s</xliff:g> items for <xliff:g id="numHours" example="1">%2$s</xliff:g> hour (pinned items are exempt). You can configure this in settings.</item>
+        <item quantity="other">To save clipboard items, you can enable clipboard history. This will keep up to <xliff:g id="numItems" example="25">%1$s</xliff:g> items for <xliff:g id="numHours" example="1">%2$s</xliff:g> hours (pinned items are exempt). You can configure this in settings.</item>
+    </plurals>
     <string name="action_clipboard_manager_enable_clipboard_history_button">Enable Clipboard History</string>
     <!-- This message is shown when we're typing in a text field does not support image insertion ("app" refers to the external app that is providing the text field) -->
     <string name="action_clipboard_manager_error_app_image_insertion_unsupported">App does not support image insertion</string>
