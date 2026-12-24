@@ -31,9 +31,7 @@ import androidx.compose.foundation.layout.requiredHeightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -68,6 +66,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
@@ -523,7 +522,7 @@ fun ClipboardShortcutDialog(entry: ClipboardEntry, onDismiss: () -> Unit, onConf
             shape = RoundedCornerShape(16.dp),
             tonalElevation = 6.dp,
             modifier = Modifier
-                .padding(16.dp)
+                .padding(4.dp)
                 .fillMaxWidth()
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -531,50 +530,33 @@ fun ClipboardShortcutDialog(entry: ClipboardEntry, onDismiss: () -> Unit, onConf
                     onClick = {}
                 )
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Column(
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        stringResource(R.string.action_clipboard_manager_shortcut_dialog_title),
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text(
+            Column(modifier = Modifier.padding(8.dp)) {
+                Text(
+                    if (shortcutError) {
+                        stringResource(R.string.action_clipboard_manager_shortcut_dialog_single_word_error)
+                    } else {
                         stringResource(
                             R.string.action_clipboard_manager_shortcut_dialog_text,
                             sanitizeClipboardText(entry.text ?: "", 64)
-                        ),
-                        style = Typography.SmallMl
-                    )
-                    ActionTextEditor(
-                        text = shortcut,
-                        placeholder = stringResource(R.string.action_clipboard_manager_shortcut_dialog_hint),
-                        autocorrect = false,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp),
-                        onEnter = {
-                            val value = shortcut.value.trim()
-                            if (!value.any { it.isWhitespace() }) onConfirm(value)
-                        }
-                    )
-                    if (shortcutError) {
-                        Text(
-                            stringResource(R.string.action_clipboard_manager_shortcut_dialog_single_word_error),
-                            style = Typography.SmallMl,
-                            color = MaterialTheme.colorScheme.error
                         )
+                    },
+                    style = Typography.Small,
+                    color = if (shortcutError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                ActionTextEditor(
+                    text = shortcut,
+                    placeholder = stringResource(R.string.action_clipboard_manager_shortcut_dialog_hint),
+                    autocorrect = false,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    onEnter = {
+                        val value = shortcut.value.trim()
+                        if (!value.any { it.isWhitespace() }) onConfirm(value)
                     }
-                    Text(
-                        stringResource(R.string.action_clipboard_manager_shortcut_dialog_explanation),
-                        style = Typography.SmallMl,
-                        color = MaterialTheme.colorScheme.outline
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
+                )
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     if (entry.shortcut != null) {
                         TextButton(onClick = { onConfirm(null) }) {
