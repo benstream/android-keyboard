@@ -25,6 +25,8 @@ data class Mappings(
     val languages: Map<String, List<String>>
 )
 
+const val SWIFTKEY_LAYOUT_ID = "swiftkey_parity"
+
 object LayoutManager {
     private var layoutsById: Map<String, LazyKeyboard>? = null
     private var localeToLayoutsMappings: Map<Locale, List<String>>? = null
@@ -41,7 +43,9 @@ object LayoutManager {
     }
 
     private fun getAllLayoutPaths(assetManager: AssetManager): List<String> {
-        return listFilesRecursively(assetManager, "layouts").filter {
+        val paths = listFilesRecursively(assetManager, "layouts") +
+                listFilesRecursively(assetManager, "swiftkey")
+        return paths.filter {
             (it.endsWith(".yml") || it.endsWith(".yaml")) && it != "layouts/mapping.yaml"
         }
     }
@@ -53,6 +57,12 @@ object LayoutManager {
 
         localeToLayoutsMappings = parseMappings(context, "layouts/mapping.yaml").languages.mapKeys {
             localeFromString(it.key)
+        }.mapValues { (locale, layouts) ->
+            if (locale.language == "en" && locale.script.isEmpty() && !layouts.contains(SWIFTKEY_LAYOUT_ID)) {
+                listOf(SWIFTKEY_LAYOUT_ID) + layouts
+            } else {
+                layouts
+            }
         }
 
         localeNames = parseNames(context, "layouts/names.yaml").mapKeys {

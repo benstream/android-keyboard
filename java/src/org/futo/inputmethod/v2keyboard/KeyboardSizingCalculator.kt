@@ -230,7 +230,7 @@ fun getDefaultSettingForKind(kind: KeyboardSizeSettingKind, context: Context): S
         KeyboardSizeSettingKind.Portrait -> SavedKeyboardSizingSettings(
             currentMode = KeyboardMode.Regular,
             heightMultiplier = 1.0f * oldHeightMultiplier * portraitDeviceSizeHeightMultiplier,
-            paddingDp = DpRect(2.dp + extraSidePadding, 4.dp, 2.dp + extraSidePadding, 10.dp + oldBottomOffset),
+            paddingDp = DpRect(0.dp + extraSidePadding, 0.dp, 0.dp + extraSidePadding, 0.dp + oldBottomOffset),
             splitPaddingDp = DpRect(2.dp, 4.dp, 2.dp, 10.dp + oldBottomOffset),
             splitWidthFraction = portraitSplitWidthFraction,
             oneHandedDirection = OneHandedDirection.Right,
@@ -462,9 +462,6 @@ class KeyboardSizingCalculator(val context: Context, val uixManager: UixManager)
             KeyboardMode.Floating -> dp(Rect(8,8,8,8))
         }
 
-        val singularRowHeight = ((ResourceUtils.getDefaultKeyboardHeight(context.resources) + heightAddition - padding.bottom) / 4.0) *
-                savedSettings.heightMultiplier.guardNaN(1.0f)
-
         val numRows = 4.0 +
                 ((effectiveRowCount - 5) / 2.0).coerceAtLeast(0.0) +
                 when { // Number row height
@@ -487,7 +484,26 @@ class KeyboardSizingCalculator(val context: Context, val uixManager: UixManager)
                     else -> 0.0
                 }
 
-        val recommendedHeight = numRows * singularRowHeight + padding.bottom
+        val singularRowHeight: Double
+        val recommendedHeight: Double
+        if (layout.id == SWIFTKEY_LAYOUT_ID) {
+            val rowHeightPx = dp(56.0f) * savedSettings.heightMultiplier.guardNaN(1.0f)
+            singularRowHeight = rowHeightPx.toDouble()
+            val activeRows = effectiveRows.filter { row ->
+                if (!row.isNumberRow) true
+                else when (layout.numberRowMode) {
+                    NumberRowMode.AlwaysEnabled -> true
+                    NumberRowMode.AlwaysDisabled -> false
+                    NumberRowMode.UserConfigurable -> settings.mIsNumberRowEnabled
+                }
+            }
+            val totalRowsHeight = activeRows.sumOf { it.rowHeight.guardNaN(1.0) } * rowHeightPx
+            recommendedHeight = totalRowsHeight + heightAddition + padding.bottom
+        } else {
+            singularRowHeight = ((ResourceUtils.getDefaultKeyboardHeight(context.resources) + heightAddition - padding.bottom) / 4.0) *
+                    savedSettings.heightMultiplier.guardNaN(1.0f)
+            recommendedHeight = numRows * singularRowHeight + padding.bottom
+        }
 
         val foldState = foldStateProvider.foldState.feature
 
@@ -574,18 +590,11 @@ class KeyboardSizingCalculator(val context: Context, val uixManager: UixManager)
     }
 
     fun calculateGap(): Float {
-        val displayMetrics = context.resources.displayMetrics
-
-        val widthDp = displayMetrics.widthPixels / displayMetrics.density
-        val heightDp = displayMetrics.heightPixels / displayMetrics.density
-
-        val minDp = Math.min(widthDp, heightDp)
-
-        return (minDp / 100.0f).coerceIn(3.0f, 6.0f)
+        return 6.0f
     }
 
     fun calculateSuggestionBarHeightDp(): Float {
-        return 40.0f
+        return 49.0f
     }
 
     fun calculateTotalActionBarHeightPx(): Int =

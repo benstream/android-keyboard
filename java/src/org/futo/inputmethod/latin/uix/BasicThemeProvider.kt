@@ -352,9 +352,10 @@ class BasicThemeProvider(val context: Context, val colorScheme: KeyboardColorSch
 
         val onKeyColorHalf = Color(onKeyColor).copy(alpha = 0.5f).toArgb()
         val onKeyColorThird = Color(onKeyColor).copy(alpha = 0.33f).toArgb()
+        val legacyHintColor = colorScheme.hintColor?.toArgb() ?: onKeyColorHalf
 
-        val enterKeyBackground = if(expertMode) { functionalKeyColor } else { primary }
-        val enterKeyForeground = if(expertMode) { onBackgroundThird } else { onPrimary }
+        val enterKeyBackground = if(expertMode || advanced.enterKeyUsesKeyColor) { functionalKeyColor } else { primary }
+        val enterKeyForeground = if(expertMode) { onBackgroundThird } else if(advanced.enterKeyUsesKeyColor) { onKeyColor } else { onPrimary }
 
         colors[R.styleable.Keyboard_Key_keyTextColor] = onKeyColor
         colors[R.styleable.Keyboard_Key_keyTextInactivatedColor] = onKeyColorHalf
@@ -362,8 +363,8 @@ class BasicThemeProvider(val context: Context, val colorScheme: KeyboardColorSch
         colors[R.styleable.Keyboard_Key_keyTextShadowColor] = 0
         colors[R.styleable.Keyboard_Key_actionKeyTextColor] = enterKeyForeground
         colors[R.styleable.Keyboard_Key_functionalTextColor] = onKeyColor
-        colors[R.styleable.Keyboard_Key_keyHintLetterColor] = onKeyColorHalf
-        colors[R.styleable.Keyboard_Key_keyHintLabelColor] = onKeyColorHalf
+        colors[R.styleable.Keyboard_Key_keyHintLetterColor] = legacyHintColor
+        colors[R.styleable.Keyboard_Key_keyHintLabelColor] = legacyHintColor
         colors[R.styleable.Keyboard_Key_keyShiftedLetterHintInactivatedColor] = onKeyColorHalf
         colors[R.styleable.Keyboard_Key_keyShiftedLetterHintActivatedColor] = onKeyColorHalf
         colors[R.styleable.MainKeyboardView_languageOnSpacebarTextColor] = onKeyColorHalf
@@ -430,6 +431,7 @@ class BasicThemeProvider(val context: Context, val colorScheme: KeyboardColorSch
         }
 
         val actionKeyRadius = 128.dp * roundness
+        val enterKeyRadius = if(advanced.enterKeyUsesKeyColor) keyCornerRadius else actionKeyRadius
 
         keyStyles = mapOf(
             KeyVisualStyle.Action to if(expertMode) {
@@ -442,11 +444,11 @@ class BasicThemeProvider(val context: Context, val colorScheme: KeyboardColorSch
                 )
             } else {
                 VisualStyleDescriptor(
-                    backgroundDrawable = coloredRoundedRectangle(colorScheme.primary.toArgb(), dp(actionKeyRadius)),
-                    foregroundColor    = colorScheme.onPrimary.toArgb(),
+                    backgroundDrawable = coloredRoundedRectangle(if(advanced.enterKeyUsesKeyColor) functionalKeyColor else colorScheme.primary.toArgb(), dp(enterKeyRadius)),
+                    foregroundColor    = if(advanced.enterKeyUsesKeyColor) onKeyColor else colorScheme.onPrimary.toArgb(),
 
-                    backgroundDrawablePressed = coloredRoundedRectangle(colorScheme.secondaryContainer.toArgb(), dp(actionKeyRadius)),
-                    foregroundColorPressed    = colorScheme.onSecondaryContainer.toArgb()
+                    backgroundDrawablePressed = coloredRoundedRectangle(if(advanced.enterKeyUsesKeyColor) highlight else colorScheme.secondaryContainer.toArgb(), dp(enterKeyRadius)),
+                    foregroundColorPressed    = if(advanced.enterKeyUsesKeyColor) highlightForeground else colorScheme.onSecondaryContainer.toArgb()
                 )
             },
 

@@ -42,4 +42,6 @@ data class AdvancedThemeOptions(
     val hintWeight: Float? = null,
 
     val centerHints: Boolean = false,
+
+    val enterKeyUsesKeyColor: Boolean = false,
 )

@@ -235,6 +235,13 @@ fun CreditsScreen(navController: NavHostController = rememberNavController()) {
     ScrollableList {
         ScreenTitle(stringResource(R.string.credits_menu_title), showBack = true, navController)
 
+        ParagraphText(
+            "benboard is an unofficial modified version of FUTO Keyboard, styled after Microsoft SwiftKey. " +
+            "It is not affiliated with FUTO Holdings, Inc. or Microsoft Corporation. " +
+            "Based on FUTO Keyboard commit d1a27c820. Distributed free of charge for non-commercial use under the " +
+            "FUTO Source First License 1.1-kb; FUTO's payment functionality remains in place."
+        )
+
         SpacedColumn(
             24.dp,
             Modifier

@@ -346,6 +346,15 @@ data class Key(
     }
 
     fun selectTextSize(params: KeyDrawParams): Int {
+        if (code == Constants.CODE_SPACE && label.isNotEmpty()) {
+            return (params.mLabelSize * 0.65f).toInt()
+        }
+        if (code == Constants.CODE_SWITCH_ALPHA_SYMBOL && label == "123") {
+            return (params.mLetterSize * 0.78f).toInt()
+        }
+        if (visualStyle == KeyVisualStyle.Normal && label.length == 1 && label[0].isDigit()) {
+            return (params.mLetterSize * 0.8f).toInt()
+        }
         return when (labelFlags and KeyConsts.LABEL_FLAGS_FOLLOW_KEY_TEXT_RATIO_MASK) {
             KeyConsts.LABEL_FLAGS_FOLLOW_KEY_LETTER_RATIO -> params.mLetterSize
             KeyConsts.LABEL_FLAGS_FOLLOW_KEY_LARGE_LETTER_RATIO -> params.mLargeLetterSize

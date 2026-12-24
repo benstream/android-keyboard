@@ -27,6 +27,7 @@ import org.futo.inputmethod.latin.uix.theme.presets.Sunflower
 import org.futo.inputmethod.latin.uix.theme.presets.VoiceInputTheme
 import org.futo.inputmethod.latin.uix.theme.presets.DevTheme
 import org.futo.inputmethod.latin.uix.theme.presets.HighContrastYellow
+import org.futo.inputmethod.latin.uix.theme.presets.SwiftKeyDark
 
 data class ThemeOption(
     val dynamic: Boolean,
@@ -37,6 +38,7 @@ data class ThemeOption(
 )
 
 val ThemeOptions = mapOf(
+    SwiftKeyDark.key to SwiftKeyDark,
     DefaultDarkScheme.key to DefaultDarkScheme,
     DefaultLightScheme.key to DefaultLightScheme,
 
@@ -71,11 +73,7 @@ fun defaultThemeOption(context: Context): ThemeOption =
     if(context.resources.getBoolean(R.bool.use_dev_styling)) {
         DevTheme
     } else {
-        if(DynamicSystemTheme.available(context)) {
-            DynamicSystemTheme
-        } else {
-            DefaultDarkScheme
-        }
+        SwiftKeyDark
     }
 
 fun getThemeOption(context: Context, key: String): ThemeOption? {

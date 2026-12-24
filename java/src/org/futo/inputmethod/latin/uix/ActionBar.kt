@@ -10,6 +10,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -167,7 +169,7 @@ import kotlin.math.roundToInt
  * TODO: Will need to make RTL languages work
  */
 
-val ActionBarHeight = 40.dp
+val ActionBarHeight = 49.dp
 
 val ActionBarScrollIndexSetting = SettingsKey(
     intPreferencesKey("action_bar_scroll_index"),
@@ -484,14 +486,14 @@ fun RowScope.SuggestionItems(words: SuggestedWords, onClick: (i: Int) -> Unit, o
         swipeTailRemovePrimarySuggestion = useDataStoreValue(DisplayTop4Setting)
     )
 
-    val suggestionItem = @Composable { suggestion: SuggestedWordInfo? ->
+    val suggestionItem = @Composable { suggestion: SuggestedWordInfo?, forcePrimary: Boolean ->
         if(suggestion != null) {
             val idx = words.indexOf(suggestion)
             SuggestionItem(
                 words,
                 idx,
                 isPrimary = idx == SuggestedWords.INDEX_OF_AUTO_CORRECTION,
-                forcePrimary = suggestion == layout.swipePrimaryElement,
+                forcePrimary = forcePrimary || suggestion == layout.swipePrimaryElement,
                 onClick = { onClick(idx) },
                 onLongClick = { onLongClick(idx) },
                 isEmoji = suggestion in layout.emojiMatches
@@ -504,37 +506,33 @@ fun RowScope.SuggestionItems(words: SuggestedWords, onClick: (i: Int) -> Unit, o
     when {
         layout.isGestureBatch ||
                 (layout.emojiMatches.isEmpty() && layout.presentableSuggestions.size <= 1) ->
-            suggestionItem(layout.presentableSuggestions.firstOrNull())
+            suggestionItem(layout.presentableSuggestions.firstOrNull(), true)
 
         layout.autocorrectMatch != null -> {
             var supplementalSuggestionIndex = 0
             if(layout.emojiMatches.isEmpty()) {
-                suggestionItem(layout.sortedMatches.getOrNull(supplementalSuggestionIndex++))
+                suggestionItem(layout.sortedMatches.getOrNull(supplementalSuggestionIndex++), false)
             } else {
-                suggestionItem(layout.emojiMatches[0])
+                suggestionItem(layout.emojiMatches[0], false)
             }
-            SuggestionSeparator()
-            suggestionItem(layout.autocorrectMatch)
-            SuggestionSeparator()
+            suggestionItem(layout.autocorrectMatch, true)
 
             if(layout.verbatimWord != null && layout.verbatimWord.mWord != layout.autocorrectMatch.mWord) {
-                suggestionItem(layout.verbatimWord)
+                suggestionItem(layout.verbatimWord, false)
             } else {
-                suggestionItem(layout.sortedMatches.getOrNull(supplementalSuggestionIndex))
+                suggestionItem(layout.sortedMatches.getOrNull(supplementalSuggestionIndex), false)
             }
         }
 
         else -> {
             var supplementalSuggestionIndex = 1
             if(layout.emojiMatches.isEmpty()) {
-                suggestionItem(layout.sortedMatches.getOrNull(supplementalSuggestionIndex++))
+                suggestionItem(layout.sortedMatches.getOrNull(supplementalSuggestionIndex++), false)
             } else {
-                suggestionItem(layout.emojiMatches[0])
+                suggestionItem(layout.emojiMatches[0], false)
             }
-            SuggestionSeparator()
-            suggestionItem(layout.sortedMatches.getOrNull(0))
-            SuggestionSeparator()
-            suggestionItem(layout.sortedMatches.getOrNull(supplementalSuggestionIndex))
+            suggestionItem(layout.sortedMatches.getOrNull(0), true)
+            suggestionItem(layout.sortedMatches.getOrNull(supplementalSuggestionIndex), false)
         }
     }
 }
@@ -701,42 +699,26 @@ fun ActionItems(onSelect: (Action) -> Unit, onLongSelect: (Action) -> Unit) {
 
 @Composable
 fun ExpandActionsButton(isActionsOpen: Boolean, onClick: () -> Unit) {
-    val bgCol = LocalKeyboardScheme.current.keyboardContainer
-    val fgCol = LocalKeyboardScheme.current.onKeyboardContainer
+    val fgCol = LocalKeyboardScheme.current.onSurface
 
-    val circleRadius = with(LocalDensity.current) {
-        16.dp.toPx()
-    }
-
-    IconButton(
-        onClick = onClick,
+    Box(
         modifier = Modifier
-            .width(42.dp)
-            .rotate(
-                if (isActionsOpen) {
-                    -90.0f
-                } else {
-                    0.0f
-                }
-            )
+            .width(30.dp)
             .fillMaxHeight()
-            .drawBehind {
-                drawCircle(
-                    color = bgCol,
-                    radius = circleRadius,
-                    style = Fill
-                )
-            },
-
-        colors = IconButtonDefaults.iconButtonColors(contentColor = fgCol)
+            .clickable(onClick = onClick),
+        contentAlignment = Center
     ) {
         Icon(
-            painter = painterResource(id = R.drawable.chevron_right),
+            painter = painterResource(id = R.drawable.chevron_up),
             contentDescription = stringResource(
                 if (!isActionsOpen) R.string.keyboard_actionbar_expand_actions_talkback
                 else R.string.keyboard_actionbar_collapse_actions_talkback
             ),
-            Modifier.size(20.dp)
+            tint = fgCol,
+            modifier = Modifier
+                .size(18.dp)
+                .offset(x = 5.dp)
+                .rotate(if (isActionsOpen) 180.0f else 0.0f)
         )
     }
 }
@@ -790,6 +772,11 @@ fun RowScope.PinnedActionItems(onSelect: (Action) -> Unit, onLongSelect: (Action
 
     val actionItems = remember(actions) {
         actions.toActionList()
+    }
+
+    if (actionItems.isEmpty()) {
+        Spacer(Modifier.width(30.dp))
+        return
     }
 
     actionItems.forEach {
@@ -1139,7 +1126,6 @@ private fun CandidateItem(modifier: Modifier, it: SuggestedWordInfo, listener: S
 
             Spacer(Modifier.weight(1.0f))
         }
-        if(!last) SuggestionSeparator()
     }
 }
 

@@ -288,6 +288,22 @@ android {
             buildConfigField "String", "PAYMENT_PRICE", "FUTOPAY_PRICE"
         }
 
+        swiftkey {
+            dimension "buildType"
+            applicationId "io.github.benstream.benboard"
+
+            buildConfigField "boolean", "IS_PLAYSTORE_BUILD", "false"
+            buildConfigField "boolean", "UPDATE_CHECKING", "false"
+            buildConfigField "boolean", "UPDATE_CHECKING_NETWORK", "false"
+            buildConfigField "String", "BRANCH", "\"${getBranch()}\""
+
+            buildConfigField "String", "PAYMENT_PRICE", "FUTOPAY_PRICE"
+
+            ndk {
+                abiFilters 'arm64-v8a'
+            }
+        }
+
         playstore {
             dimension "buildType"
             applicationIdSuffix ".playstore"
@@ -341,6 +357,16 @@ android {
             kotlin.srcDirs = ['common/src', 'java/src', 'java/stable/java']
             manifest.srcFile 'java/stable/AndroidManifest.xml'
             res.srcDirs = ['java/unstable/res', translationsWithoutEngValues('translations/devbuild')]
+        }
+
+        swiftkey {
+            java.srcDirs = ['common/src', 'java/src', 'java/stable/java']
+            kotlin.srcDirs = ['common/src', 'java/src', 'java/stable/java']
+            res.srcDirs = ['java/swiftkey/res']
+        }
+
+        test {
+            kotlin.srcDirs = ['src/test/kotlin']
         }
 
         androidTest {

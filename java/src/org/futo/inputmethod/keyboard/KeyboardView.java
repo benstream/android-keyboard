@@ -41,6 +41,7 @@ import org.futo.inputmethod.latin.common.Constants;
 import org.futo.inputmethod.latin.uix.theme.KeyDrawingConfiguration;
 import org.futo.inputmethod.latin.uix.theme.KeyOutline;
 import org.futo.inputmethod.latin.utils.TypefaceUtils;
+import org.futo.inputmethod.v2keyboard.KeyVisualStyle;
 
 import java.util.HashSet;
 import java.util.List;
@@ -471,9 +472,14 @@ public class KeyboardView extends View {
             // Vertical label text alignment.
             labelBaseline = centerY + labelCharHeight / 2.0f;
 
+            final String centeredHintLabel = kdc.getHintLabel();
+            if(kdc.getCenteredHint() && centeredHintLabel != null && !centeredHintLabel.trim().isEmpty()
+                    && !key.getHasHintLabel() && !key.getHasShiftedLetterHint()) {
+                labelBaseline += kdc.getTextSize() * (key.getVisualStyle() == KeyVisualStyle.Normal ? 0.25f : 0.14f);
+            }
 
-            if(kdc.getCenteredHint() && kdc.getHintLabel() != null && !key.getHasHintLabel() && !key.getHasShiftedLetterHint()) {
-                labelBaseline += kdc.getTextSize() * 0.1f;
+            if (key.getCode() == Constants.CODE_SPACE && !label.isEmpty()) {
+                labelBaseline = centerY + labelCharHeight / 2.0f + keyHeight * 0.2f;
             }
 
             // Horizontal label text alignment
@@ -568,7 +574,6 @@ public class KeyboardView extends View {
 
                 if (kdc.getCenteredHint()) {
                     hintX = centerX;
-                    hintBaseline += paint.ascent() / 3.0f;
                 }
                 paint.setTextAlign(Align.CENTER);
             }
@@ -587,6 +592,7 @@ public class KeyboardView extends View {
 
             if(kdc.getCenteredHint()) {
                 hintX = (int)centerX - iconWidth / 2;
+                hintY += Math.round(keyHeight * 0.03f);
             }
 
             hintIcon.setTint(kdc.getHintColor());

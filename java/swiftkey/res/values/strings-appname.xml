@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="english_ime_name">benboard</string>
+    <string name="spell_checker_service_name">benboard Spell Checker</string>
+    <string name="english_ime_settings">benboard Settings</string>
+    <string name="android_spell_checker_settings">benboard Spell Checker Settings</string>
+</resources>

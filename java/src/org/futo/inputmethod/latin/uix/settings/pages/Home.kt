@@ -235,6 +235,12 @@ fun HomeScreen(navController: NavHostController = rememberNavController()) {
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.Center
             )
+            Text(
+                "benboard: unofficial SwiftKey-style fork of FUTO Keyboard",
+                style = Typography.Small,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center
+            )
             Spacer(modifier = Modifier.height(32.dp))
         }
         TextButton(onClick = {

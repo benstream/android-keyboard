@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.toArgb
 import org.futo.inputmethod.keyboard.Key
 import org.futo.inputmethod.keyboard.Keyboard
 import org.futo.inputmethod.keyboard.internal.KeyDrawParams
+import org.futo.inputmethod.latin.common.Constants
 import org.futo.inputmethod.latin.uix.DynamicThemeProvider
 import org.futo.inputmethod.latin.uix.KeyboardColorScheme
 import kotlin.math.roundToInt
@@ -143,7 +144,11 @@ class AdvancedThemeMatcher(
         val backgroundPadding = foundBackground?.padding ?: identityRect
         val backgroundGap = foundBackground?.gap ?: identityGap
         val background = foundBackground?.background ?: key.selectBackground(drawableProvider)
-        val textColor = foundBackground?.foregroundColor ?: key.selectTextColor(drawableProvider, params)
+        val textColor = if (key.code == Constants.CODE_SPACE && key.label.isNotEmpty()) {
+            scheme.onSurfaceVariant.toArgb()
+        } else {
+            foundBackground?.foregroundColor ?: key.selectTextColor(drawableProvider, params)
+        }
 
         val outline = foundBackground?.outlineColor?.let {
             KeyOutline(it, TypedValue.applyDimension(

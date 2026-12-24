@@ -655,12 +655,12 @@ val LongPressMenu = UserSettingsMenu(
                 title = stringResource(R.string.morekey_settings_duration),
                 subtitle = stringResource(R.string.morekey_settings_duration_subtitle),
                 key = Settings.PREF_KEY_LONGPRESS_TIMEOUT,
-                default = 300,
+                default = 167,
                 range = 100.0f..700.0f,
                 hardRange = 25.0f..1200.0f,
                 transform = { it.roundToInt() },
                 indicator = { resources.getString(R.string.abbreviation_unit_milliseconds, "$it") },
-                steps = 23
+                steps = 0
             )
         },
     )
@@ -698,7 +698,7 @@ val NumberRowSettingMenu = UserSettingsMenu(
         userSettingDecorationOnly {
             PrimarySettingToggleDataStoreItem(
                 stringResource(R.string.keyboard_settings_show_number_row),
-                useSharedPrefsBool(Settings.PREF_ENABLE_NUMBER_ROW, false)
+                useSharedPrefsBool(Settings.PREF_ENABLE_NUMBER_ROW, true)
             )
         },
 
@@ -707,11 +707,11 @@ val NumberRowSettingMenu = UserSettingsMenu(
             default = {false},
             key = Settings.PREF_USE_WESTERN_NUMERALS,
         ).copy(visibilityCheck = {
-            useSharedPrefsBool(Settings.PREF_ENABLE_NUMBER_ROW, false).value
+            useSharedPrefsBool(Settings.PREF_ENABLE_NUMBER_ROW, true).value
         }),
 
         UserSetting(name = R.string.keyboard_settings_number_row_style, visibilityCheck = {
-            useSharedPrefsBool(Settings.PREF_ENABLE_NUMBER_ROW, false).value
+            useSharedPrefsBool(Settings.PREF_ENABLE_NUMBER_ROW, true).value
         }) {
             val context = LocalContext.current
             val scheme = LocalKeyboardScheme.current
@@ -805,7 +805,7 @@ val KeyboardSettingsMenu = UserSettingsMenu(
             title = R.string.keyboard_settings_show_number_row,
             subtitle = R.string.keyboard_settings_show_number_row_subtitle,
             key = Settings.PREF_ENABLE_NUMBER_ROW,
-            default = {false},
+            default = {true},
             icon = { Text("123", style = Typography.Body.MediumMl, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.75f),
                 modifier = Modifier.clearAndSetSemantics{}) },
             submenu = NumberRowSettingMenu.navPath
