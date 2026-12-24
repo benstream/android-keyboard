@@ -88,6 +88,7 @@ data class KeyboardLayoutSetV2Params(
     val arrowRow: Boolean,
     val alternativePeriodKey: Boolean,
     val gap: Float = 4.0f,
+    val verticalGap: Float = gap + 1.0f,
     val bottomActionKey: Int?,
     val longPressKeySettings: LongPressKeySettings? = null
 )
@@ -323,6 +324,7 @@ Layout: $layoutName
         val layoutParams = LayoutParams(
             size = params.computedSize,
             gap = params.gap.dp,
+            verticalGap = params.verticalGap.dp,
             standardRowHeight = singularRowHeight,
             element = element
         )

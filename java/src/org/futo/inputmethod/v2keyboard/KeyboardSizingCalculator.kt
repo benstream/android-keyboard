@@ -451,7 +451,13 @@ class KeyboardSizingCalculator(val context: Context, val uixManager: UixManager)
         }
 
         val padding = when(savedSettings.currentMode) {
-            KeyboardMode.Regular -> dp(savedSettings.paddingDp)
+            KeyboardMode.Regular -> dp(savedSettings.paddingDp).let { rect ->
+                if (layout.id == SWIFTKEY_LAYOUT_ID || layout.id.startsWith("swiftkey_symbols")) {
+                    Rect(rect.left, rect.top, rect.right, rect.bottom + dp(5.0f))
+                } else {
+                    rect
+                }
+            }
             KeyboardMode.Split -> dp(savedSettings.splitPaddingDp)
             KeyboardMode.OneHanded -> dp(savedSettings.oneHandedRectDp).let { rect ->
                 when(savedSettings.oneHandedDirection) {
@@ -486,8 +492,8 @@ class KeyboardSizingCalculator(val context: Context, val uixManager: UixManager)
 
         val singularRowHeight: Double
         val recommendedHeight: Double
-        if (layout.id == SWIFTKEY_LAYOUT_ID) {
-            val rowHeightPx = dp(56.0f) * savedSettings.heightMultiplier.guardNaN(1.0f)
+        if (layout.id == SWIFTKEY_LAYOUT_ID || layout.id.startsWith("swiftkey_symbols")) {
+            val rowHeightPx = dp(48.2858f) * savedSettings.heightMultiplier.guardNaN(1.0f)
             singularRowHeight = rowHeightPx.toDouble()
             val activeRows = effectiveRows.filter { row ->
                 if (!row.isNumberRow) true
@@ -589,12 +595,16 @@ class KeyboardSizingCalculator(val context: Context, val uixManager: UixManager)
         }
     }
 
-    fun calculateGap(): Float {
-        return 6.0f
+    fun calculateGap(layoutName: String): Float {
+        return if (layoutName == SWIFTKEY_LAYOUT_ID || layoutName.startsWith("swiftkey_symbols")) 5.7f else 6.0f
+    }
+
+    fun calculateVerticalGap(layoutName: String): Float {
+        return if (layoutName == SWIFTKEY_LAYOUT_ID || layoutName.startsWith("swiftkey_symbols")) 6.0f else 7.0f
     }
 
     fun calculateSuggestionBarHeightDp(): Float {
-        return 49.0f
+        return (context as? LatinIME)?.colorScheme?.extended?.advancedThemeOptions?.suggestionBarHeightDp ?: 49.0f
     }
 
     fun calculateTotalActionBarHeightPx(): Int =

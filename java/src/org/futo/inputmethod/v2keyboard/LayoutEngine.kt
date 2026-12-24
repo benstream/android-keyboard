@@ -103,6 +103,7 @@ val ArrowRow = Row(
 data class LayoutParams(
     val size: ComputedKeyboardSize,
     val gap: Dp,
+    val verticalGap: Dp = gap + 1.dp,
     val standardRowHeight: Double,
     val element: KeyboardLayoutElement,
 )
@@ -114,7 +115,7 @@ data class LayoutEngine(
     val layoutParams: LayoutParams
 ) {
     val horizontalGap = layoutParams.gap
-    val verticalGap = layoutParams.gap + 1.dp
+    val verticalGap = layoutParams.verticalGap
 
     val effectiveRows = keyboard.getEffectiveRows(params.mId.mNumberRowMode)
 
@@ -143,6 +144,12 @@ data class LayoutEngine(
 
 
     private val isSwiftKeySymbols = keyboard.id.startsWith("swiftkey_symbols")
+    private val isSwiftKeyMain = keyboard.id == SWIFTKEY_LAYOUT_ID
+    private val roundRowHeights = isSwiftKeyMain || isSwiftKeySymbols
+    private fun roundedRowHeight(row: LayoutRow): Int =
+        if (roundRowHeights) row.height.roundToInt() else row.height.toInt()
+    private fun rowY(y: Float): Int =
+        if (roundRowHeights) y.roundToInt() else y.toInt()
     private val totalRowHeight = if (isSwiftKeySymbols) {
         (rows.sumOf { it.rowHeight } * layoutParams.standardRowHeight).toFloat()
     } else {
@@ -720,7 +727,8 @@ data class LayoutEngine(
             swipeCodeOverride = data.swipeLetter?.let {
                 it.firstNotNullOfOrNull { it.code }
             },
-            isSwiftKeySymbols = isSwiftKeySymbols
+            isSwiftKeySymbols = isSwiftKeySymbols,
+            isSwiftKeyMain = isSwiftKeyMain
         )
     }
 
@@ -764,17 +772,17 @@ data class LayoutEngine(
         if(isSplitLayout && row.splittable) {
             val splitRows = row.entries.splitRow()
 
-            addRowAlignLeft(idx, splitRows.first,   y, row.height.toInt())
-            addRowAlignRight(idx, splitRows.second, y, row.height.toInt())
+            addRowAlignLeft(idx, splitRows.first,   y, roundedRowHeight(row))
+            addRowAlignRight(idx, splitRows.second, y, roundedRowHeight(row))
         } else {
-            addRowAlignLeft(idx, row.entries, y, row.height.toInt())
+            addRowAlignLeft(idx, row.entries, y, roundedRowHeight(row))
         }
     }
 
     private fun addKeys(rows: List<LayoutRow>): Int {
         var currentY = 0.0f
         rows.forEachIndexed { i, row ->
-            addRow(i, row, currentY.toInt())
+            addRow(i, row, rowY(currentY))
             currentY += row.height
         }
 

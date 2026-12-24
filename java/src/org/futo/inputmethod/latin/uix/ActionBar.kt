@@ -169,7 +169,8 @@ import kotlin.math.roundToInt
  * TODO: Will need to make RTL languages work
  */
 
-val ActionBarHeight = 49.dp
+val ActionBarHeight: Dp
+    @Composable get() = LocalKeyboardScheme.current.extended.advancedThemeOptions.suggestionBarHeightDp.dp
 
 val ActionBarScrollIndexSetting = SettingsKey(
     intPreferencesKey("action_bar_scroll_index"),
@@ -204,7 +205,7 @@ val suggestionStylePrimary = TextStyle(
     fontWeight = FontWeight.Medium,
     fontSize = 18.sp,
     lineHeight = 26.sp,
-    letterSpacing = 0.5.sp,
+    letterSpacing = 0.sp,
     //textAlign = TextAlign.Center
 )
 
@@ -213,7 +214,7 @@ val suggestionStyleAlternative = TextStyle(
     fontWeight = FontWeight.Normal,
     fontSize = 18.sp,
     lineHeight = 26.sp,
-    letterSpacing = 0.5.sp,
+    letterSpacing = 0.sp,
     //textAlign = TextAlign.Center
 )
 
@@ -222,7 +223,7 @@ val suggestionStyleCandidateDescription = TextStyle(
     fontWeight = FontWeight.Medium,
     fontSize = 8.sp,
     lineHeight = 8.sp,
-    letterSpacing = 0.5.sp,
+    letterSpacing = 0.sp,
     //textAlign = TextAlign.Center
 )
 
@@ -307,7 +308,8 @@ fun RowScope.SuggestionItem(words: SuggestedWords, idx: Int, isPrimary: Boolean,
         else -> LocalKeyboardScheme.current.onSurfaceVariant
     }
 
-    val iconToUse = when {
+    val showIndicators = LocalKeyboardScheme.current.extended.advancedThemeOptions.showSuggestionIndicators
+    val iconToUse = if (!showIndicators) null else when {
         wordInfo?.mOriginatesFromTransformerLM == true -> painterResource(id = R.drawable.transformer_suggestion)
         wordInfo?.mOriginatesFromSwipeModel    == true -> painterResource(id = R.drawable.swipemodel_indicator)
         else -> null
@@ -716,8 +718,8 @@ fun ExpandActionsButton(isActionsOpen: Boolean, onClick: () -> Unit) {
             ),
             tint = fgCol,
             modifier = Modifier
-                .size(18.dp)
-                .offset(x = 5.dp)
+                .size(13.5.dp)
+                .offset(x = 2.dp)
                 .rotate(if (isActionsOpen) 180.0f else 0.0f)
         )
     }

@@ -322,10 +322,11 @@ public final class MoreKeysKeyboard extends Keyboard {
                 mParams.mSwiftKeyUpperRowHeight = key.getHeight();
                 final int panelHeight = 2 * key.getHeight() + keyboard.mVerticalGap;
                 final int columnWidth;
+                final float density = context.getResources().getDisplayMetrics().density;
                 if (moreKeys.size() == 1) {
                     columnWidth = key.getWidth();
                 } else {
-                    int dimension = (int)(context.getResources().getDisplayMetrics().density * 44.5f);
+                    int dimension = (int)(density * 37.75f);
                     columnWidth = Math.min(dimension, key.getTotalWidth());
                 }
                 mParams.setParameters(moreKeys.size(), key.getMoreKeysColumnNumber(), columnWidth,

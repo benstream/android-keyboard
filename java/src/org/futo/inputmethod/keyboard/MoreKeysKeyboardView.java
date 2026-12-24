@@ -126,10 +126,11 @@ public class MoreKeysKeyboardView extends KeyboardView implements MoreKeysPanel 
                 break;
             }
         }
-        if (defaultKey != null && keys.size() > 1) {
+        final Key highlightKey = mCurrentKey != null ? mCurrentKey : defaultKey;
+        if (highlightKey != null && keys.size() > 1) {
             final Paint highlightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             highlightPaint.setShader(new LinearGradient(0, 0, 0, height, 0xFF535353, 0xFF3F3F3F, Shader.TileMode.CLAMP));
-            canvas.drawRoundRect(defaultKey.getX(), 0, defaultKey.getX() + defaultKey.getWidth(), height, radius, radius, highlightPaint);
+            canvas.drawRoundRect(highlightKey.getX(), 0, highlightKey.getX() + highlightKey.getWidth(), height, radius, radius, highlightPaint);
         }
 
         final int upperRowHeight = keyboard.getSwiftKeyUpperRowHeight();
@@ -138,7 +139,7 @@ public class MoreKeysKeyboardView extends KeyboardView implements MoreKeysPanel 
         textPaint.setColor(Color.WHITE);
         textPaint.setTextAlign(Paint.Align.CENTER);
         textPaint.setTypeface(getKeyDrawParams().mTypeface);
-        textPaint.setTextSize(getKeyDrawParams().mLetterSize * 1.03f);
+        textPaint.setTextSize(upperRowHeight * 0.60f);
         final Paint.FontMetrics fm = textPaint.getFontMetrics();
         final float baseline = centerY - (fm.ascent + fm.descent) / 2.0f;
 
@@ -182,6 +183,7 @@ public class MoreKeysKeyboardView extends KeyboardView implements MoreKeysPanel 
     @Override
     public void setKeyboard(final Keyboard keyboard) {
         super.setKeyboard(keyboard);
+        mCurrentKey = null;
         if (AccessibilityUtils.getInstance().isAccessibilityEnabled()) {
             if (mAccessibilityDelegate == null) {
                 mAccessibilityDelegate = new MoreKeysKeyboardAccessibilityDelegate(
@@ -328,6 +330,7 @@ public class MoreKeysKeyboardView extends KeyboardView implements MoreKeysPanel 
             updatePressKeyGraphics(newKey);
             invalidateKey(newKey);
         }
+        invalidate();
         return newKey;
     }
 

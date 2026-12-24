@@ -581,7 +581,7 @@ public class KeyboardView extends View {
             canvas.drawText(
                     hintLabel, 0, hintLabel.length(), hintX, hintBaseline + adjustmentY, paint);
         } else if(hintIcon != null) {
-            final float size = kdc.getHintSize();
+            final float size = kdc.getHintSize() * kdc.getHintIconSizeMultiplier();
 
             int iconWidth = (int)size;
             int iconHeight = (int)size;
@@ -601,7 +601,7 @@ public class KeyboardView extends View {
 
         // Draw key icon.
         if (icon != null) {
-            final float size = kdc.getTextSize() * 1.75f;
+            final float size = kdc.getTextSize() * kdc.getKeyIconSizeMultiplier();
 
             int iconWidth;
             if (key.getCode() == Constants.CODE_SPACE && icon instanceof NinePatchDrawable) {

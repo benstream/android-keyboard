@@ -38,6 +38,8 @@ data class KeyDrawingConfiguration(
     val hintTypeface: Typeface,
     val centeredHint: Boolean = false,
     val outline: KeyOutline? = null,
+    val keyIconSizeMultiplier: Float = 1.75f,
+    val hintIconSizeMultiplier: Float = 1.0f,
 )
 
 data class CachedKeyedMatcher<T>(
@@ -175,18 +177,23 @@ class AdvancedThemeMatcher(
         var hintTypeface = drawableProvider.selectKeyTypeface(key.selectHintTypeface(drawableProvider, params))
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            if (scheme.extended.advancedThemeOptions.textWeight != null) {
+            val textWeight = if (key.code == Constants.CODE_SPACE && key.label.isNotEmpty() && theme.spaceLabelWeight != null) {
+                theme.spaceLabelWeight
+            } else {
+                theme.textWeight
+            }
+            if (textWeight != null) {
                 textTypeface = Typeface.create(
                     textTypeface,
-                    scheme.extended.advancedThemeOptions.textWeight.roundToInt(),
+                    textWeight.roundToInt(),
                     false
                 )
             }
 
-            if (scheme.extended.advancedThemeOptions.hintWeight != null) {
+            if (theme.hintWeight != null) {
                 hintTypeface = Typeface.create(
                     hintTypeface,
-                    scheme.extended.advancedThemeOptions.hintWeight.roundToInt(),
+                    theme.hintWeight.roundToInt(),
                     false
                 )
             }
@@ -207,7 +214,9 @@ class AdvancedThemeMatcher(
             textTypeface = textTypeface,
             hintTypeface = hintTypeface,
             centeredHint = scheme.extended.advancedThemeOptions.centerHints,
-            outline = outline
+            outline = outline,
+            keyIconSizeMultiplier = theme.keyIconSizeMultiplier,
+            hintIconSizeMultiplier = theme.hintIconSizeMultiplier
         )
     }
 }
