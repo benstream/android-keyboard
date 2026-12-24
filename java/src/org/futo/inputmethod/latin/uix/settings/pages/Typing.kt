@@ -552,7 +552,7 @@ val LongPressMenu = UserSettingsMenu(
         UserSetting(name = R.string.morekey_settings_backspace_hold_delete_words) {
             val oldSetting = useSharedPrefsInt(
                 key = Settings.PREF_BACKSPACE_MODE,
-                default = Settings.BACKSPACE_MODE_CHARACTERS
+                default = Settings.BACKSPACE_MODE_WORDS
             )
 
             val setting = useSharedPrefsInt(
@@ -572,7 +572,7 @@ val LongPressMenu = UserSettingsMenu(
         UserSetting(name = R.string.morekey_settings_backspace_swipe_to_delete) {
             val setting = useSharedPrefsInt(
                 key = Settings.PREF_BACKSPACE_MODE,
-                default = Settings.BACKSPACE_MODE_CHARACTERS
+                default = Settings.BACKSPACE_MODE_WORDS
             )
 
             val deleteModes = mapOf(

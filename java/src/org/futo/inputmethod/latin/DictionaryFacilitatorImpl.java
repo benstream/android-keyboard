@@ -275,7 +275,7 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
     @Override
     public void onEmailTyped(String email) {
         SettingsValues settings = Settings.getInstance().getCurrent();
-        if(!settings.isPersonalizationEnabled() || settings.mInputAttributes.mNoLearning) return;
+        if(!settings.isPersonalizationEnabled() || settings.mNoLearning) return;
 
         if(email == null) return;
 

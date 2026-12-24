@@ -54,6 +54,7 @@ import org.futo.inputmethod.latin.settings.SettingsValuesForSuggestion;
 import org.futo.inputmethod.latin.settings.SpacingAndPunctuations;
 import org.futo.inputmethod.latin.suggestions.SuggestionStripViewAccessor;
 import org.futo.inputmethod.latin.uix.actions.BugViewerKt;
+import org.futo.inputmethod.latin.uix.actions.clipboard.ClipboardShortcutSuggestions;
 import org.futo.inputmethod.latin.utils.InputTypeUtils;
 import org.futo.inputmethod.latin.utils.RecapitalizeStatus;
 import org.futo.inputmethod.latin.utils.StatsUtils;
@@ -408,7 +409,7 @@ public final class InputLogic {
 
         if(word.indexOf(' ') != -1 || mWordComposer.isBatchMode()) {
             commitChosenWord(settingsValues, word, LastComposedWord.COMMIT_TYPE_MANUAL_PICK,
-                    LastComposedWord.NOT_A_SEPARATOR, 1);
+                    LastComposedWord.NOT_A_SEPARATOR, 1, true);
             mLastComposedWord.deactivate();
             resetComposingWord(settingsValues, false);
         } else {
@@ -508,7 +509,8 @@ public final class InputLogic {
         }
 
         commitChosenWord(settingsValues, suggestion, LastComposedWord.COMMIT_TYPE_MANUAL_PICK,
-                LastComposedWord.NOT_A_SEPARATOR, suggestionInfo.isKindOf(SuggestedWordInfo.KIND_TYPED) ? 3 : 1);
+                LastComposedWord.NOT_A_SEPARATOR, suggestionInfo.isKindOf(SuggestedWordInfo.KIND_TYPED) ? 3 : 1,
+                !suggestionInfo.isKindOf(SuggestedWordInfo.KIND_CLIPBOARD_SHORTCUT));
         mConnection.endBatchEdit();
         // Don't allow cancellation of manual pick
         mLastComposedWord.deactivate();
@@ -1274,6 +1276,26 @@ public final class InputLogic {
             }
             inputTransaction.setRequiresUpdateSuggestions();
         } else if (Constants.CODE_SPACE == codePoint) {
+            if (settingsValues.mQuickPredictionInsert
+                    && !wasComposingWord
+                    && !mConnection.hasSelection()
+                    && !mConnection.isCursorTouchingWord(settingsValues.mSpacingAndPunctuations, false)
+                    && mSuggestedWords.isPrediction()
+                    && !mSuggestedWords.isPunctuationSuggestions()
+                    && mSuggestedWords.size() > 0) {
+                final SuggestedWordInfo prediction = mSuggestedWords.getInfo(0);
+                if (prediction != null
+                        && prediction.mWord != null
+                        && !prediction.mWord.isEmpty()
+                        && !prediction.isKindOf(SuggestedWordInfo.KIND_EMOJI_SUGGESTION)) {
+                    onPickSuggestionManually(settingsValues, prediction,
+                            inputTransaction.mShiftState,
+                            mImeHelper.getCurrentKeyboardScriptId());
+                    inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
+                    inputTransaction.setRequiresUpdateSuggestions();
+                    return;
+                }
+            }
             if (!mSuggestedWords.isPunctuationSuggestions()) {
                 mSpaceState = SpaceState.WEAK;
             }
@@ -1717,6 +1739,7 @@ public final class InputLogic {
     }
 
     void unlearnWord(final String word, final SettingsValues settingsValues, final int eventType) {
+        if (settingsValues.mNoLearning) return;
         final NgramContext ngramContext = mConnection.getNgramContextFromNthPreviousWord(
             settingsValues.mSpacingAndPunctuations, 2);
 
@@ -2014,7 +2037,7 @@ public final class InputLogic {
         // expect to receive non-words.
         if (!settingsValues.mAutoCorrectionEnabledPerTextFieldSettings) return;
         if (!settingsValues.isPersonalizationEnabled()) return;
-        if (settingsValues.mInputAttributes.mNoLearning) return;
+        if (settingsValues.mNoLearning) return;
 
         if (mConnection.hasSlowInputConnection()) {
             // Since we don't unlearn when the user backspaces on a slow InputConnection,
@@ -2691,7 +2714,7 @@ public final class InputLogic {
         if (typedWord.length() > 0) {
             final boolean isBatchMode = mWordComposer.isBatchMode();
             commitChosenWord(settingsValues, typedWord,
-                    LastComposedWord.COMMIT_TYPE_USER_TYPED_WORD, separatorString, -1);
+                    LastComposedWord.COMMIT_TYPE_USER_TYPED_WORD, separatorString, -1, true);
             StatsUtils.onWordCommitUserTyped(typedWord, isBatchMode);
         }
     }
@@ -2732,7 +2755,7 @@ public final class InputLogic {
             }
             final boolean isBatchMode = mWordComposer.isBatchMode();
             commitChosenWord(settingsValues, stringToCommit,
-                    LastComposedWord.COMMIT_TYPE_DECIDED_WORD, separator, 0);
+                    LastComposedWord.COMMIT_TYPE_DECIDED_WORD, separator, 0, true);
             if (!typedWord.equals(stringToCommit)) {
                 // This will make the correction flash for a short while as a visual clue
                 // to the user that auto-correction happened. It has no other effect; in particular
@@ -2765,7 +2788,8 @@ public final class InputLogic {
      * @param separatorString the separator that's causing the commit, or NOT_A_SEPARATOR if none.
      */
     private void commitChosenWord(final SettingsValues settingsValues, final String chosenWord,
-            final int commitType, final String separatorString, final int importance) {
+            final int commitType, final String separatorString, final int importance,
+            final boolean learn) {
         long startTimeMillis = 0;
         if (DebugFlags.DEBUG_ENABLED) {
             startTimeMillis = System.currentTimeMillis();
@@ -2804,8 +2828,10 @@ public final class InputLogic {
             startTimeMillis = System.currentTimeMillis();
         }
         // Add the word to the user history dictionary
-        mDictionaryFacilitator.onWordCommitted(chosenWord);
-        performAdditionToUserHistoryDictionary(settingsValues, chosenWord, ngramContext, importance);
+        if (learn && !settingsValues.mNoLearning) {
+            mDictionaryFacilitator.onWordCommitted(chosenWord);
+            performAdditionToUserHistoryDictionary(settingsValues, chosenWord, ngramContext, importance);
+        }
         if (DebugFlags.DEBUG_ENABLED) {
             long runTimeMillis = System.currentTimeMillis() - startTimeMillis;
             Log.d(TAG, "commitChosenWord() : " + runTimeMillis + " ms to run "
@@ -2865,6 +2891,10 @@ public final class InputLogic {
             final int sequenceNumber, final OnGetSuggestedWordsCallback callback) {
         mWordComposer.adviseCapitalizedModeBeforeFetchingSuggestions(
                 getActualCapsMode(settingsValues, keyboardShiftMode));
+        final String typedWord = mWordComposer.getTypedWord();
+        final OnGetSuggestedWordsCallback wrappedCallback = suggestedWords ->
+                callback.onGetSuggestedWords(
+                        ClipboardShortcutSuggestions.applyToSuggestedWords(suggestedWords, typedWord));
         mSuggest.getSuggestedWords(mWordComposer,
                 getNgramContextFromNthPreviousWordForSuggestion(
                         settingsValues.mSpacingAndPunctuations,
@@ -2878,7 +2908,7 @@ public final class InputLogic {
                     settingsValues.mTransformerPredictionEnabled
                 ),
                 settingsValues.mAutoCorrectionEnabledPerUserSettings,
-                inputStyle, sequenceNumber, callback);
+                inputStyle, sequenceNumber, wrappedCallback);
     }
 
     /**

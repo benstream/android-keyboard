@@ -12,6 +12,10 @@
     <string name="action_debug_title">Debug Info</string>
     <string name="action_more_actions_title">All Actions</string>
     <string name="action_bug_viewer_title">Bug Viewer</string>
+    <string name="action_incognito_title">Incognito Mode</string>
+    <string name="incognito_indicator">Incognito</string>
+    <string name="incognito_enabled_announcement">Incognito mode on. Nothing you type will be learned or saved.</string>
+    <string name="incognito_disabled_announcement">Incognito mode off</string>
     <!-- These move the text cursor up, down, left, right -->
     <string name="action_cursor_up_title">Arrow Up</string>
     <string name="action_cursor_down_title">Arrow Down</string>
@@ -55,6 +59,15 @@
     <string name="action_clipboard_manager_title">Clipboard Manager</string>
     <string name="action_clipboard_manager_unpin_item">Unpin item</string>
     <string name="action_clipboard_manager_pin_item">Pin item</string>
+    <string name="action_clipboard_manager_set_shortcut">Set shortcut</string>
+    <string name="action_clipboard_manager_move_up">Move up</string>
+    <string name="action_clipboard_manager_move_down">Move down</string>
+    <string name="action_clipboard_manager_shortcut_dialog_title">Clipboard shortcut</string>
+    <string name="action_clipboard_manager_shortcut_dialog_text">Typing this shortcut will offer this clip in the suggestion bar: %1$s</string>
+    <string name="action_clipboard_manager_shortcut_dialog_hint">Shortcut (e.g. addr)</string>
+    <string name="action_clipboard_manager_shortcut_dialog_explanation">Shortcuts are case-insensitive. Type the shortcut and tap the clip in the suggestion bar to insert it.</string>
+    <string name="action_clipboard_manager_shortcut_dialog_save">Save</string>
+    <string name="action_clipboard_manager_shortcut_dialog_remove">Remove shortcut</string>
     <string name="action_clipboard_manager_remove_item">Remove item</string>
     <string name="action_clipboard_manager_remove_item_confirm_dialog">Confirm remove:\n\"%s\"</string>
     <string name="action_clipboard_manager_remove_item_confirm_dialog_image">Confirm remove image</string>
@@ -86,6 +99,7 @@
     <string name="action_clipboard_manager_delete_corrupted_clipboard_button">Delete</string>
     <string name="action_clipboard_manager_error_clipboard_history_disabled_title">Clipboard History Inactive</string>
     <string name="action_clipboard_manager_error_clipboard_history_disabled_text_v2">To save clipboard items, you can enable clipboard history. This will keep up to <xliff:g id="numItems" example="25">%1$s</xliff:g> items for <xliff:g id="numDays" example="3">%2$s</xliff:g> days (pinned items are exempt). You can configure this in settings.</string>
+    <string name="action_clipboard_manager_error_clipboard_history_disabled_text_v3">To save clipboard items, you can enable clipboard history. This will keep up to <xliff:g id="numItems" example="25">%1$s</xliff:g> items for <xliff:g id="numHours" example="1">%2$s</xliff:g> hours (pinned items are exempt). You can configure this in settings.</string>
     <string name="action_clipboard_manager_enable_clipboard_history_button">Enable Clipboard History</string>
     <!-- This message is shown when we're typing in a text field does not support image insertion ("app" refers to the external app that is providing the text field) -->
     <string name="action_clipboard_manager_error_app_image_insertion_unsupported">App does not support image insertion</string>
@@ -620,6 +634,8 @@
     <string name="prediction_settings_word_blacklist_edit_blacklisted_words_title">View and edit blacklisted words</string>
     <string name="prediction_settings_word_blacklist_edit_blacklisted_words_subtitle">Click here to view the list of blacklisted suggestions, add or remove entries</string>
     <string name="prediction_settings_word_blacklist_remove_word_from_blacklist">Remove word</string>
+    <string name="prediction_settings_quick_prediction_insert">Quick prediction insert</string>
+    <string name="prediction_settings_quick_prediction_insert_subtitle">Pressing space inserts the top prediction instead of a space</string>
 
 
     <!-- Help & feedback menu -->

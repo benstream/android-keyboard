@@ -37,6 +37,15 @@ Based on FUTO Keyboard `master` at commit [`d1a27c820`](https://github.com/futo-
 
 Known differences from SwiftKey in this version: the pop-up panels are drawn by FUTO's pop-up code with SwiftKey-like colours and geometry, so their exact gradients, shadows and glyph sizes are close approximations rather than pixel-identical; the accented-character and "large key text" options have no separate effect on the SwiftKey layout (accents are off because the layout lists only its explicit alternates, and the theme uses normal text size); the symbols pages are fixed to the SwiftKey layout; and the theme is dark only for now.
 
+### Version 2 (2026-12-24)
+
+- Changed fresh-install defaults to match SwiftKey, all still changeable in Settings: clipboard history on, pinned clips kept on top, unpinned clips expire after 1 hour, holding space moves the cursor while swiping space switches language, and holding or swiping backspace deletes whole words.
+- Added **quick prediction insert** (off by default): when enabled, pressing space while a prediction is shown inserts the top prediction instead of a space. Toggle in Settings → Text Prediction → Quick prediction insert.
+- Added an **Incognito Mode** action (in the default Favorites): toggling it stops learning from typed words and stops saving new clipboard clips and screenshots. While incognito is on, the suggestion bar shows an "Incognito" badge and uses a purple tint. The setting persists until turned off.
+- Added **clipboard shortcuts**: any text clip in the clipboard manager can be given a shortcut word. Typing that shortcut offers the clip text in the suggestion bar; tapping it inserts the clip without adding it to the learning dictionary. Shortcuts are case-insensitive, can be removed from the same dialog, and are kept when the same text is copied again.
+- Added **pinned clip reordering**: pinned clips show up and down buttons in the clipboard manager when "Keep pinned clips on top" is enabled.
+- Updated the clipboard manager's disabled message to show the retention time in hours instead of days.
+
 ## Licence and notices
 
 **Modified software notice.** benboard is a modified copy of FUTO Keyboard. The original FUTO Keyboard is Copyright FUTO Holdings, Inc. and is licensed under the [FUTO Source First License 1.1-kb](LICENSE.md). This fork is distributed free of charge for non-commercial use, keeps FUTO's copyright, licence and attribution notices, and leaves FUTO's payment functionality in place. The original [NOTICE](NOTICE) file is retained.

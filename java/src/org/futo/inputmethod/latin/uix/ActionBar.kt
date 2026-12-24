@@ -38,6 +38,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.ButtonDefaults
@@ -117,6 +118,7 @@ import org.futo.inputmethod.latin.DisplayTop4Setting
 import org.futo.inputmethod.latin.R
 import org.futo.inputmethod.latin.SuggestedWords
 import org.futo.inputmethod.latin.SuggestedWords.SuggestedWordInfo
+import org.futo.inputmethod.latin.SuggestedWords.SuggestedWordInfo.KIND_CLIPBOARD_SHORTCUT
 import org.futo.inputmethod.latin.SuggestedWords.SuggestedWordInfo.KIND_EMOJI_SUGGESTION
 import org.futo.inputmethod.latin.SuggestedWords.SuggestedWordInfo.KIND_TYPED
 import org.futo.inputmethod.latin.SuggestionBlacklist
@@ -125,6 +127,7 @@ import org.futo.inputmethod.latin.suggestions.SuggestionStripViewListener
 import org.futo.inputmethod.latin.uix.actions.FavoriteActions
 import org.futo.inputmethod.latin.uix.actions.MoreActionsAction
 import org.futo.inputmethod.latin.uix.actions.PinnedActions
+import org.futo.inputmethod.latin.uix.actions.clipboard.clipboardShortcutPreview
 import org.futo.inputmethod.latin.uix.actions.toActionList
 import org.futo.inputmethod.latin.uix.settings.useDataStore
 import org.futo.inputmethod.latin.uix.settings.useDataStoreValue
@@ -228,8 +231,10 @@ val suggestionStyleCandidateDescription = TextStyle(
 
 
 @Composable
-fun actionBarColor(): Color =
-    if(LocalInspectionMode.current) {
+fun actionBarColor(incognito: Boolean = false): Color =
+    if(incognito) {
+        Color(0xFF3A2A55)
+    } else if(LocalInspectionMode.current) {
         LocalKeyboardScheme.current.keyboardSurface
     } else if(LocalKeyboardScheme.current.extended.advancedThemeOptions.backgroundImage != null) {
         LocalKeyboardScheme.current.keyboardSurface.copy(alpha = LocalKeyboardScheme.current.extended.advancedThemeOptions.actionBarOpacity)
@@ -238,6 +243,24 @@ fun actionBarColor(): Color =
     } else {
         LocalThemeProvider.current.actionBarColor
     }
+
+@Composable
+fun RowScope.IncognitoBadge() {
+    Surface(
+        color = Color(0xFF6B4FA0),
+        contentColor = Color.White,
+        shape = RoundedCornerShape(4.dp),
+        modifier = Modifier
+            .align(Alignment.CenterVertically)
+            .padding(horizontal = 4.dp)
+    ) {
+        Text(
+            stringResource(R.string.incognito_indicator),
+            style = Typography.Small.copy(fontSize = 10.sp, lineHeight = 12.sp),
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+        )
+    }
+}
 
 
 // Automatically try to fit the given text to the available space in one line.
@@ -365,6 +388,8 @@ fun RowScope.SuggestionItem(words: SuggestedWords, idx: Int, isPrimary: Boolean,
                     .testTag("SuggestionItemText")
                 if(isVerbatim) {
                     AutoFitText('"' + word + '"', style = textStyle.copy(fontStyle = FontStyle.Italic), modifier = modifier)
+                } else if(wordInfo?.isKindOf(KIND_CLIPBOARD_SHORTCUT) == true) {
+                    AutoFitText(clipboardShortcutPreview(word), style = textStyle, modifier = modifier)
                 } else {
                     AutoFitText(word, style = textStyle, modifier = modifier)
                 }
@@ -812,6 +837,7 @@ fun ActionBar(
     onQuickClipDismiss: () -> Unit = {},
     needToUseExpandableSuggestionUi: Boolean = false,
     loading: Boolean = false,
+    incognito: Boolean = false,
 ) {
     val view = LocalView.current
     val context = LocalContext.current
@@ -853,7 +879,7 @@ fun ActionBar(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1.0f), color = actionBarColor()
+                .weight(1.0f), color = actionBarColor(incognito)
         ) {
             Row(Modifier.safeKeyboardPadding()) {
                 ExpandActionsButton(isActionsExpanded) {
@@ -863,6 +889,10 @@ fun ActionBar(
                         Constants.CODE_TAB,
                         view
                     )
+                }
+
+                if (incognito) {
+                    IncognitoBadge()
                 }
 
                 if(oldActionBar.value && isActionsExpanded) {
@@ -990,13 +1020,14 @@ fun CollapsibleSuggestionsBar(
     showCollapse: Boolean,
     words: SuggestedWords?,
     suggestionStripListener: SuggestionStripViewListener,
+    incognito: Boolean = false,
 ) {
     Column(Modifier.height(ActionBarHeight)) {
         ActionSep()
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1.0f), color = actionBarColor()
+                .weight(1.0f), color = actionBarColor(incognito)
         )
         {
             Row(Modifier.safeKeyboardPadding()) {
@@ -1004,6 +1035,10 @@ fun CollapsibleSuggestionsBar(
                     CloseActionWindowButton(onClose)
                 } else {
                     Spacer(Modifier.width(42.dp))
+                }
+
+                if (incognito) {
+                    IncognitoBadge()
                 }
 
                 if (words != null) {
@@ -1309,6 +1344,7 @@ fun BoxScope.ActionBarWithExpandableCandidates(
     keyboardOffset: MutableIntState? = null,
     keyboardHeight: Int = 1000,
     expandableSuggestionCfg: ExpandableSuggestionBarConfiguration,
+    incognito: Boolean = false,
 ) {
     val wordList = remember(words) {
         words?.mSuggestedWordInfoList?.toList()?.filter {
@@ -1397,9 +1433,12 @@ fun BoxScope.ActionBarWithExpandableCandidates(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1.0f), color = actionBarColor()
+                .weight(1.0f), color = actionBarColor(incognito)
         ) {
             Row(Modifier.safeKeyboardPadding()) {
+                if (incognito) {
+                    IncognitoBadge()
+                }
                 if (wordList.isNotEmpty()) {
                     InlineCandidates(
                         suggestionsExpansion,

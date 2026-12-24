@@ -524,7 +524,7 @@ public class LanguageModelFacilitator(
     ) {
         if(shouldPassThroughToLegacy()) return
         if(!trainingEnabled) return
-        if(settings.current?.mInputAttributes?.mNoLearning != false) return
+        if(settings.current?.mNoLearning != false) return
 
         if(dictionaryFacilitator.mostConfidentLocale != languageModel?.locale) return
 
