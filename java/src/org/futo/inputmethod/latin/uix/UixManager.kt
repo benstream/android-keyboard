@@ -740,7 +740,7 @@ class UixManager(private val latinIME: LatinIME) {
                     isActionsExpanded = isActionsExpanded.value,
                     toggleActionsExpanded = { toggleActionsExpanded() },
                     quickClipState = run {
-                        if(!inlineStuffHiddenByTyping.value) quickClipState.value.filterIfDismissed()
+                        if(!inlineStuffHiddenByTyping.value && !incognito) quickClipState.value.filterIfDismissed()
                             else null
                     },
                     onQuickClipDismiss = { quickClipState.value = null },
@@ -1294,7 +1294,7 @@ class UixManager(private val latinIME: LatinIME) {
                     val needToUseExpandableSuggestionUi =
                         expandableSuggestionCfg.value.useExpandableUi && suggestedWords.value?.size()?.equals(0) != true
                                 && mainKeyboardHidden.value == false
-                                && (quickClipState.value == null || inlineStuffHiddenByTyping.value)
+                                && (incognito || quickClipState.value == null || inlineStuffHiddenByTyping.value)
                                 && currentNotice.value == null
                                 && (inlineSuggestions.value.isEmpty() || inlineStuffHiddenByTyping.value)
                     when {

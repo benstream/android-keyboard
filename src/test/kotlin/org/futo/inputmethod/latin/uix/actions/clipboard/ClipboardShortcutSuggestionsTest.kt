@@ -45,6 +45,12 @@ class ClipboardShortcutSuggestionsTest {
     }
 
     @Test
+    fun updateShortcutsIgnoresMultiWordKeys() {
+        ClipboardShortcutSuggestions.updateShortcuts(mapOf("two words" to "text"))
+        assertNull(ClipboardShortcutSuggestions.lookup("two words"))
+    }
+
+    @Test
     fun applyToSuggestedWordsInsertsShortcutAfterTypedWord() {
         ClipboardShortcutSuggestions.updateShortcuts(mapOf("addr" to "123 Main Street"))
         val typed = wordInfo("addr", SuggestedWordInfo.KIND_TYPED)

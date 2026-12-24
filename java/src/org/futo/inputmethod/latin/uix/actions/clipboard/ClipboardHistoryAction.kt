@@ -503,6 +503,7 @@ fun ClipboardEntryViewPreview() {
 @Composable
 fun ClipboardShortcutDialog(entry: ClipboardEntry, onDismiss: () -> Unit, onConfirm: (String?) -> Unit) {
     val shortcut = remember(entry) { mutableStateOf(entry.shortcut ?: "") }
+    val shortcutError = shortcut.value.trim().any { it.isWhitespace() }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -543,8 +544,16 @@ fun ClipboardShortcutDialog(entry: ClipboardEntry, onDismiss: () -> Unit, onConf
                 SettingsTextEdit(
                     shortcut,
                     placeholder = stringResource(R.string.action_clipboard_manager_shortcut_dialog_hint),
-                    autocorrect = false
+                    autocorrect = false,
+                    error = shortcutError
                 )
+                if (shortcutError) {
+                    Text(
+                        stringResource(R.string.action_clipboard_manager_shortcut_dialog_single_word_error),
+                        style = Typography.SmallMl,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
                 Text(
                     stringResource(R.string.action_clipboard_manager_shortcut_dialog_explanation),
                     style = Typography.SmallMl,
@@ -559,7 +568,7 @@ fun ClipboardShortcutDialog(entry: ClipboardEntry, onDismiss: () -> Unit, onConf
                     TextButton(onClick = onDismiss) {
                         Text(stringResource(R.string.action_clipboard_manager_cancel_action_button))
                     }
-                    TextButton(onClick = { onConfirm(shortcut.value) }) {
+                    TextButton(enabled = !shortcutError, onClick = { onConfirm(shortcut.value.trim()) }) {
                         Text(stringResource(R.string.action_clipboard_manager_shortcut_dialog_save))
                     }
                 }
@@ -1130,6 +1139,7 @@ ${if(clipboardFileSwap.exists()) { clipboardFileSwap.readText() } else { "File d
         val idx = clipboardHistory.indexOf(item)
         if (idx == -1) return
         val cleaned = shortcut?.trim()?.takeIf { it.isNotEmpty() }
+        if (cleaned != null && cleaned.any { it.isWhitespace() }) return
         if (cleaned != null) {
             for (i in clipboardHistory.indices) {
                 if (i != idx && clipboardHistory[i].shortcut.equals(cleaned, ignoreCase = true)) {

@@ -13,7 +13,7 @@ object ClipboardShortcutSuggestions {
         val normalized = HashMap<String, String>()
         for ((shortcut, text) in shortcuts) {
             val key = shortcut.trim().lowercase(Locale.ROOT)
-            if (key.isNotEmpty() && text.isNotEmpty()) {
+            if (key.isNotEmpty() && !key.any { it.isWhitespace() } && text.isNotEmpty()) {
                 normalized[key] = text
             }
         }
