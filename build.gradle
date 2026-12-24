@@ -438,6 +438,8 @@ dependencies {
     stableImplementation 'ch.acra:acra-dialog:5.14.2'
     unstableImplementation 'ch.acra:acra-mail:5.14.2'
     unstableImplementation 'ch.acra:acra-dialog:5.14.2'
+    swiftkeyImplementation 'ch.acra:acra-mail:5.14.2'
+    swiftkeyImplementation 'ch.acra:acra-dialog:5.14.2'
 
     implementation 'sh.calvin.reorderable:reorderable:3.0.0'
 
