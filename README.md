@@ -47,6 +47,7 @@ Phone-test fixes for version 1:
 - **Enter key**: the SwiftKey layout shows the return arrow for done fields (the tick in the v1 screenshot was a done action); search, send, next and go keep FUTO's search, send, next and go icons because there is no SwiftKey reference for those fields.
 - **Caret and icons**: the expand caret is smaller and shifted left to match SwiftKey; key icons (Backspace, Shift, Enter, emoji) are scaled to 70 px at 3.5 density and hint icons (microphone) to 44 px.
 - **Period pop-up**: the period key's `.` alternate was being dropped as a duplicate of the key's own code, so the pop-up only had three columns (`! , ?`) and the default column under the finger was `?`; the `.` alternate is now kept, giving the four SwiftKey columns (`! , . ?`) with `.` as the default column. The highlight now follows the finger and is redrawn when the selection changes. The four-column panel is 132 px per column (528 px wide); single-key pop-ups match the key width and multi-key letter/number pop-ups use 132 px columns. Added a unit test for the period pop-up column geometry.
+- **Pop-up geometry**: the pop-up panel height now uses the SwiftKey layout's 6 dp vertical gap (317 px at 3.5 density), the label centre sits at 0.575 of the key height (~85 px from the panel top), and the drawn highlight is inset by 2 dp on each side (118 px inside the 132 px column); touch areas stay at full column width.
 
 ### Version 2 (2026-12-24)
 

@@ -320,9 +320,9 @@ public final class MoreKeysKeyboard extends Keyboard {
             if (swiftKeyStyle) {
                 mParams.mVerticalGap = 0;
                 mParams.mSwiftKeyUpperRowHeight = key.getHeight();
-                final int panelHeight = 2 * key.getHeight() + keyboard.mVerticalGap;
-                final int columnWidth;
                 final float density = context.getResources().getDisplayMetrics().density;
+                final int panelHeight = 2 * key.getHeight() + (int)(density * 6.0f);
+                final int columnWidth;
                 if (moreKeys.size() == 1) {
                     columnWidth = key.getWidth();
                 } else {

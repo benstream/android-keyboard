@@ -130,11 +130,12 @@ public class MoreKeysKeyboardView extends KeyboardView implements MoreKeysPanel 
         if (highlightKey != null && keys.size() > 1) {
             final Paint highlightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             highlightPaint.setShader(new LinearGradient(0, 0, 0, height, 0xFF535353, 0xFF3F3F3F, Shader.TileMode.CLAMP));
-            canvas.drawRoundRect(highlightKey.getX(), 0, highlightKey.getX() + highlightKey.getWidth(), height, radius, radius, highlightPaint);
+            final float highlightInset = 2.0f * density;
+            canvas.drawRoundRect(highlightKey.getX() + highlightInset, 0, highlightKey.getX() + highlightKey.getWidth() - highlightInset, height, radius, radius, highlightPaint);
         }
 
         final int upperRowHeight = keyboard.getSwiftKeyUpperRowHeight();
-        final float centerY = upperRowHeight / 2.0f;
+        final float centerY = upperRowHeight * 0.575f;
         final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         textPaint.setColor(Color.WHITE);
         textPaint.setTextAlign(Paint.Align.CENTER);
