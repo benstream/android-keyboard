@@ -300,6 +300,10 @@ class IMEManager(
         helper.setNeutralSuggestionStrip()
     }
 
+    fun refreshSuggestionStrip() {
+        getActiveIME(Settings.getInstance().current).requestSuggestionRefresh()
+    }
+
     @UsedForTesting
     fun recycle() {
         imes.values.forEach { it.recycle() }
