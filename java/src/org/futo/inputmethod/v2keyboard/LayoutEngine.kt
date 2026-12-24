@@ -719,7 +719,8 @@ data class LayoutEngine(
             column = col,
             swipeCodeOverride = data.swipeLetter?.let {
                 it.firstNotNullOfOrNull { it.code }
-            }
+            },
+            isSwiftKeySymbols = isSwiftKeySymbols
         )
     }
 

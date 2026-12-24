@@ -220,6 +220,9 @@ data class Key(
 
     /** Override the letter used for swipe */
     val swipeCodeOverride: Int? = null,
+
+    /** Whether this key belongs to one of the SwiftKey symbols pages */
+    val isSwiftKeySymbols: Boolean = false,
 ) {
     /** Validation */
     init {
@@ -359,6 +362,15 @@ data class Key(
         }
         if (label == "{&=") {
             return (params.mLetterSize * 0.7f).toInt()
+        }
+        if (isSwiftKeySymbols && label.length == 1) {
+            if (label[0].isDigit()) {
+                return (params.mLetterSize * 0.68f).toInt()
+            }
+            if (label[0].code > 0x7F) {
+                return (params.mLetterSize * 0.75f).toInt()
+            }
+            return (params.mLetterSize * 0.8f).toInt()
         }
         if (visualStyle == KeyVisualStyle.Normal && label.length == 1 && label[0].isDigit()) {
             return (params.mLetterSize * 0.8f).toInt()
