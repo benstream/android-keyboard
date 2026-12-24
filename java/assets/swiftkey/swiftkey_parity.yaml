@@ -1,5 +1,5 @@
 name: "SwiftKey"
-description: "SwiftKey-style main typing layout: uppercase labels, SwiftKey hint map, number row, and bottom row order."
+description: "SwiftKey-style main typing layout: lowercase labels that capitalise with Shift, SwiftKey hint map, number row, and bottom row order."
 languages: en
 numberRowMode: UserConfigurable
 layoutSetOverrides:
