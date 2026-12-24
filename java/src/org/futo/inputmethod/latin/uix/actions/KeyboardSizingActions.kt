@@ -82,7 +82,7 @@ val KeyboardModeAction = Action(
                 get() = true
 
             override val fixedWindowHeight: Dp?
-                get() = 54.dp + ActionBarHeight
+                get() = 54.dp + sizeCalculator.calculateSuggestionBarHeightDp().dp
 
             @Composable
             override fun windowName(): String =
