@@ -37,6 +37,17 @@ Based on FUTO Keyboard `master` at commit [`d1a27c820`](https://github.com/futo-
 
 Known differences from SwiftKey in this version: the pop-up panels are drawn by FUTO's pop-up code with SwiftKey-like colours and geometry, so their exact gradients, shadows and glyph sizes are close approximations rather than pixel-identical; the accented-character and "large key text" options have no separate effect on the SwiftKey layout (accents are off because the layout lists only its explicit alternates, and the theme uses normal text size); the symbols pages are fixed to the SwiftKey layout; and the theme is dark only for now.
 
+### Version 1.1 (2026-12-24)
+
+Phone-test fixes for version 1:
+
+- **Keyboard height and gaps**: the SwiftKey layout now uses a 48.29 dp base row height (169 px at 3.5 density), a 5.7 dp horizontal gap (20 px) and a 6 dp vertical gap (21 px), plus 5 dp of bottom padding on the SwiftKey layout and its symbols pages. At 1440×3120 this gives 148 px letter keys, a 123 px number row, 124 px keys with 20 px gaps, the bottom row ending at y=2933 and the number row starting at y=2135, matching SwiftKey's measured positions. The suggestion bar is 38 dp (133 px) plus the 4 dp gap, so it starts at y=1988 as in SwiftKey. The change applies on a fresh install and on an in-place update because the saved sizing setting stores only a multiplier (default 1.0), not an absolute height.
+- **Text weight and size**: SwiftKey Dark uses regular weight (400) for key text and hints, a 0.90 text-size multiplier, and SwiftKey-specific ratios for digits, `123`, comma, period and the period hint; the space-bar label is larger and semibold (600).
+- **Suggestion bar**: removed the small indicator line under predictions, set suggestion letter spacing to 0, and reduced the bar height to 38 dp.
+- **Enter key**: the SwiftKey layout shows the return arrow for done fields (the tick in the v1 screenshot was a done action); search, send, next and go keep FUTO's search, send, next and go icons because there is no SwiftKey reference for those fields.
+- **Caret and icons**: the expand caret is smaller and shifted left to match SwiftKey; key icons (Backspace, Shift, Enter, emoji) are scaled to 70 px at 3.5 density and hint icons (microphone) to 44 px.
+- **Period pop-up**: the period key's `.` alternate was being dropped as a duplicate of the key's own code, so the pop-up only had three columns (`! , ?`) and the default column under the finger was `?`; the `.` alternate is now kept, giving the four SwiftKey columns (`! , . ?`) with `.` as the default column. The highlight now follows the finger and is redrawn when the selection changes. The four-column panel is 132 px per column (528 px wide); single-key pop-ups match the key width and multi-key letter/number pop-ups use 132 px columns. Added a unit test for the period pop-up column geometry.
+
 ### Version 2 (2026-12-24)
 
 - Changed fresh-install defaults to match SwiftKey, all still changeable in Settings: clipboard history on, pinned clips kept on top, unpinned clips expire after 1 hour, holding space moves the cursor while swiping space switches language, and holding or swiping backspace deletes whole words.

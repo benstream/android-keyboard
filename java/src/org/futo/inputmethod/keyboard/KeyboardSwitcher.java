@@ -165,7 +165,8 @@ public final class KeyboardSwitcher implements SwitchActions {
                 settingsValues.mUseLocalNumbers,
                 settingsValues.mIsArrowRowEnabled,
                 settingsValues.mIsUsingAlternativePeriodKey,
-                sizingCalculator.calculateGap(),
+                sizingCalculator.calculateGap(layoutSetName),
+                sizingCalculator.calculateVerticalGap(layoutSetName),
                 settingsValues.mShowsActionKey ? settingsValues.mActionKeyId : null,
                 LongPressKeySettings.load(mThemeContext)
         );
