@@ -638,7 +638,13 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         final int bottomPadding = mKeyPreviewChoreographer.getBottomPaddingForKey(getContext(), key);
 
         final int pointX = key.getDrawX() + key.getDrawWidth() / 2;
-        final int pointY = key.getY() + key.getHeight() - bottomPadding;
+        final boolean swiftKeyStyle = getKeyboard() != null
+                && "swiftkey_parity".equals(getKeyboard().mId.mKeyboardLayoutSetName)
+                && key.getCode() != Constants.CODE_SHIFT
+                && key.getCode() != Constants.CODE_ENTER;
+        final int pointY = swiftKeyStyle
+                ? key.getY() + key.getHeight()
+                : key.getY() + key.getHeight() - bottomPadding;
 
         moreKeysKeyboardView.showMoreKeysPanel(this, this, pointX, pointY, mKeyboardActionListener, lastCoords, key.isFastLongPress());
         return moreKeysKeyboardView;

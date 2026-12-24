@@ -373,6 +373,7 @@ class BasicThemeProvider(val context: Context, val colorScheme: KeyboardColorSch
 
         addIcon(KeyboardIconsSet.NAME_SHIFT_KEY, R.drawable.shift, onKeyColor)
         addIcon(KeyboardIconsSet.NAME_SHIFT_KEY_SHIFTED, R.drawable.shiftshifted, onKeyColor)
+        addIcon(KeyboardIconsSet.NAME_SHIFT_KEY_CAPS_LOCK, R.drawable.shiftcapslock, onKeyColor)
         addIcon(KeyboardIconsSet.NAME_DELETE_KEY, R.drawable.delete, onKeyColor)
         addIcon(KeyboardIconsSet.NAME_SETTINGS_KEY, R.drawable.settings, onKeyColor)
         addIcon(KeyboardIconsSet.NAME_SPACE_KEY, null, onKeyColor)
@@ -512,12 +513,21 @@ class BasicThemeProvider(val context: Context, val colorScheme: KeyboardColorSch
 
             KeyVisualStyle.NoBackground to makeVisualStyle(transparent, onBackground, highlight, highlightForeground, keyCornerRadius),
 
-            KeyVisualStyle.StickyOn to makeVisualStyle(
-                colorScheme.secondary.toArgb(),
-                colorScheme.onSecondary.toArgb(),
-                highlight, highlightForeground,
-                keyCornerRadius
-            ),
+            KeyVisualStyle.StickyOn to if(advanced.capsLockUsesKeyColor) {
+                makeVisualStyle(
+                    keyColor,
+                    onKeyColor,
+                    highlight, highlightForeground,
+                    keyCornerRadius
+                )
+            } else {
+                makeVisualStyle(
+                    colorScheme.secondary.toArgb(),
+                    colorScheme.onSecondary.toArgb(),
+                    highlight, highlightForeground,
+                    keyCornerRadius
+                )
+            },
 
             KeyVisualStyle.Spacebar to when {
                 keyBorders -> makeVisualStyle(keyColor, onKeyColor, highlight, highlightForeground, spaceCornerRadius)

@@ -31,6 +31,7 @@ import org.futo.inputmethod.engine.IMEManager;
 import org.futo.inputmethod.engine.StateHint;
 import org.futo.inputmethod.event.Event;
 import org.futo.inputmethod.keyboard.internal.KeyboardLayoutElement;
+import org.futo.inputmethod.keyboard.internal.KeyboardLayoutKind;
 import org.futo.inputmethod.keyboard.internal.KeyboardState;
 import org.futo.inputmethod.keyboard.internal.KeyboardTextsSet;
 import org.futo.inputmethod.keyboard.internal.SwitchActions;
@@ -231,6 +232,9 @@ public final class KeyboardSwitcher implements SwitchActions {
         final Keyboard oldKeyboard = keyboardView.getKeyboard();
         final Keyboard newKeyboard = mKeyboardLayoutSet.getKeyboard(element);
         keyboardView.setKeyboard(newKeyboard);
+        if (newKeyboard.mId.mElement.getKind() == KeyboardLayoutKind.Symbols) {
+            mLatinIMELegacy.getLatinIME().getImeManager().setNeutralSuggestionStrip();
+        }
         SwipeDecoderDictionary.updateKeyboard(newKeyboard);
         keyboardView.updateStateHint(mStateHint);
         keyboardView.setKeyPreviewPopupEnabled(

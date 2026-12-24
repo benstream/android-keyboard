@@ -44,4 +44,6 @@ data class AdvancedThemeOptions(
     val centerHints: Boolean = false,
 
     val enterKeyUsesKeyColor: Boolean = false,
+
+    val capsLockUsesKeyColor: Boolean = false,
 )

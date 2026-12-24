@@ -142,7 +142,12 @@ data class LayoutEngine(
     private val density = context.resources.displayMetrics.density
 
 
-    private val totalRowHeight = params.mId.mHeight.toFloat()
+    private val isSwiftKeySymbols = keyboard.id.startsWith("swiftkey_symbols")
+    private val totalRowHeight = if (isSwiftKeySymbols) {
+        (rows.sumOf { it.rowHeight } * layoutParams.standardRowHeight).toFloat()
+    } else {
+        params.mId.mHeight.toFloat()
+    }
 
     private val horizontalGapPx = (horizontalGap.value * density)
     private val verticalGapPx = (verticalGap.value * density)

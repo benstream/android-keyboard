@@ -59,7 +59,7 @@ data class ShiftKey(
         ),
 
         shiftLocked = BaseKey(
-            spec = "!icon/shift_key_shifted|!code/key_shift",
+            spec = "!icon/shift_key_capslock|!code/key_shift",
             moreKeys = ShiftMoreKeys,
             attributes = KeyAttributes(style = KeyVisualStyle.StickyOn) + attributes + FunctionalAttributes
         ),

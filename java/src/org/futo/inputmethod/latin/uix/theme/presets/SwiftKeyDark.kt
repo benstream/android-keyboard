@@ -55,7 +55,8 @@ private val darkScheme = baseScheme.copy(
             textWeight = 500f,
             hintWeight = 500f,
             centerHints = true,
-            enterKeyUsesKeyColor = true
+            enterKeyUsesKeyColor = true,
+            capsLockUsesKeyColor = true
         )
     )
 )

@@ -1,6 +1,6 @@
 # benboard
 
-benboard is a modified version of [FUTO Keyboard](https://keyboard.futo.tech/), made by [benstream](https://github.com/benstream) for personal use. It keeps FUTO Keyboard's offline, privacy-respecting base and changes the main typing view to closely match the Microsoft SwiftKey layout and dark theme used on my phone: the SwiftKey hint map, uppercase letter labels, number row, bottom-row order, "Microsoft SwiftKey" spacebar label, centred hints, key gaps, rounded dark keys, and the suggestion bar.
+benboard is a modified version of [FUTO Keyboard](https://keyboard.futo.tech/), made by [benstream](https://github.com/benstream) for personal use. It keeps FUTO Keyboard's offline, privacy-respecting base and changes the main typing view to closely match the Microsoft SwiftKey layout and dark theme used on my phone: the SwiftKey hint map, lowercase letters that capitalise with Shift or Caps Lock, number row, bottom-row order, "benboard" spacebar label, centred hints, key gaps, rounded dark keys, the suggestion bar, SwiftKey-style symbols pages, and SwiftKey-style key pop-ups.
 
 **This is an unofficial fork.** It is not affiliated with, endorsed by, or supported by FUTO Holdings, Inc. or Microsoft Corporation. "FUTO" and "SwiftKey" are used only to describe what this fork is based on and what it is styled after.
 
@@ -22,14 +22,20 @@ Based on FUTO Keyboard `master` at commit [`d1a27c820`](https://github.com/futo-
 
 ### Version 1 (2026-12-24)
 
-- Added a built-in **SwiftKey** layout (`java/assets/swiftkey/swiftkey_parity.yaml`): SwiftKey hint map (`Q% W^ E~ R| T[ Y] U< I> O{ P}` / `A@ S# D& F* G- H+ J= K( L)` / `Z_ X$ C" V' B: N; M/`), uppercase labels while typing lowercase, number row with no hints, bottom row order `123`, emoji, comma, space, period, Enter, "Microsoft SwiftKey" space label, mic hint above comma, and `,!?` period hint.
+- Added a built-in **SwiftKey** layout (`java/assets/swiftkey/swiftkey_parity.yaml`): SwiftKey hint map (`Q% W^ E~ R| T[ Y] U< I> O{ P}` / `A@ S# D& F* G- H+ J= K( L)` / `Z_ X$ C" V' B: N; M/`), lowercase letter labels that switch to capitals when Shift or Caps Lock is on (hints stay the same in both states), number row with no hints, bottom row order `123`, emoji, comma, space, period, Enter, "benboard" space label, mic hint above comma, and `,!?` period hint.
+- Added SwiftKey-style **symbols pages** (`swiftkey_symbols.yaml` and `swiftkey_symbols_shift.yaml`), opened from the `123` key. Page 1: `1-0`, `@ # $ & _ - ( ) = %`, `{&=`, `" * ' : / ! ? +`, Backspace, then `abc`, comma, space, period, Enter. Page 2 (opened by `{&=`): `£ € ¥ ¢ © ® ™ ~ ¿`, Tab, `[ ] { } < > ^ ¡`, `123`, `` ` ; ÷ \ | ¦ ¬ ``, Backspace, then `abc`, space, `× § ¶ °`, Enter. Both pages use four equal-height rows, no separate number row, no hints, a plain space-bar icon instead of a text label, and an empty suggestion bar with only the expand caret. Page 2's first and last columns are wider than the middle ones. FUTO's other layouts keep their own symbols pages.
+- Added SwiftKey-style **key pop-ups** for the SwiftKey layout: letter and number long-presses show a vertical grey panel the width of the key with the alternate symbol centred in the upper row (for example `F` shows only `*`); the period long-press shows a four-column panel with `! , . ?`, with `.` above the period key and highlighted as the starting choice. Shift and Enter keep FUTO's normal pop-ups.
+- Added **Caps Lock** styling: Shift shows a plain outline when off, an outline with a bar when on, and a filled arrow with a bar for Caps Lock, using the normal key colour.
 - Added a built-in **SwiftKey Dark** theme: `#141414` keyboard background, `#232323` keys, white letters and icons, `#777777` key hints, `#949494` secondary text (space label and non-centre suggestions), rounded corners, centred hints, and a dark rounded-rectangle Enter key.
 - Made the SwiftKey layout and theme the defaults for English on a fresh install; FUTO's other layouts and themes remain selectable.
+- Set fresh-install defaults to match the SwiftKey setup, all still changeable in Settings: number row on, numbers at the top of the symbols layout, long-press symbols on, accented characters off, arrow keys off, key pop-ups on, large key text off, and long-press duration 167 ms (the setting's range was widened to allow it).
 - Source changes for the main typing view: 6 dp horizontal and 7 dp vertical key gaps, 49 dp suggestion bar, no suggestion separators, the centre prediction always emphasised, a plain up-chevron expand button without the circle, no pinned microphone action by default, Enter key using the key colour and corner radius, grey spacebar label positioned lower, centred hints aligned with SwiftKey, and the `123` key sized to match.
 - Added the `swiftkey` product flavor with application ID `io.github.benstream.benboard`, app name **benboard**, arm64-v8a only, and FUTO's update checking disabled so it never offers an official FUTO build.
 - Added a GitHub Actions workflow that builds and uploads `benboard.apk`.
 - Added the modified-software notice to this README and to the in-app About/Credits and Settings home screens.
 - Replaced upstream download, signing, and issue-reporting text in this README so this fork's APK is not mistaken for an official FUTO build.
+
+Known differences from SwiftKey in this version: the pop-up panels are drawn by FUTO's pop-up code with SwiftKey-like colours and geometry, so their exact gradients, shadows and glyph sizes are close approximations rather than pixel-identical; the accented-character and "large key text" options have no separate effect on the SwiftKey layout (accents are off because the layout lists only its explicit alternates, and the theme uses normal text size); the symbols pages are fixed to the SwiftKey layout; and the theme is dark only for now.
 
 ## Licence and notices
 

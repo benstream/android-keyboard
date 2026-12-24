@@ -87,6 +87,7 @@ import org.futo.inputmethod.latin.uix.isDirectBootUnlocked
 import org.futo.inputmethod.latin.uix.safeKeyboardPadding
 import org.futo.inputmethod.latin.uix.setSetting
 import org.futo.inputmethod.latin.uix.theme.ThemeOption
+import org.futo.inputmethod.keyboard.internal.KeyboardLayoutKind
 import org.futo.inputmethod.latin.uix.theme.applyWindowColors
 import org.futo.inputmethod.latin.uix.theme.getThemeOption
 import org.futo.inputmethod.latin.uix.theme.orDefault
@@ -807,11 +808,13 @@ class LatinIME : InputMethodServiceCompose(), LatinIMELegacy.SuggestionStripCont
         rtlSubtype: Boolean,
         cfg: ExpandableSuggestionBarConfiguration
     ) {
-        uixManager.setSuggestions(suggestedWords, rtlSubtype, cfg)
+        val isSymbols = latinIMELegacy.mKeyboardSwitcher.keyboard?.mId?.mElement?.kind == KeyboardLayoutKind.Symbols
+        val words = if (isSymbols) SuggestedWords.getEmptyInstance() else suggestedWords
+        uixManager.setSuggestions(words, rtlSubtype, cfg)
 
         // Cache the auto-correction in accessibility code so we can speak it if the user
         // touches a key that will insert it.
-        AccessibilityUtils.getInstance().setAutoCorrection(suggestedWords)
+        AccessibilityUtils.getInstance().setAutoCorrection(words)
     }
 
     override fun onLowMemory() {

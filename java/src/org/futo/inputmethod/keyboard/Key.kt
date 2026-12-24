@@ -347,13 +347,27 @@ data class Key(
 
     fun selectTextSize(params: KeyDrawParams): Int {
         if (code == Constants.CODE_SPACE && label.isNotEmpty()) {
-            return (params.mLabelSize * 0.65f).toInt()
+            return (params.mLabelSize * 0.54f).toInt()
         }
-        if (code == Constants.CODE_SWITCH_ALPHA_SYMBOL && label == "123") {
-            return (params.mLetterSize * 0.78f).toInt()
+        if (label == "123") {
+            if (code == Constants.CODE_SWITCH_ALPHA_SYMBOL) {
+                return (params.mLetterSize * 0.78f).toInt()
+            }
+            if (code == Constants.CODE_SHIFT) {
+                return (params.mLabelSize * 1.3f).toInt()
+            }
+        }
+        if (label == "{&=") {
+            return (params.mLetterSize * 0.7f).toInt()
         }
         if (visualStyle == KeyVisualStyle.Normal && label.length == 1 && label[0].isDigit()) {
             return (params.mLetterSize * 0.8f).toInt()
+        }
+        if (visualStyle == KeyVisualStyle.Functional && label.length == 1 && label[0].isDigit()) {
+            return (params.mLetterSize * 0.68f).toInt()
+        }
+        if (visualStyle == KeyVisualStyle.Functional && label.length == 1 && label[0].code > 0x7F) {
+            return (params.mLetterSize * 0.75f).toInt()
         }
         return when (labelFlags and KeyConsts.LABEL_FLAGS_FOLLOW_KEY_TEXT_RATIO_MASK) {
             KeyConsts.LABEL_FLAGS_FOLLOW_KEY_LETTER_RATIO -> params.mLetterSize

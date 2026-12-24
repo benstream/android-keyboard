@@ -296,6 +296,10 @@ class IMEManager(
         imes.values.forEach { it.onLayoutUpdated(layout) }
     }
 
+    fun setNeutralSuggestionStrip() {
+        helper.setNeutralSuggestionStrip()
+    }
+
     @UsedForTesting
     fun recycle() {
         imes.values.forEach { it.recycle() }
