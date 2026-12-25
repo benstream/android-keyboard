@@ -143,6 +143,11 @@ class IMEManager(
         currentActionInputTransactionIME?.let { endInputTransaction(it) }
     }
 
+    fun refreshSuggestionsIfNeeded() {
+        if (currentActionInputTransactionIME != null) return
+        (activeIme as? GeneralIME)?.refreshSuggestionsIfNeeded()
+    }
+
     fun clearUserHistoryDictionaries() {
         if(!created) {
             throwIfDebug(IllegalStateException("Cannot clear user history dictionaries before being created."))
@@ -294,6 +299,14 @@ class IMEManager(
 
     fun setLayout(layout: KeyboardLayoutSetV2) {
         imes.values.forEach { it.onLayoutUpdated(layout) }
+    }
+
+    fun setNeutralSuggestionStrip() {
+        helper.setNeutralSuggestionStrip()
+    }
+
+    fun refreshSuggestionStrip() {
+        getActiveIME(Settings.getInstance().current).requestSuggestionRefresh()
     }
 
     @UsedForTesting

@@ -971,7 +971,7 @@ namespace latinime {
         AKLOGI("Iter");
         for(auto &entry : words) {
             float pseudoScore = logits[entry.tokens[0]] / (float)entry.tokens.size();
-            AKLOGI("Word [%s], %d tokens, prob[0] = %.8f", entry.word.c_str(), entry.tokens.size(), pseudoScore);
+            AKLOGI("Word len %zu, %d tokens, prob[0] = %.8f", entry.word.size(), entry.tokens.size(), pseudoScore);
             entry.transformedScore *= pseudoScore * 1000.0f;
         }
         // TODO: Transform here

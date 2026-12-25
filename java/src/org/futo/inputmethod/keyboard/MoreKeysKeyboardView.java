@@ -19,8 +19,11 @@ package org.futo.inputmethod.keyboard;
 import android.content.Context;
 import android.content.res.TypedArray;
 import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Rect;
+import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
 import android.view.KeyEvent;
@@ -38,6 +41,8 @@ import org.futo.inputmethod.latin.R;
 import org.futo.inputmethod.latin.common.Constants;
 import org.futo.inputmethod.latin.common.CoordinateUtils;
 import org.futo.inputmethod.latin.uix.theme.KeyDrawingConfiguration;
+
+import java.util.List;
 
 /**
  * A view that renders a virtual {@link MoreKeysKeyboard}. It handles rendering of keys and
@@ -94,6 +99,74 @@ public class MoreKeysKeyboardView extends KeyboardView implements MoreKeysPanel 
     }
 
     @Override
+    protected void onDraw(final Canvas canvas) {
+        final Keyboard keyboard = getKeyboard();
+        if (keyboard instanceof MoreKeysKeyboard && ((MoreKeysKeyboard) keyboard).isSwiftKeyStyle()) {
+            drawSwiftKeyPopup(canvas, (MoreKeysKeyboard) keyboard);
+            return;
+        }
+        super.onDraw(canvas);
+    }
+
+    private void drawSwiftKeyPopup(final Canvas canvas, final MoreKeysKeyboard keyboard) {
+        final float width = getWidth();
+        final float height = getHeight();
+        final float density = getResources().getDisplayMetrics().density;
+        final float radius = 7.4f * density;
+        final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setShader(new LinearGradient(0, 0, 0, height, 0xFF3F3F3F, 0xFF2F2F2F, Shader.TileMode.CLAMP));
+        canvas.drawRoundRect(0, 0, width, height, radius, radius, paint);
+
+        final List<Key> keys = keyboard.getSortedKeys();
+        Key defaultKey = null;
+        final int defaultX = keyboard.getDefaultCoordX();
+        for (final Key key : keys) {
+            if (key.getX() <= defaultX && defaultX < key.getX() + key.getWidth()) {
+                defaultKey = key;
+                break;
+            }
+        }
+        final Key highlightKey = mCurrentKey != null ? mCurrentKey : defaultKey;
+        if (highlightKey != null && keys.size() > 1) {
+            final Paint highlightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            highlightPaint.setShader(new LinearGradient(0, 0, 0, height, 0xFF535353, 0xFF3F3F3F, Shader.TileMode.CLAMP));
+            final float highlightInset = 2.0f * density;
+            canvas.drawRoundRect(highlightKey.getX() + highlightInset, 0, highlightKey.getX() + highlightKey.getWidth() - highlightInset, height, radius, radius, highlightPaint);
+        }
+
+        final int upperRowHeight = keyboard.getSwiftKeyUpperRowHeight();
+        final float centerY = upperRowHeight * 0.575f;
+        final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        textPaint.setColor(Color.WHITE);
+        textPaint.setTextAlign(Paint.Align.CENTER);
+        textPaint.setTypeface(getKeyDrawParams().mTypeface);
+        textPaint.setTextSize(upperRowHeight * 0.60f);
+        final Paint.FontMetrics fm = textPaint.getFontMetrics();
+        final float baseline = centerY - (fm.ascent + fm.descent) / 2.0f;
+
+        for (final Key key : keys) {
+            final float cx = key.getX() + key.getWidth() / 2.0f;
+            final String iconId = key.getIconId();
+            if (iconId != null && !iconId.isEmpty()) {
+                final Drawable icon = keyboard.mIconsSet.getIconDrawable(iconId);
+                if (icon != null) {
+                    final int iconSize = Math.round(Math.min(key.getWidth(), upperRowHeight) * 0.5f);
+                    final int left = Math.round(cx - iconSize / 2.0f);
+                    final int top = Math.round(centerY - iconSize / 2.0f);
+                    icon.setBounds(left, top, left + iconSize, top + iconSize);
+                    icon.setTint(Color.WHITE);
+                    icon.draw(canvas);
+                    continue;
+                }
+            }
+            final String label = key.getLabel();
+            if (label != null && !label.isEmpty()) {
+                canvas.drawText(label, cx, baseline, textPaint);
+            }
+        }
+    }
+
+    @Override
     protected void onDrawKeyTopVisuals(final Key key, final Canvas canvas, final Paint paint,
            final KeyDrawParams params, final KeyDrawingConfiguration kdc,
                                        final int keyWidth, final int keyHeight) {
@@ -111,6 +184,7 @@ public class MoreKeysKeyboardView extends KeyboardView implements MoreKeysPanel 
     @Override
     public void setKeyboard(final Keyboard keyboard) {
         super.setKeyboard(keyboard);
+        mCurrentKey = null;
         if (AccessibilityUtils.getInstance().isAccessibilityEnabled()) {
             if (mAccessibilityDelegate == null) {
                 mAccessibilityDelegate = new MoreKeysKeyboardAccessibilityDelegate(
@@ -257,6 +331,7 @@ public class MoreKeysKeyboardView extends KeyboardView implements MoreKeysPanel 
             updatePressKeyGraphics(newKey);
             invalidateKey(newKey);
         }
+        invalidate();
         return newKey;
     }
 

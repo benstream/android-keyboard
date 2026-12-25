@@ -220,6 +220,15 @@ data class Key(
 
     /** Override the letter used for swipe */
     val swipeCodeOverride: Int? = null,
+
+    /** Whether this key belongs to one of the SwiftKey symbols pages */
+    val isSwiftKeySymbols: Boolean = false,
+
+    /** Whether this key belongs to the shifted SwiftKey symbols page */
+    val isSwiftKeySymbolsShifted: Boolean = false,
+
+    /** Whether this key belongs to the SwiftKey main typing layout */
+    val isSwiftKeyMain: Boolean = false,
 ) {
     /** Validation */
     init {
@@ -346,6 +355,55 @@ data class Key(
     }
 
     fun selectTextSize(params: KeyDrawParams): Int {
+        if (code == Constants.CODE_SPACE && label.isNotEmpty()) {
+            return (params.mLabelSize * (if (isSwiftKeyMain) 1.32f else 0.74f)).toInt()
+        }
+        if (label == "123") {
+            if (code == Constants.CODE_SWITCH_ALPHA_SYMBOL) {
+                return (params.mLetterSize * (if (isSwiftKeyMain) 0.74f else 0.78f)).toInt()
+            }
+            if (code == Constants.CODE_SHIFT) {
+                return (params.mLabelSize * (if (isSwiftKeySymbols) 1.35f else 1.3f)).toInt()
+            }
+        }
+        if (label == "{&=") {
+            return (params.mLetterSize * (if (isSwiftKeySymbols) 0.57f else 0.7f)).toInt()
+        }
+        if (isSwiftKeyMain) {
+            if (label == ",") {
+                return (params.mLetterSize * 0.81f).toInt()
+            }
+            if (label == ".") {
+                return (params.mLetterSize * 0.60f).toInt()
+            }
+            if (label.length == 1 && label[0].isDigit()) {
+                return (params.mLetterSize * 0.785f).toInt()
+            }
+            if (label.length == 1 && label[0].isLetter()) {
+                return (params.mLetterSize * 0.855f).toInt()
+            }
+        }
+        if (isSwiftKeySymbols && label == "abc") {
+            return (params.mLetterSize * (if (isSwiftKeySymbolsShifted) 0.71f else 0.55f)).toInt()
+        }
+        if (isSwiftKeySymbols && label.length == 1) {
+            if (label[0].isDigit()) {
+                return (params.mLetterSize * 0.68f).toInt()
+            }
+            if (label[0].code > 0x7F) {
+                return (params.mLetterSize * 0.75f).toInt()
+            }
+            return (params.mLetterSize * 0.8f).toInt()
+        }
+        if (visualStyle == KeyVisualStyle.Normal && label.length == 1 && label[0].isDigit()) {
+            return (params.mLetterSize * 0.8f).toInt()
+        }
+        if (visualStyle == KeyVisualStyle.Functional && label.length == 1 && label[0].isDigit()) {
+            return (params.mLetterSize * 0.68f).toInt()
+        }
+        if (visualStyle == KeyVisualStyle.Functional && label.length == 1 && label[0].code > 0x7F) {
+            return (params.mLetterSize * 0.75f).toInt()
+        }
         return when (labelFlags and KeyConsts.LABEL_FLAGS_FOLLOW_KEY_TEXT_RATIO_MASK) {
             KeyConsts.LABEL_FLAGS_FOLLOW_KEY_LETTER_RATIO -> params.mLetterSize
             KeyConsts.LABEL_FLAGS_FOLLOW_KEY_LARGE_LETTER_RATIO -> params.mLargeLetterSize
@@ -378,6 +436,9 @@ data class Key(
     }
 
     fun selectHintTextSize(provider: DynamicThemeProvider, params: KeyDrawParams): Int {
+        if (isSwiftKeyMain && code == Constants.CODE_PERIOD && !effectiveHintLabel.isNullOrEmpty()) {
+            return (params.mHintLabelSize * 0.78f).toInt()
+        }
         var value = if (hasHintLabel) {
             params.mHintLabelSize
         }else if (hasShiftedLetterHint) {

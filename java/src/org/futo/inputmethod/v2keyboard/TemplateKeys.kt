@@ -59,7 +59,7 @@ data class ShiftKey(
         ),
 
         shiftLocked = BaseKey(
-            spec = "!icon/shift_key_shifted|!code/key_shift",
+            spec = "!icon/shift_key_capslock|!code/key_shift",
             moreKeys = ShiftMoreKeys,
             attributes = KeyAttributes(style = KeyVisualStyle.StickyOn) + attributes + FunctionalAttributes
         ),
@@ -173,9 +173,11 @@ data class EnterKey(
         val useShiftEnter = isShifted && hasOptionToMultiLine
 
         // Icon, etc depend on editorInfo.
-        val icon = if (useShiftEnter)
+        val isSwiftKeyLayout = params.mId.mKeyboardLayoutSetName == SWIFTKEY_LAYOUT_ID
+        val imeAction = params.mId.imeAction()
+        val icon = if (useShiftEnter || (isSwiftKeyLayout && imeAction == EditorInfo.IME_ACTION_DONE))
             KeyboardIconsSet.NAME_ENTER_KEY
-        else when (params.mId.imeAction()) {
+        else when (imeAction) {
             EditorInfo.IME_ACTION_UNSPECIFIED -> KeyboardIconsSet.NAME_ENTER_KEY
             EditorInfo.IME_ACTION_NONE -> KeyboardIconsSet.NAME_ENTER_KEY
             EditorInfo.IME_ACTION_GO -> KeyboardIconsSet.NAME_GO_KEY

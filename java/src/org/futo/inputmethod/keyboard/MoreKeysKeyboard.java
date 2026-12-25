@@ -24,6 +24,7 @@ import org.futo.inputmethod.annotations.UsedForTesting;
 import org.futo.inputmethod.keyboard.internal.KeyboardParams;
 import org.futo.inputmethod.keyboard.internal.MoreKeySpec;
 import org.futo.inputmethod.latin.R;
+import org.futo.inputmethod.latin.common.Constants;
 import org.futo.inputmethod.latin.common.StringUtils;
 import org.futo.inputmethod.latin.uix.DynamicThemeProvider;
 import org.futo.inputmethod.latin.uix.actions.BugViewerKt;
@@ -35,14 +36,24 @@ import javax.annotation.Nonnull;
 
 public final class MoreKeysKeyboard extends Keyboard {
     private final int mDefaultKeyCoordX;
+    private final MoreKeysKeyboardParams mMoreKeysParams;
 
     MoreKeysKeyboard(final MoreKeysKeyboardParams params) {
         super(params);
+        mMoreKeysParams = params;
         mDefaultKeyCoordX = params.getDefaultKeyCoordX() + params.mDefaultKeyWidth / 2;
     }
 
     public int getDefaultCoordX() {
         return mDefaultKeyCoordX;
+    }
+
+    public boolean isSwiftKeyStyle() {
+        return mMoreKeysParams.mSwiftKeyStyle;
+    }
+
+    public int getSwiftKeyUpperRowHeight() {
+        return mMoreKeysParams.mSwiftKeyUpperRowHeight;
     }
 
     @UsedForTesting
@@ -56,6 +67,8 @@ public final class MoreKeysKeyboard extends Keyboard {
         public int mRightKeys; // includes default key.
         public int mDividerWidth;
         public int mColumnWidth;
+        public boolean mSwiftKeyStyle;
+        public int mSwiftKeyUpperRowHeight;
 
         public MoreKeysKeyboardParams() {
             super();
@@ -295,38 +308,64 @@ public final class MoreKeysKeyboard extends Keyboard {
 
             mParams.mProximityCharsCorrectionEnabled = false;
 
-            // TODO: More keys keyboard's vertical gap is currently calculated heuristically.
-            // Should revise the algorithm.
-            mParams.mVerticalGap = keyboard.mVerticalGap / 2;
             // This {@link MoreKeysKeyboard} is invoked from the <code>key</code>.
             mParentKey = key;
 
-            final int keyWidth, rowHeight;
-            if (isSingleMoreKeyWithPreview) {
-                // Use pre-computed width and height if this more keys keyboard has only one key to
-                // mitigate visual flicker between key preview and more keys keyboard.
-                // Caveats for the visual assets: To achieve this effect, both the key preview
-                // backgrounds and the more keys keyboard panel background have the exact same
-                // left/right/top paddings. The bottom paddings of both backgrounds don't need to
-                // be considered because the vertical positions of both backgrounds were already
-                // adjusted with their bottom paddings deducted.
-                keyWidth = keyPreviewVisibleWidth;
-                rowHeight = keyPreviewVisibleHeight + mParams.mVerticalGap;
-            } else {
-                final float padding = context.getResources().getDimension(
-                        R.dimen.config_more_keys_keyboard_key_horizontal_padding)
-                        + (key.getHasLabelsInMoreKeys()
-                                ? mParams.mDefaultKeyWidth * LABEL_PADDING_RATIO : 0.0f);
-
-                int dimension = (int)(context.getResources().getDisplayMetrics().density * 44.5f);
-                keyWidth = getMaxKeyWidth(key, Math.min(dimension, key.getTotalWidth()), padding, paintToMeasure);
-                rowHeight = Math.max(key.getHeight(), dimension);
-            }
-            final int dividerWidth = 0; // TODO: Remove divider
+            final boolean swiftKeyStyle = "swiftkey_parity".equals(keyboard.mId.mKeyboardLayoutSetName)
+                    && key.getCode() != Constants.CODE_SHIFT
+                    && key.getCode() != Constants.CODE_ENTER;
+            mParams.mSwiftKeyStyle = swiftKeyStyle;
             final List<MoreKeySpec> moreKeys = key.getMoreKeys();
-            mParams.setParameters(moreKeys.size(), key.getMoreKeysColumnNumber(), keyWidth,
-                    rowHeight, key.getX() + key.getWidth() / 2, keyboard.mId.mWidth,
-                    key.isMoreKeysFixedColumn(), key.isMoreKeysFixedOrder(), dividerWidth);
+            final int dividerWidth = 0; // TODO: Remove divider
+            if (swiftKeyStyle) {
+                mParams.mVerticalGap = 0;
+                mParams.mSwiftKeyUpperRowHeight = key.getHeight();
+                final float density = context.getResources().getDisplayMetrics().density;
+                final int panelHeight = 2 * key.getHeight() + (int)(density * 6.0f);
+                final int columnWidth;
+                if (moreKeys.size() == 1) {
+                    columnWidth = key.getWidth();
+                } else {
+                    int dimension = (int)(density * 37.75f);
+                    columnWidth = Math.min(dimension, key.getTotalWidth());
+                }
+                mParams.setParameters(moreKeys.size(), key.getMoreKeysColumnNumber(), columnWidth,
+                        panelHeight, key.getX() + key.getWidth() / 2, keyboard.mId.mWidth,
+                        key.isMoreKeysFixedColumn(), key.isMoreKeysFixedOrder(), dividerWidth);
+                if (key.getCode() == Constants.CODE_PERIOD && moreKeys.size() == 4) {
+                    mParams.mLeftKeys = 2;
+                    mParams.mRightKeys = 2;
+                }
+            } else {
+                // TODO: More keys keyboard's vertical gap is currently calculated heuristically.
+                // Should revise the algorithm.
+                mParams.mVerticalGap = keyboard.mVerticalGap / 2;
+
+                final int keyWidth, rowHeight;
+                if (isSingleMoreKeyWithPreview) {
+                    // Use pre-computed width and height if this more keys keyboard has only one key to
+                    // mitigate visual flicker between key preview and more keys keyboard.
+                    // Caveats for the visual assets: To achieve this effect, both the key preview
+                    // backgrounds and the more keys keyboard panel background have the exact same
+                    // left/right/top paddings. The bottom paddings of both backgrounds don't need to
+                    // be considered because the vertical positions of both backgrounds were already
+                    // adjusted with their bottom paddings deducted.
+                    keyWidth = keyPreviewVisibleWidth;
+                    rowHeight = keyPreviewVisibleHeight + mParams.mVerticalGap;
+                } else {
+                    final float padding = context.getResources().getDimension(
+                            R.dimen.config_more_keys_keyboard_key_horizontal_padding)
+                            + (key.getHasLabelsInMoreKeys()
+                                    ? mParams.mDefaultKeyWidth * LABEL_PADDING_RATIO : 0.0f);
+
+                    int dimension = (int)(context.getResources().getDisplayMetrics().density * 44.5f);
+                    keyWidth = getMaxKeyWidth(key, Math.min(dimension, key.getTotalWidth()), padding, paintToMeasure);
+                    rowHeight = Math.max(key.getHeight(), dimension);
+                }
+                mParams.setParameters(moreKeys.size(), key.getMoreKeysColumnNumber(), keyWidth,
+                        rowHeight, key.getX() + key.getWidth() / 2, keyboard.mId.mWidth,
+                        key.isMoreKeysFixedColumn(), key.isMoreKeysFixedOrder(), dividerWidth);
+            }
         }
 
         private static int getMaxKeyWidth(final Key parentKey, final int minKeyWidth,

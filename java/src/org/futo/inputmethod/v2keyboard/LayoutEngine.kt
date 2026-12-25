@@ -4,8 +4,10 @@ import android.content.Context
 import android.graphics.Rect
 import android.util.Log
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import org.futo.inputmethod.keyboard.KeyConsts
 import org.futo.inputmethod.keyboard.internal.KeyboardLayoutElement
+import org.futo.inputmethod.keyboard.internal.KeyboardLayoutPage
 import org.futo.inputmethod.keyboard.internal.KeyboardParams
 import org.futo.inputmethod.latin.R
 import org.futo.inputmethod.latin.common.Constants
@@ -102,6 +104,7 @@ val ArrowRow = Row(
 data class LayoutParams(
     val size: ComputedKeyboardSize,
     val gap: Dp,
+    val verticalGap: Dp = gap + 1.dp,
     val standardRowHeight: Double,
     val element: KeyboardLayoutElement,
 )
@@ -113,7 +116,7 @@ data class LayoutEngine(
     val layoutParams: LayoutParams
 ) {
     val horizontalGap = layoutParams.gap
-    val verticalGap = layoutParams.gap * 2
+    val verticalGap = layoutParams.verticalGap
 
     val effectiveRows = keyboard.getEffectiveRows(params.mId.mNumberRowMode)
 
@@ -141,7 +144,19 @@ data class LayoutEngine(
     private val density = context.resources.displayMetrics.density
 
 
-    private val totalRowHeight = params.mId.mHeight.toFloat()
+    private val isSwiftKeySymbols = keyboard.id.startsWith("swiftkey_symbols")
+    private val isSwiftKeySymbolsShifted = keyboard.id == "swiftkey_symbols_shift"
+    private val isSwiftKeyMain = keyboard.id == SWIFTKEY_LAYOUT_ID
+    private val roundRowHeights = isSwiftKeyMain || isSwiftKeySymbols
+    private fun roundedRowHeight(row: LayoutRow): Int =
+        if (roundRowHeights) row.height.roundToInt() else row.height.toInt()
+    private fun rowY(y: Float): Int =
+        if (roundRowHeights) y.roundToInt() else y.toInt()
+    private val totalRowHeight = if (isSwiftKeySymbols) {
+        (rows.sumOf { it.rowHeight } * layoutParams.standardRowHeight).toFloat()
+    } else {
+        params.mId.mHeight.toFloat()
+    }
 
     private val horizontalGapPx = (horizontalGap.value * density)
     private val verticalGapPx = (verticalGap.value * density)
@@ -664,9 +679,19 @@ data class LayoutEngine(
             0
         }
 
+        val label = if (isSwiftKeyMain && data.code == Constants.CODE_SPACE && data.label.isNotEmpty()) {
+            when (params.mId.mElement.page) {
+                KeyboardLayoutPage.Shifted, KeyboardLayoutPage.ManuallyShifted -> "BenBoard"
+                KeyboardLayoutPage.ShiftLocked -> "BENBOARD"
+                else -> "benboard"
+            }
+        } else {
+            data.label
+        }
+
         return org.futo.inputmethod.keyboard.Key(
             code = data.code,
-            label = data.label,
+            label = label,
             width = width - horizontalGapPx.roundToInt(),
             height = height - verticalGapForKey.roundToInt(),
             iconId = data.icon,
@@ -713,7 +738,10 @@ data class LayoutEngine(
             column = col,
             swipeCodeOverride = data.swipeLetter?.let {
                 it.firstNotNullOfOrNull { it.code }
-            }
+            },
+            isSwiftKeySymbols = isSwiftKeySymbols,
+            isSwiftKeySymbolsShifted = isSwiftKeySymbolsShifted,
+            isSwiftKeyMain = isSwiftKeyMain
         )
     }
 
@@ -757,17 +785,17 @@ data class LayoutEngine(
         if(isSplitLayout && row.splittable) {
             val splitRows = row.entries.splitRow()
 
-            addRowAlignLeft(idx, splitRows.first,   y, row.height.toInt())
-            addRowAlignRight(idx, splitRows.second, y, row.height.toInt())
+            addRowAlignLeft(idx, splitRows.first,   y, roundedRowHeight(row))
+            addRowAlignRight(idx, splitRows.second, y, roundedRowHeight(row))
         } else {
-            addRowAlignLeft(idx, row.entries, y, row.height.toInt())
+            addRowAlignLeft(idx, row.entries, y, roundedRowHeight(row))
         }
     }
 
     private fun addKeys(rows: List<LayoutRow>): Int {
         var currentY = 0.0f
         rows.forEachIndexed { i, row ->
-            addRow(i, row, currentY.toInt())
+            addRow(i, row, rowY(currentY))
             currentY += row.height
         }
 

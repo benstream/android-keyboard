@@ -231,12 +231,13 @@ fun BoxScope.KeyboardBackground(
         shader != null -> KeyboardSurfaceShaderBackground(shader, modifier = Modifier.matchParentSize())
         image != null && rect != null -> {
             val navbarHeight = navBarHeight()
+            val actionBarHeight = ActionBarHeight
             Canvas(Modifier.matchParentSize()) {
                 drawRect(colorScheme.keyboardSurface)
 
                 val fixedWidth = computedSize?.width?.toFloat() ?: size.width
                 val fixedHeight = when {
-                    (computedSize != null) -> computedSize.height + ActionBarHeight.toPx() + navbarHeight.toPx()
+                    (computedSize != null) -> computedSize.height + actionBarHeight.toPx() + navbarHeight.toPx()
                     else -> size.height
                 }
 
@@ -698,6 +699,7 @@ class UixManager(private val latinIME: LatinIME) {
         needToUseExpandableSuggestionUi: Boolean
     ) {
         val view = LocalView.current
+        val incognito = rememberIncognitoEnabled()
 
         val actionBarShown = useDataStore(ActionBarDisplayedSetting)
 
@@ -739,12 +741,13 @@ class UixManager(private val latinIME: LatinIME) {
                     isActionsExpanded = isActionsExpanded.value,
                     toggleActionsExpanded = { toggleActionsExpanded() },
                     quickClipState = run {
-                        if(!inlineStuffHiddenByTyping.value) quickClipState.value.filterIfDismissed()
+                        if(!inlineStuffHiddenByTyping.value && !incognito) quickClipState.value.filterIfDismissed()
                             else null
                     },
                     onQuickClipDismiss = { quickClipState.value = null },
                     needToUseExpandableSuggestionUi = needToUseExpandableSuggestionUi,
-                    loading = latinIME.imeManager.isImeLoading()
+                    loading = latinIME.imeManager.isImeLoading(),
+                    incognito = incognito
                 )
             }
         }
@@ -808,6 +811,7 @@ class UixManager(private val latinIME: LatinIME) {
     @Composable
     private fun ActionViewWithHeader(windowImpl: ActionWindow,
                                      needToUseExpandableSuggestionUi: Boolean) {
+        val incognito = rememberIncognitoEnabled()
         val heightDiv = if(mainKeyboardHidden.value) {
             1
         } else {
@@ -864,7 +868,8 @@ class UixManager(private val latinIME: LatinIME) {
                         words = suggestedWordsOrNull,
                         showClose = currWindowActionWindow.value?.showCloseButton == true,
                         showCollapse = currWindowActionWindow.value?.positionIsUserManagable == true,
-                        suggestionStripListener = suggestionStripListener
+                        suggestionStripListener = suggestionStripListener,
+                        incognito = incognito
                     )
                 }
             } else if(showingAboveKeyboard && !needToUseExpandableSuggestionUi) {
@@ -1274,6 +1279,7 @@ class UixManager(private val latinIME: LatinIME) {
 
     @Composable
     fun Content() {
+        val incognito = rememberIncognitoEnabled()
         ProvidersAndWrapper {
             InputDarkener(isInputOverridden.value || isShowingActionEditor.value) {
                 closeActionWindow()
@@ -1289,7 +1295,7 @@ class UixManager(private val latinIME: LatinIME) {
                     val needToUseExpandableSuggestionUi =
                         expandableSuggestionCfg.value.useExpandableUi && suggestedWords.value?.size()?.equals(0) != true
                                 && mainKeyboardHidden.value == false
-                                && (quickClipState.value == null || inlineStuffHiddenByTyping.value)
+                                && (incognito || quickClipState.value == null || inlineStuffHiddenByTyping.value)
                                 && currentNotice.value == null
                                 && (inlineSuggestions.value.isEmpty() || inlineStuffHiddenByTyping.value)
                     when {
@@ -1329,7 +1335,8 @@ class UixManager(private val latinIME: LatinIME) {
                                 closeActionWindow = currWindowActionWindow.value?.let {{ closeActionWindow() }},
                                 keyboardOffset = keyboardViewOffset,
                                 keyboardHeight = (latinIME.size.value?.height ?: kbHeight.intValue) + with(LocalDensity.current) { navBarHeight().toPx().toInt() },
-                                expandableSuggestionCfg = expandableSuggestionCfg.value
+                                expandableSuggestionCfg = expandableSuggestionCfg.value,
+                                incognito = incognito
                             )
                         }
                         latinIME.LegacyKeyboardView(modifier = Modifier

@@ -1,0 +1,62 @@
+name: "SwiftKey"
+description: "SwiftKey-style main typing layout: lowercase labels that capitalise with Shift, SwiftKey hint map, number row, and bottom row order."
+languages: en
+numberRowMode: UserConfigurable
+layoutSetOverrides:
+  symbols: swiftkey_symbols
+  symbolsShifted: swiftkey_symbols_shift
+bottomRowHeightMode: Flexible
+attributes: { moreKeyMode: OnlyExplicit }
+overrideWidths: { Custom1: 0.1306 }
+rows:
+  - numbers:
+      - { type: base, spec: "1", hint: " ", moreKeys: ["!"] }
+      - { type: base, spec: "2", hint: " ", moreKeys: ["@"] }
+      - { type: base, spec: "3", hint: " ", moreKeys: ["#"] }
+      - { type: base, spec: "4", hint: " ", moreKeys: ["$"] }
+      - { type: base, spec: "5", hint: " ", moreKeys: ["%"] }
+      - { type: base, spec: "6", hint: " ", moreKeys: ["^"] }
+      - { type: base, spec: "7", hint: " ", moreKeys: ["&"] }
+      - { type: base, spec: "8", hint: " ", moreKeys: ["*"] }
+      - { type: base, spec: "9", hint: " ", moreKeys: ["("] }
+      - { type: base, spec: "0", hint: " ", moreKeys: [")"] }
+    rowHeight: 0.851
+    attributes: { style: Normal, width: Regular }
+  - letters:
+      - { type: base, spec: "q", hint: "%", moreKeys: ["%"] }
+      - { type: base, spec: "w", hint: "^", moreKeys: ["^"] }
+      - { type: base, spec: "e", hint: "~", moreKeys: ["~"] }
+      - { type: base, spec: "r", hint: "|", moreKeys: ["|"] }
+      - { type: base, spec: "t", hint: "[", moreKeys: ["["] }
+      - { type: base, spec: "y", hint: "]", moreKeys: ["]"] }
+      - { type: base, spec: "u", hint: "<", moreKeys: ["<"] }
+      - { type: base, spec: "i", hint: ">", moreKeys: [">"] }
+      - { type: base, spec: "o", hint: "{", moreKeys: ["{"] }
+      - { type: base, spec: "p", hint: "}", moreKeys: ["}"] }
+  - letters:
+      - { type: base, spec: "a", hint: "@", moreKeys: ["@"] }
+      - { type: base, spec: "s", hint: "#", moreKeys: ["#"] }
+      - { type: base, spec: "d", hint: "&", moreKeys: ["&"] }
+      - { type: base, spec: "f", hint: "*", moreKeys: ["*"] }
+      - { type: base, spec: "g", hint: "-", moreKeys: ["-"] }
+      - { type: base, spec: "h", hint: "+", moreKeys: ["+"] }
+      - { type: base, spec: "j", hint: "=", moreKeys: ["="] }
+      - { type: base, spec: "k", hint: "(", moreKeys: ["("] }
+      - { type: base, spec: "l", hint: ")", moreKeys: [")"] }
+  - letters:
+      - { type: shift, attributes: { width: Custom1 } }
+      - { type: base, spec: "z", hint: "_", moreKeys: ["_"] }
+      - { type: base, spec: "x", hint: "$", moreKeys: ["$"] }
+      - { type: base, spec: "c", hint: '"', moreKeys: ['"'] }
+      - { type: base, spec: "v", hint: "'", moreKeys: ["'"] }
+      - { type: base, spec: "b", hint: ":", moreKeys: [":"] }
+      - { type: base, spec: "n", hint: ";", moreKeys: [";"] }
+      - { type: base, spec: "m", hint: "/", moreKeys: ["/"] }
+      - { type: delete, attributes: { width: Custom1 } }
+  - bottom:
+      - { type: base, spec: "123|!code/key_switch_alpha_symbol", attributes: { width: Regular, style: Functional, anchored: true, showPopup: false, moreKeyMode: OnlyExplicit } }
+      - { type: action, attributes: { width: Regular, style: Functional, showPopup: false } }
+      - { type: base, spec: ",", moreKeys: ["!icon/action_voice_input|!code/action_voice_input"], attributes: { width: Regular, style: Functional, showPopup: false, moreKeyMode: OnlyExplicit } }
+      - { type: base, spec: "benboard|!code/key_space", attributes: { width: Grow, style: Spacebar, showPopup: false, longPressEnabled: true, moreKeyMode: OnlyExplicit } }
+      - { type: base, spec: ".", hint: ",!?", moreKeys: [".", "?", ",", "!"], attributes: { width: Regular, style: Functional, showPopup: false, moreKeyMode: OnlyExplicit, fastMoreKeys: true } }
+      - { type: enter }

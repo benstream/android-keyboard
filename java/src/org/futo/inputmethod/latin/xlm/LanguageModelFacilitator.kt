@@ -134,7 +134,8 @@ public class LanguageModelFacilitator(
     val keyboardSwitcher: KeyboardSwitcher,
     val lifecycleScope: LifecycleCoroutineScope,
     val suggestionBlacklist: SuggestionBlacklist,
-    val suggestedWordsCallback: OnGetSuggestedWordsCallbackWithInputStyle
+    val suggestedWordsCallback: OnGetSuggestedWordsCallbackWithInputStyle,
+    val onModelLoaded: () -> Unit = {}
 ) {
     private val TAG = "LanguageModelFacilitator"
     private val userDictionary = UserDictionaryObserver(context)
@@ -183,7 +184,7 @@ public class LanguageModelFacilitator(
             val options = ModelPaths.getModelOptions(context)
             val model = options[locale.language]
             if (model != null) {
-                languageModel = LanguageModel(context, lifecycleScope, model, locale)
+                languageModel = LanguageModel(context, lifecycleScope, model, locale, onModelLoaded)
             } else {
                 if(BuildConfig.DEBUG) Log.d(TAG, "no model for ${locale.language}")
                 skipLanguage = locale.language
@@ -293,7 +294,7 @@ public class LanguageModelFacilitator(
         var autocorrectWord: SuggestedWordInfo? = null
         val filtered = mutableListOf<SuggestedWordInfo>()
         if(bothAlgorithmsCameToSameConclusion && maxWord != null && maxWordDict != null){
-            if(BuildConfig.DEBUG) Log.d(TAG, "both algorithms came to same conclusion, autocorrect to ${maxWord.mWord}")
+            if(BuildConfig.DEBUG) Log.d(TAG, "both algorithms came to same conclusion, autocorrect to word length ${maxWord.mWord.length}")
             // We can be pretty confident about autocorrecting this
             val clone = maxWord.add(maxWordDict)
             autocorrectWord = clone
@@ -306,7 +307,7 @@ public class LanguageModelFacilitator(
         // annoying
         val bothAlgorithmsCameToSameConclusionButLowerCased = maxWordDict?.mWord == maxWord?.mWord?.lowercase()
         if(bothAlgorithmsCameToSameConclusionButLowerCased && maxWord != null && maxWordDict != null) {
-            if(BuildConfig.DEBUG) Log.d(TAG, "both algorithms came to same conclusion but lowercased, autocorrect to ${maxWord.mWord}")
+            if(BuildConfig.DEBUG) Log.d(TAG, "both algorithms came to same conclusion but lowercased, autocorrect to word length ${maxWord.mWord.length}")
             val clone = maxWordDict.scoreAtLeast(maxWord)
             autocorrectWord = clone
             suggestionResults.add(clone)
@@ -384,7 +385,7 @@ public class LanguageModelFacilitator(
 
 
         if(BuildConfig.DEBUG) {
-            val dmpw: (SuggestedWordInfo?) -> String = { v -> v?.let { "${it.mWord}:${it.mScore}:${it.mKindAndFlags}:${it.mSourceDict?.mDictType}" } ?: "[null]" }
+            val dmpw: (SuggestedWordInfo?) -> String = { v -> v?.let { "len=${it.mWord.length}:${it.mScore}:${it.mKindAndFlags}:${it.mSourceDict?.mDictType}" } ?: "[null]" }
             val dmp: (List<SuggestedWordInfo>?) -> String = { v -> v?.joinToString { dmpw(it) } ?: "[null]" }
             Log.d(TAG, "process update suggestion strip:\n" +
                     "raw lm results: ${dmp(lmSuggestions)}\n" +
@@ -505,7 +506,7 @@ public class LanguageModelFacilitator(
         } catch(e: Exception) {
             if(e is CancellationException) throw e
 
-            if(BuildConfig.DEBUG) Log.d(TAG, "Failed to get context, composed data snapshot, etc: $e")
+            if(BuildConfig.DEBUG) Log.d(TAG, "Failed to get context, composed data snapshot, etc: ${e.javaClass.simpleName}")
             e.printStackTrace()
         }
 
@@ -524,7 +525,7 @@ public class LanguageModelFacilitator(
     ) {
         if(shouldPassThroughToLegacy()) return
         if(!trainingEnabled) return
-        if(settings.current?.mInputAttributes?.mNoLearning != false) return
+        if(settings.current?.mNoLearning != false) return
 
         if(dictionaryFacilitator.mostConfidentLocale != languageModel?.locale) return
 

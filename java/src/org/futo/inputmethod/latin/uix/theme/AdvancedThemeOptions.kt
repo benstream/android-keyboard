@@ -40,6 +40,17 @@ data class AdvancedThemeOptions(
     val hintSizeMultiplier: Float = 1.0f,
     val textWeight: Float? = null,
     val hintWeight: Float? = null,
+    val spaceLabelWeight: Float? = null,
+    val keyIconSizeMultiplier: Float = 1.75f,
+    val hintIconSizeMultiplier: Float = 1.0f,
+    val suggestionBarHeightDp: Float = 49.0f,
+    val showSuggestionIndicators: Boolean = true,
 
     val centerHints: Boolean = false,
+
+    val enterKeyUsesKeyColor: Boolean = false,
+
+    val capsLockUsesKeyColor: Boolean = false,
+
+    val swiftKeyIcons: Boolean = false,
 )

@@ -288,6 +288,22 @@ android {
             buildConfigField "String", "PAYMENT_PRICE", "FUTOPAY_PRICE"
         }
 
+        swiftkey {
+            dimension "buildType"
+            applicationId "io.github.benstream.benboard"
+
+            buildConfigField "boolean", "IS_PLAYSTORE_BUILD", "false"
+            buildConfigField "boolean", "UPDATE_CHECKING", "false"
+            buildConfigField "boolean", "UPDATE_CHECKING_NETWORK", "false"
+            buildConfigField "String", "BRANCH", "\"${getBranch()}\""
+
+            buildConfigField "String", "PAYMENT_PRICE", "FUTOPAY_PRICE"
+
+            ndk {
+                abiFilters(System.getenv("BENBOARD_ABI") ?: 'arm64-v8a')
+            }
+        }
+
         playstore {
             dimension "buildType"
             applicationIdSuffix ".playstore"
@@ -343,6 +359,16 @@ android {
             res.srcDirs = ['java/unstable/res', translationsWithoutEngValues('translations/devbuild')]
         }
 
+        swiftkey {
+            java.srcDirs = ['common/src', 'java/src', 'java/stable/java']
+            kotlin.srcDirs = ['common/src', 'java/src', 'java/stable/java']
+            res.srcDirs = ['java/swiftkey/res']
+        }
+
+        test {
+            kotlin.srcDirs = ['src/test/kotlin']
+        }
+
         androidTest {
             res.srcDirs = ['tests/res']
             java.srcDirs = ['tests/src']
@@ -384,6 +410,28 @@ android {
     }
 }
 
+def swipeModelFixCommand = 'git -C java/assets/futo-swipe lfs pull --include="*.pte"'
+
+tasks.register('checkSwipeModels') {
+    doLast {
+        def modelFiles = fileTree(file('java/assets/futo-swipe')) { include '**/*.pte' }.files
+        if (modelFiles.isEmpty()) {
+            throw new GradleException("No swipe model .pte files found in java/assets/futo-swipe. Run: ${swipeModelFixCommand}")
+        }
+        modelFiles.each { modelFile ->
+            def bytes = modelFile.bytes
+            def header = new String(bytes, 0, Math.min(bytes.length, 128), 'UTF-8')
+            if (header.contains('git-lfs.github.com/spec/v1')) {
+                throw new GradleException("Swipe model ${modelFile} is a Git LFS pointer, not the real model. Run: ${swipeModelFixCommand}")
+            }
+        }
+    }
+}
+
+tasks.matching { it.name ==~ /assemble.*(Debug|Release)/ }.configureEach {
+    dependsOn 'checkSwipeModels'
+}
+
 dependencies {
     implementation 'androidx.core:core-ktx:1.19.1'
     implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.11.1'
@@ -412,6 +460,8 @@ dependencies {
     stableImplementation 'ch.acra:acra-dialog:5.14.2'
     unstableImplementation 'ch.acra:acra-mail:5.14.2'
     unstableImplementation 'ch.acra:acra-dialog:5.14.2'
+    swiftkeyImplementation 'ch.acra:acra-mail:5.14.2'
+    swiftkeyImplementation 'ch.acra:acra-dialog:5.14.2'
 
     implementation 'sh.calvin.reorderable:reorderable:3.0.0'
 

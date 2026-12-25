@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.toArgb
 import org.futo.inputmethod.keyboard.Key
 import org.futo.inputmethod.keyboard.Keyboard
 import org.futo.inputmethod.keyboard.internal.KeyDrawParams
+import org.futo.inputmethod.latin.common.Constants
 import org.futo.inputmethod.latin.uix.DynamicThemeProvider
 import org.futo.inputmethod.latin.uix.KeyboardColorScheme
 import kotlin.math.roundToInt
@@ -37,6 +38,8 @@ data class KeyDrawingConfiguration(
     val hintTypeface: Typeface,
     val centeredHint: Boolean = false,
     val outline: KeyOutline? = null,
+    val keyIconSizeMultiplier: Float = 1.75f,
+    val hintIconSizeMultiplier: Float = 1.0f,
 )
 
 data class CachedKeyedMatcher<T>(
@@ -143,7 +146,11 @@ class AdvancedThemeMatcher(
         val backgroundPadding = foundBackground?.padding ?: identityRect
         val backgroundGap = foundBackground?.gap ?: identityGap
         val background = foundBackground?.background ?: key.selectBackground(drawableProvider)
-        val textColor = foundBackground?.foregroundColor ?: key.selectTextColor(drawableProvider, params)
+        val textColor = if (key.code == Constants.CODE_SPACE && key.label.isNotEmpty()) {
+            scheme.onSurfaceVariant.toArgb()
+        } else {
+            foundBackground?.foregroundColor ?: key.selectTextColor(drawableProvider, params)
+        }
 
         val outline = foundBackground?.outlineColor?.let {
             KeyOutline(it, TypedValue.applyDimension(
@@ -170,18 +177,28 @@ class AdvancedThemeMatcher(
         var hintTypeface = drawableProvider.selectKeyTypeface(key.selectHintTypeface(drawableProvider, params))
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            if (scheme.extended.advancedThemeOptions.textWeight != null) {
+            val textWeight = if (key.code == Constants.CODE_SPACE && key.label.isNotEmpty() && theme.spaceLabelWeight != null) {
+                theme.spaceLabelWeight
+            } else {
+                theme.textWeight
+            }
+            if (textWeight != null) {
                 textTypeface = Typeface.create(
                     textTypeface,
-                    scheme.extended.advancedThemeOptions.textWeight.roundToInt(),
+                    textWeight.roundToInt(),
                     false
                 )
             }
 
-            if (scheme.extended.advancedThemeOptions.hintWeight != null) {
+            if (theme.hintWeight != null) {
+                val hintWeight = if (key.isSwiftKeyMain && key.code == Constants.CODE_PERIOD && !key.effectiveHintLabel.isNullOrEmpty()) {
+                    400f
+                } else {
+                    theme.hintWeight
+                }
                 hintTypeface = Typeface.create(
                     hintTypeface,
-                    scheme.extended.advancedThemeOptions.hintWeight.roundToInt(),
+                    hintWeight.roundToInt(),
                     false
                 )
             }
@@ -202,7 +219,9 @@ class AdvancedThemeMatcher(
             textTypeface = textTypeface,
             hintTypeface = hintTypeface,
             centeredHint = scheme.extended.advancedThemeOptions.centerHints,
-            outline = outline
+            outline = outline,
+            keyIconSizeMultiplier = theme.keyIconSizeMultiplier,
+            hintIconSizeMultiplier = theme.hintIconSizeMultiplier
         )
     }
 }

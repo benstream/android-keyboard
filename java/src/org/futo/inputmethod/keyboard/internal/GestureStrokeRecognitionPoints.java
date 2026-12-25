@@ -224,9 +224,8 @@ public final class GestureStrokeRecognitionPoints {
         // time than the next {@link MotionEvent}. To maintain the monotonicity of the event time,
         // drop the successive point here.
         if (lastIndex >= 0 && mEventTimes.get(lastIndex) > time) {
-            Log.w(TAG, String.format("[%d] drop stale event: %d,%d|%d last: %d,%d|%d", mPointerId,
-                    x, y, time, mXCoordinates.get(lastIndex), mYCoordinates.get(lastIndex),
-                    mEventTimes.get(lastIndex)));
+            Log.w(TAG, String.format("[%d] drop stale event: time=%d last=%d", mPointerId,
+                    time, mEventTimes.get(lastIndex)));
             return;
         }
         mEventTimes.add(time);

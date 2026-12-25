@@ -1,0 +1,52 @@
+name: "Symbols (Shifted)"
+numberRowMode: AlwaysDisabled
+bottomRowHeightMode: Flexible
+attributes:
+  style: Normal
+  width: Custom2
+  shiftable: false
+  moreKeyMode: OnlyExplicit
+overrideWidths:
+  Custom1: 0.128472
+  Custom2: 0.106150
+rows:
+  - letters:
+      - { type: base, spec: "£", attributes: { width: Custom1 } }
+      - { type: base, spec: "€" }
+      - { type: base, spec: "¥" }
+      - { type: base, spec: "¢" }
+      - { type: base, spec: "©" }
+      - { type: base, spec: "®" }
+      - { type: base, spec: "™" }
+      - { type: base, spec: "~" }
+      - { type: base, spec: "¿", attributes: { width: Custom1 } }
+    attributes: { style: Functional }
+  - letters:
+      - { type: base, spec: "!icon/tab_key|!code/key_tab", attributes: { width: Custom1, style: Functional, showPopup: false } }
+      - { type: base, spec: "[" }
+      - { type: base, spec: "]" }
+      - { type: base, spec: "{" }
+      - { type: base, spec: "}" }
+      - { type: base, spec: "<" }
+      - { type: base, spec: ">" }
+      - { type: base, spec: "^" }
+      - { type: base, spec: "¡", attributes: { width: Custom1 } }
+  - letters:
+      - { type: base, spec: "123|!code/key_shift", attributes: { width: Custom1, style: Functional, showPopup: false } }
+      - { type: base, spec: "`" }
+      - { type: base, spec: ";" }
+      - { type: base, spec: "÷" }
+      - { type: base, spec: "\\" }
+      - { type: base, spec: "|" }
+      - { type: base, spec: "¦" }
+      - { type: base, spec: "¬" }
+      - { type: delete, attributes: { width: Custom1 } }
+  - bottom:
+      - { type: base, spec: "abc|!code/key_switch_alpha_symbol", attributes: { width: Custom1, style: Functional, anchored: true, showPopup: false } }
+      - { type: base, spec: "!icon/space_key_for_number_layout|!code/key_space", attributes: { width: Grow, style: Spacebar, showPopup: false, longPressEnabled: true } }
+      - { type: base, spec: "×", attributes: { width: Custom2 } }
+      - { type: base, spec: "§", attributes: { width: Custom2 } }
+      - { type: base, spec: "¶", attributes: { width: Custom2 } }
+      - { type: base, spec: "°", attributes: { width: Custom2 } }
+      - { type: enter, attributes: { width: Custom1 } }
+    attributes: { moreKeyMode: OnlyExplicit, shiftable: false }

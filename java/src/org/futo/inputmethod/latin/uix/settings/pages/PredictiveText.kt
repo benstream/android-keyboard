@@ -101,6 +101,13 @@ val PredictiveTextMenu = UserSettingsMenu(
         ),
 
         userSettingToggleSharedPrefs(
+            title = R.string.prediction_settings_quick_prediction_insert,
+            subtitle = R.string.prediction_settings_quick_prediction_insert_subtitle,
+            key = Settings.PREF_QUICK_PREDICTION_INSERT,
+            default = {false}
+        ),
+
+        userSettingToggleSharedPrefs(
             title = R.string.use_personalized_dicts,
             subtitle = R.string.use_personalized_dicts_summary,
             key = Settings.PREF_KEY_USE_PERSONALIZED_DICTS,

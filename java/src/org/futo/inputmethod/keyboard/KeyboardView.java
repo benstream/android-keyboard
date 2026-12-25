@@ -41,6 +41,7 @@ import org.futo.inputmethod.latin.common.Constants;
 import org.futo.inputmethod.latin.uix.theme.KeyDrawingConfiguration;
 import org.futo.inputmethod.latin.uix.theme.KeyOutline;
 import org.futo.inputmethod.latin.utils.TypefaceUtils;
+import org.futo.inputmethod.v2keyboard.KeyVisualStyle;
 
 import java.util.HashSet;
 import java.util.List;
@@ -471,9 +472,26 @@ public class KeyboardView extends View {
             // Vertical label text alignment.
             labelBaseline = centerY + labelCharHeight / 2.0f;
 
+            final String centeredHintLabel = kdc.getHintLabel();
+            if(kdc.getCenteredHint() && centeredHintLabel != null && !centeredHintLabel.trim().isEmpty()
+                    && !key.getHasHintLabel() && !key.getHasShiftedLetterHint()) {
+                labelBaseline += kdc.getTextSize() * (key.getVisualStyle() == KeyVisualStyle.Normal ? 0.25f : 0.14f);
+            }
 
-            if(kdc.getCenteredHint() && kdc.getHintLabel() != null && !key.getHasHintLabel() && !key.getHasShiftedLetterHint()) {
-                labelBaseline += kdc.getTextSize() * 0.1f;
+            if (key.getCode() == Constants.CODE_SPACE && !label.isEmpty()) {
+                labelBaseline = centerY + labelCharHeight / 2.0f + keyHeight * 0.2f;
+            }
+
+            if (key.isSwiftKeyMain()) {
+                if (key.getCode() == Constants.CODE_SPACE && !label.isEmpty()) {
+                    labelBaseline = centerY + labelCharHeight / 2.0f;
+                } else if (".".equals(label)) {
+                    labelBaseline = keyHeight * 0.789f;
+                } else if (",".equals(label)) {
+                    labelBaseline = keyHeight * 0.807f;
+                } else if (label.length() == 1 && Character.isLetter(label.charAt(0))) {
+                    labelBaseline = keyHeight * 0.8435f;
+                }
             }
 
             // Horizontal label text alignment
@@ -568,15 +586,17 @@ public class KeyboardView extends View {
 
                 if (kdc.getCenteredHint()) {
                     hintX = centerX;
-                    hintBaseline += paint.ascent() / 3.0f;
                 }
                 paint.setTextAlign(Align.CENTER);
+            }
+            if (key.isSwiftKeyMain()) {
+                hintBaseline = keyHeight * (key.getCode() == Constants.CODE_PERIOD ? 0.3325f : 0.3265f);
             }
             final float adjustmentY = params.mHintLabelVerticalAdjustment * labelCharHeight;
             canvas.drawText(
                     hintLabel, 0, hintLabel.length(), hintX, hintBaseline + adjustmentY, paint);
         } else if(hintIcon != null) {
-            final float size = kdc.getHintSize();
+            final float size = kdc.getHintSize() * kdc.getHintIconSizeMultiplier();
 
             int iconWidth = (int)size;
             int iconHeight = (int)size;
@@ -587,6 +607,7 @@ public class KeyboardView extends View {
 
             if(kdc.getCenteredHint()) {
                 hintX = (int)centerX - iconWidth / 2;
+                hintY += Math.round(keyHeight * 0.03f);
             }
 
             hintIcon.setTint(kdc.getHintColor());
@@ -595,7 +616,7 @@ public class KeyboardView extends View {
 
         // Draw key icon.
         if (icon != null) {
-            final float size = kdc.getTextSize() * 1.75f;
+            final float size = kdc.getTextSize() * kdc.getKeyIconSizeMultiplier();
 
             int iconWidth;
             if (key.getCode() == Constants.CODE_SPACE && icon instanceof NinePatchDrawable) {

@@ -230,7 +230,7 @@ fun getDefaultSettingForKind(kind: KeyboardSizeSettingKind, context: Context): S
         KeyboardSizeSettingKind.Portrait -> SavedKeyboardSizingSettings(
             currentMode = KeyboardMode.Regular,
             heightMultiplier = 1.0f * oldHeightMultiplier * portraitDeviceSizeHeightMultiplier,
-            paddingDp = DpRect(2.dp + extraSidePadding, 4.dp, 2.dp + extraSidePadding, 10.dp + oldBottomOffset),
+            paddingDp = DpRect(0.dp + extraSidePadding, 0.dp, 0.dp + extraSidePadding, 0.dp + oldBottomOffset),
             splitPaddingDp = DpRect(2.dp, 4.dp, 2.dp, 10.dp + oldBottomOffset),
             splitWidthFraction = portraitSplitWidthFraction,
             oneHandedDirection = OneHandedDirection.Right,
@@ -451,7 +451,13 @@ class KeyboardSizingCalculator(val context: Context, val uixManager: UixManager)
         }
 
         val padding = when(savedSettings.currentMode) {
-            KeyboardMode.Regular -> dp(savedSettings.paddingDp)
+            KeyboardMode.Regular -> dp(savedSettings.paddingDp).let { rect ->
+                if (layout.id == SWIFTKEY_LAYOUT_ID || layout.id.startsWith("swiftkey_symbols")) {
+                    Rect(rect.left, rect.top, rect.right, rect.bottom + dp(5.0f))
+                } else {
+                    rect
+                }
+            }
             KeyboardMode.Split -> dp(savedSettings.splitPaddingDp)
             KeyboardMode.OneHanded -> dp(savedSettings.oneHandedRectDp).let { rect ->
                 when(savedSettings.oneHandedDirection) {
@@ -461,9 +467,6 @@ class KeyboardSizingCalculator(val context: Context, val uixManager: UixManager)
             }
             KeyboardMode.Floating -> dp(Rect(8,8,8,8))
         }
-
-        val singularRowHeight = ((ResourceUtils.getDefaultKeyboardHeight(context.resources) + heightAddition - padding.bottom) / 4.0) *
-                savedSettings.heightMultiplier.guardNaN(1.0f)
 
         val numRows = 4.0 +
                 ((effectiveRowCount - 5) / 2.0).coerceAtLeast(0.0) +
@@ -487,7 +490,26 @@ class KeyboardSizingCalculator(val context: Context, val uixManager: UixManager)
                     else -> 0.0
                 }
 
-        val recommendedHeight = numRows * singularRowHeight + padding.bottom
+        val singularRowHeight: Double
+        val recommendedHeight: Double
+        if (layout.id == SWIFTKEY_LAYOUT_ID || layout.id.startsWith("swiftkey_symbols")) {
+            val rowHeightPx = dp(48.2858f) * savedSettings.heightMultiplier.guardNaN(1.0f)
+            singularRowHeight = rowHeightPx.toDouble()
+            val activeRows = effectiveRows.filter { row ->
+                if (!row.isNumberRow) true
+                else when (layout.numberRowMode) {
+                    NumberRowMode.AlwaysEnabled -> true
+                    NumberRowMode.AlwaysDisabled -> false
+                    NumberRowMode.UserConfigurable -> settings.mIsNumberRowEnabled
+                }
+            }
+            val totalRowsHeight = activeRows.sumOf { it.rowHeight.guardNaN(1.0) } * rowHeightPx
+            recommendedHeight = totalRowsHeight + heightAddition + padding.bottom
+        } else {
+            singularRowHeight = ((ResourceUtils.getDefaultKeyboardHeight(context.resources) + heightAddition - padding.bottom) / 4.0) *
+                    savedSettings.heightMultiplier.guardNaN(1.0f)
+            recommendedHeight = numRows * singularRowHeight + padding.bottom
+        }
 
         val foldState = foldStateProvider.foldState.feature
 
@@ -573,19 +595,16 @@ class KeyboardSizingCalculator(val context: Context, val uixManager: UixManager)
         }
     }
 
-    fun calculateGap(): Float {
-        val displayMetrics = context.resources.displayMetrics
+    fun calculateGap(layoutName: String): Float {
+        return if (layoutName == SWIFTKEY_LAYOUT_ID || layoutName.startsWith("swiftkey_symbols")) 5.7f else 6.0f
+    }
 
-        val widthDp = displayMetrics.widthPixels / displayMetrics.density
-        val heightDp = displayMetrics.heightPixels / displayMetrics.density
-
-        val minDp = Math.min(widthDp, heightDp)
-
-        return (minDp / 100.0f).coerceIn(3.0f, 6.0f)
+    fun calculateVerticalGap(layoutName: String): Float {
+        return if (layoutName == SWIFTKEY_LAYOUT_ID || layoutName.startsWith("swiftkey_symbols")) 6.0f else 7.0f
     }
 
     fun calculateSuggestionBarHeightDp(): Float {
-        return 40.0f
+        return (context as? LatinIME)?.colorScheme?.extended?.advancedThemeOptions?.suggestionBarHeightDp ?: 49.0f
     }
 
     fun calculateTotalActionBarHeightPx(): Int =

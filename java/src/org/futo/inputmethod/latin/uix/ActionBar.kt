@@ -10,6 +10,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,6 +38,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.ButtonDefaults
@@ -115,6 +118,7 @@ import org.futo.inputmethod.latin.DisplayTop4Setting
 import org.futo.inputmethod.latin.R
 import org.futo.inputmethod.latin.SuggestedWords
 import org.futo.inputmethod.latin.SuggestedWords.SuggestedWordInfo
+import org.futo.inputmethod.latin.SuggestedWords.SuggestedWordInfo.KIND_CLIPBOARD_SHORTCUT
 import org.futo.inputmethod.latin.SuggestedWords.SuggestedWordInfo.KIND_EMOJI_SUGGESTION
 import org.futo.inputmethod.latin.SuggestedWords.SuggestedWordInfo.KIND_TYPED
 import org.futo.inputmethod.latin.SuggestionBlacklist
@@ -123,6 +127,7 @@ import org.futo.inputmethod.latin.suggestions.SuggestionStripViewListener
 import org.futo.inputmethod.latin.uix.actions.FavoriteActions
 import org.futo.inputmethod.latin.uix.actions.MoreActionsAction
 import org.futo.inputmethod.latin.uix.actions.PinnedActions
+import org.futo.inputmethod.latin.uix.actions.clipboard.clipboardShortcutPreview
 import org.futo.inputmethod.latin.uix.actions.toActionList
 import org.futo.inputmethod.latin.uix.settings.useDataStore
 import org.futo.inputmethod.latin.uix.settings.useDataStoreValue
@@ -167,7 +172,8 @@ import kotlin.math.roundToInt
  * TODO: Will need to make RTL languages work
  */
 
-val ActionBarHeight = 40.dp
+val ActionBarHeight: Dp
+    @Composable get() = LocalKeyboardScheme.current.extended.advancedThemeOptions.suggestionBarHeightDp.dp
 
 val ActionBarScrollIndexSetting = SettingsKey(
     intPreferencesKey("action_bar_scroll_index"),
@@ -202,7 +208,7 @@ val suggestionStylePrimary = TextStyle(
     fontWeight = FontWeight.Medium,
     fontSize = 18.sp,
     lineHeight = 26.sp,
-    letterSpacing = 0.5.sp,
+    letterSpacing = 0.sp,
     //textAlign = TextAlign.Center
 )
 
@@ -211,7 +217,7 @@ val suggestionStyleAlternative = TextStyle(
     fontWeight = FontWeight.Normal,
     fontSize = 18.sp,
     lineHeight = 26.sp,
-    letterSpacing = 0.5.sp,
+    letterSpacing = 0.sp,
     //textAlign = TextAlign.Center
 )
 
@@ -220,14 +226,16 @@ val suggestionStyleCandidateDescription = TextStyle(
     fontWeight = FontWeight.Medium,
     fontSize = 8.sp,
     lineHeight = 8.sp,
-    letterSpacing = 0.5.sp,
+    letterSpacing = 0.sp,
     //textAlign = TextAlign.Center
 )
 
 
 @Composable
-fun actionBarColor(): Color =
-    if(LocalInspectionMode.current) {
+fun actionBarColor(incognito: Boolean = false): Color =
+    if(incognito) {
+        Color(0xFF3A2A55)
+    } else if(LocalInspectionMode.current) {
         LocalKeyboardScheme.current.keyboardSurface
     } else if(LocalKeyboardScheme.current.extended.advancedThemeOptions.backgroundImage != null) {
         LocalKeyboardScheme.current.keyboardSurface.copy(alpha = LocalKeyboardScheme.current.extended.advancedThemeOptions.actionBarOpacity)
@@ -236,6 +244,24 @@ fun actionBarColor(): Color =
     } else {
         LocalThemeProvider.current.actionBarColor
     }
+
+@Composable
+fun RowScope.IncognitoBadge() {
+    Surface(
+        color = Color(0xFF6B4FA0),
+        contentColor = Color.White,
+        shape = RoundedCornerShape(4.dp),
+        modifier = Modifier
+            .align(Alignment.CenterVertically)
+            .padding(horizontal = 4.dp)
+    ) {
+        Text(
+            stringResource(R.string.incognito_indicator),
+            style = Typography.Small.copy(fontSize = 10.sp, lineHeight = 12.sp),
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+        )
+    }
+}
 
 
 // Automatically try to fit the given text to the available space in one line.
@@ -305,7 +331,8 @@ fun RowScope.SuggestionItem(words: SuggestedWords, idx: Int, isPrimary: Boolean,
         else -> LocalKeyboardScheme.current.onSurfaceVariant
     }
 
-    val iconToUse = when {
+    val showIndicators = LocalKeyboardScheme.current.extended.advancedThemeOptions.showSuggestionIndicators
+    val iconToUse = if (!showIndicators) null else when {
         wordInfo?.mOriginatesFromTransformerLM == true -> painterResource(id = R.drawable.transformer_suggestion)
         wordInfo?.mOriginatesFromSwipeModel    == true -> painterResource(id = R.drawable.swipemodel_indicator)
         else -> null
@@ -363,6 +390,8 @@ fun RowScope.SuggestionItem(words: SuggestedWords, idx: Int, isPrimary: Boolean,
                     .testTag("SuggestionItemText")
                 if(isVerbatim) {
                     AutoFitText('"' + word + '"', style = textStyle.copy(fontStyle = FontStyle.Italic), modifier = modifier)
+                } else if(wordInfo?.isKindOf(KIND_CLIPBOARD_SHORTCUT) == true) {
+                    AutoFitText(clipboardShortcutPreview(word), style = textStyle, modifier = modifier)
                 } else {
                     AutoFitText(word, style = textStyle, modifier = modifier)
                 }
@@ -484,14 +513,14 @@ fun RowScope.SuggestionItems(words: SuggestedWords, onClick: (i: Int) -> Unit, o
         swipeTailRemovePrimarySuggestion = useDataStoreValue(DisplayTop4Setting)
     )
 
-    val suggestionItem = @Composable { suggestion: SuggestedWordInfo? ->
+    val suggestionItem = @Composable { suggestion: SuggestedWordInfo?, forcePrimary: Boolean ->
         if(suggestion != null) {
             val idx = words.indexOf(suggestion)
             SuggestionItem(
                 words,
                 idx,
                 isPrimary = idx == SuggestedWords.INDEX_OF_AUTO_CORRECTION,
-                forcePrimary = suggestion == layout.swipePrimaryElement,
+                forcePrimary = forcePrimary || suggestion == layout.swipePrimaryElement,
                 onClick = { onClick(idx) },
                 onLongClick = { onLongClick(idx) },
                 isEmoji = suggestion in layout.emojiMatches
@@ -504,37 +533,33 @@ fun RowScope.SuggestionItems(words: SuggestedWords, onClick: (i: Int) -> Unit, o
     when {
         layout.isGestureBatch ||
                 (layout.emojiMatches.isEmpty() && layout.presentableSuggestions.size <= 1) ->
-            suggestionItem(layout.presentableSuggestions.firstOrNull())
+            suggestionItem(layout.presentableSuggestions.firstOrNull(), true)
 
         layout.autocorrectMatch != null -> {
             var supplementalSuggestionIndex = 0
             if(layout.emojiMatches.isEmpty()) {
-                suggestionItem(layout.sortedMatches.getOrNull(supplementalSuggestionIndex++))
+                suggestionItem(layout.sortedMatches.getOrNull(supplementalSuggestionIndex++), false)
             } else {
-                suggestionItem(layout.emojiMatches[0])
+                suggestionItem(layout.emojiMatches[0], false)
             }
-            SuggestionSeparator()
-            suggestionItem(layout.autocorrectMatch)
-            SuggestionSeparator()
+            suggestionItem(layout.autocorrectMatch, true)
 
             if(layout.verbatimWord != null && layout.verbatimWord.mWord != layout.autocorrectMatch.mWord) {
-                suggestionItem(layout.verbatimWord)
+                suggestionItem(layout.verbatimWord, false)
             } else {
-                suggestionItem(layout.sortedMatches.getOrNull(supplementalSuggestionIndex))
+                suggestionItem(layout.sortedMatches.getOrNull(supplementalSuggestionIndex), false)
             }
         }
 
         else -> {
             var supplementalSuggestionIndex = 1
             if(layout.emojiMatches.isEmpty()) {
-                suggestionItem(layout.sortedMatches.getOrNull(supplementalSuggestionIndex++))
+                suggestionItem(layout.sortedMatches.getOrNull(supplementalSuggestionIndex++), false)
             } else {
-                suggestionItem(layout.emojiMatches[0])
+                suggestionItem(layout.emojiMatches[0], false)
             }
-            SuggestionSeparator()
-            suggestionItem(layout.sortedMatches.getOrNull(0))
-            SuggestionSeparator()
-            suggestionItem(layout.sortedMatches.getOrNull(supplementalSuggestionIndex))
+            suggestionItem(layout.sortedMatches.getOrNull(0), true)
+            suggestionItem(layout.sortedMatches.getOrNull(supplementalSuggestionIndex), false)
         }
     }
 }
@@ -701,42 +726,31 @@ fun ActionItems(onSelect: (Action) -> Unit, onLongSelect: (Action) -> Unit) {
 
 @Composable
 fun ExpandActionsButton(isActionsOpen: Boolean, onClick: () -> Unit) {
-    val bgCol = LocalKeyboardScheme.current.keyboardContainer
-    val fgCol = LocalKeyboardScheme.current.onKeyboardContainer
-
-    val circleRadius = with(LocalDensity.current) {
-        16.dp.toPx()
+    val fgCol = LocalKeyboardScheme.current.onSurface
+    val caretIcon = if (LocalKeyboardScheme.current.extended.advancedThemeOptions.swiftKeyIcons) {
+        R.drawable.chevron_up_swiftkey
+    } else {
+        R.drawable.chevron_up
     }
 
-    IconButton(
-        onClick = onClick,
+    Box(
         modifier = Modifier
-            .width(42.dp)
-            .rotate(
-                if (isActionsOpen) {
-                    -90.0f
-                } else {
-                    0.0f
-                }
-            )
+            .width(30.dp)
             .fillMaxHeight()
-            .drawBehind {
-                drawCircle(
-                    color = bgCol,
-                    radius = circleRadius,
-                    style = Fill
-                )
-            },
-
-        colors = IconButtonDefaults.iconButtonColors(contentColor = fgCol)
+            .clickable(onClick = onClick),
+        contentAlignment = Center
     ) {
         Icon(
-            painter = painterResource(id = R.drawable.chevron_right),
+            painter = painterResource(id = caretIcon),
             contentDescription = stringResource(
                 if (!isActionsOpen) R.string.keyboard_actionbar_expand_actions_talkback
                 else R.string.keyboard_actionbar_collapse_actions_talkback
             ),
-            Modifier.size(20.dp)
+            tint = fgCol,
+            modifier = Modifier
+                .size(13.5.dp)
+                .offset(x = 2.dp)
+                .rotate(if (isActionsOpen) 180.0f else 0.0f)
         )
     }
 }
@@ -792,6 +806,11 @@ fun RowScope.PinnedActionItems(onSelect: (Action) -> Unit, onLongSelect: (Action
         actions.toActionList()
     }
 
+    if (actionItems.isEmpty()) {
+        Spacer(Modifier.width(30.dp))
+        return
+    }
+
     actionItems.forEach {
         ActionItemSmall(it, onSelect, onLongSelect)
     }
@@ -805,7 +824,7 @@ fun ActionSep(isExtra: Boolean = false) {
 
     Box(modifier = Modifier
         .fillMaxWidth()
-        .height(1.dp)
+        .height(with(LocalDensity.current) { 1.toDp() })
         .background(sepCol)) {}
 }
 
@@ -825,6 +844,7 @@ fun ActionBar(
     onQuickClipDismiss: () -> Unit = {},
     needToUseExpandableSuggestionUi: Boolean = false,
     loading: Boolean = false,
+    incognito: Boolean = false,
 ) {
     val view = LocalView.current
     val context = LocalContext.current
@@ -866,7 +886,7 @@ fun ActionBar(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1.0f), color = actionBarColor()
+                .weight(1.0f), color = actionBarColor(incognito)
         ) {
             Row(Modifier.safeKeyboardPadding()) {
                 ExpandActionsButton(isActionsExpanded) {
@@ -876,6 +896,10 @@ fun ActionBar(
                         Constants.CODE_TAB,
                         view
                     )
+                }
+
+                if (incognito) {
+                    IncognitoBadge()
                 }
 
                 if(oldActionBar.value && isActionsExpanded) {
@@ -1003,13 +1027,14 @@ fun CollapsibleSuggestionsBar(
     showCollapse: Boolean,
     words: SuggestedWords?,
     suggestionStripListener: SuggestionStripViewListener,
+    incognito: Boolean = false,
 ) {
     Column(Modifier.height(ActionBarHeight)) {
         ActionSep()
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1.0f), color = actionBarColor()
+                .weight(1.0f), color = actionBarColor(incognito)
         )
         {
             Row(Modifier.safeKeyboardPadding()) {
@@ -1017,6 +1042,10 @@ fun CollapsibleSuggestionsBar(
                     CloseActionWindowButton(onClose)
                 } else {
                     Spacer(Modifier.width(42.dp))
+                }
+
+                if (incognito) {
+                    IncognitoBadge()
                 }
 
                 if (words != null) {
@@ -1139,7 +1168,6 @@ private fun CandidateItem(modifier: Modifier, it: SuggestedWordInfo, listener: S
 
             Spacer(Modifier.weight(1.0f))
         }
-        if(!last) SuggestionSeparator()
     }
 }
 
@@ -1323,6 +1351,7 @@ fun BoxScope.ActionBarWithExpandableCandidates(
     keyboardOffset: MutableIntState? = null,
     keyboardHeight: Int = 1000,
     expandableSuggestionCfg: ExpandableSuggestionBarConfiguration,
+    incognito: Boolean = false,
 ) {
     val wordList = remember(words) {
         words?.mSuggestedWordInfoList?.toList()?.filter {
@@ -1411,9 +1440,12 @@ fun BoxScope.ActionBarWithExpandableCandidates(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1.0f), color = actionBarColor()
+                .weight(1.0f), color = actionBarColor(incognito)
         ) {
             Row(Modifier.safeKeyboardPadding()) {
+                if (incognito) {
+                    IncognitoBadge()
+                }
                 if (wordList.isNotEmpty()) {
                     InlineCandidates(
                         suggestionsExpansion,

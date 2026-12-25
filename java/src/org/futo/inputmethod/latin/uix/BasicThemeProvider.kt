@@ -37,7 +37,7 @@ import org.futo.inputmethod.v2keyboard.KeyVisualStyle
 
 val KeyBordersSetting = SettingsKey(booleanPreferencesKey("keyBorders"), true)
 val HiddenKeysSetting = SettingsKey(booleanPreferencesKey("hiddenKeys1"), false)
-val KeyHintsSetting   = SettingsKey(booleanPreferencesKey("keyHints"), false)
+val KeyHintsSetting   = SettingsKey(booleanPreferencesKey("keyHints"), true)
 
 fun<T> Preferences.get(key: SettingsKey<T>): T {
     return this[key.key] ?: key.default
@@ -352,9 +352,10 @@ class BasicThemeProvider(val context: Context, val colorScheme: KeyboardColorSch
 
         val onKeyColorHalf = Color(onKeyColor).copy(alpha = 0.5f).toArgb()
         val onKeyColorThird = Color(onKeyColor).copy(alpha = 0.33f).toArgb()
+        val legacyHintColor = colorScheme.hintColor?.toArgb() ?: onKeyColorHalf
 
-        val enterKeyBackground = if(expertMode) { functionalKeyColor } else { primary }
-        val enterKeyForeground = if(expertMode) { onBackgroundThird } else { onPrimary }
+        val enterKeyBackground = if(expertMode || advanced.enterKeyUsesKeyColor) { functionalKeyColor } else { primary }
+        val enterKeyForeground = if(expertMode) { onBackgroundThird } else if(advanced.enterKeyUsesKeyColor) { onKeyColor } else { onPrimary }
 
         colors[R.styleable.Keyboard_Key_keyTextColor] = onKeyColor
         colors[R.styleable.Keyboard_Key_keyTextInactivatedColor] = onKeyColorHalf
@@ -362,8 +363,8 @@ class BasicThemeProvider(val context: Context, val colorScheme: KeyboardColorSch
         colors[R.styleable.Keyboard_Key_keyTextShadowColor] = 0
         colors[R.styleable.Keyboard_Key_actionKeyTextColor] = enterKeyForeground
         colors[R.styleable.Keyboard_Key_functionalTextColor] = onKeyColor
-        colors[R.styleable.Keyboard_Key_keyHintLetterColor] = onKeyColorHalf
-        colors[R.styleable.Keyboard_Key_keyHintLabelColor] = onKeyColorHalf
+        colors[R.styleable.Keyboard_Key_keyHintLetterColor] = legacyHintColor
+        colors[R.styleable.Keyboard_Key_keyHintLabelColor] = legacyHintColor
         colors[R.styleable.Keyboard_Key_keyShiftedLetterHintInactivatedColor] = onKeyColorHalf
         colors[R.styleable.Keyboard_Key_keyShiftedLetterHintActivatedColor] = onKeyColorHalf
         colors[R.styleable.MainKeyboardView_languageOnSpacebarTextColor] = onKeyColorHalf
@@ -372,6 +373,7 @@ class BasicThemeProvider(val context: Context, val colorScheme: KeyboardColorSch
 
         addIcon(KeyboardIconsSet.NAME_SHIFT_KEY, R.drawable.shift, onKeyColor)
         addIcon(KeyboardIconsSet.NAME_SHIFT_KEY_SHIFTED, R.drawable.shiftshifted, onKeyColor)
+        addIcon(KeyboardIconsSet.NAME_SHIFT_KEY_CAPS_LOCK, R.drawable.shiftcapslock, onKeyColor)
         addIcon(KeyboardIconsSet.NAME_DELETE_KEY, R.drawable.delete, onKeyColor)
         addIcon(KeyboardIconsSet.NAME_SETTINGS_KEY, R.drawable.settings, onKeyColor)
         addIcon(KeyboardIconsSet.NAME_SPACE_KEY, null, onKeyColor)
@@ -402,6 +404,18 @@ class BasicThemeProvider(val context: Context, val colorScheme: KeyboardColorSch
             addIcon("action_${i}", it.icon, onKeyColor)
         }
 
+        if(advanced.swiftKeyIcons) {
+            addIcon(KeyboardIconsSet.NAME_SHIFT_KEY, R.drawable.shift_swiftkey, onKeyColor)
+            addIcon(KeyboardIconsSet.NAME_SHIFT_KEY_SHIFTED, R.drawable.shiftshifted_swiftkey, onKeyColor)
+            addIcon(KeyboardIconsSet.NAME_SHIFT_KEY_CAPS_LOCK, R.drawable.shiftcapslock_swiftkey, onKeyColor)
+            addIcon(KeyboardIconsSet.NAME_DELETE_KEY, R.drawable.delete_swiftkey, onKeyColor)
+            addIcon(KeyboardIconsSet.NAME_SPACE_KEY_FOR_NUMBER_LAYOUT, R.drawable.space_swiftkey, onKeyColor)
+            addIcon(KeyboardIconsSet.NAME_TAB_KEY, R.drawable.tab_swiftkey, onKeyColor)
+            addIcon(KeyboardIconsSet.NAME_ENTER_KEY, R.drawable.enter_swiftkey, enterKeyForeground)
+            addIcon("action_emoji", R.drawable.smile_swiftkey, onKeyColor)
+            addIcon("action_voice_input", R.drawable.mic_swiftkey, onKeyColor)
+        }
+
         if(!showKeyHints) {
             colors[R.styleable.Keyboard_Key_keyHintLetterColor] = transparent
             colors[R.styleable.Keyboard_Key_keyHintLabelColor] = transparent
@@ -430,6 +444,7 @@ class BasicThemeProvider(val context: Context, val colorScheme: KeyboardColorSch
         }
 
         val actionKeyRadius = 128.dp * roundness
+        val enterKeyRadius = if(advanced.enterKeyUsesKeyColor) keyCornerRadius else actionKeyRadius
 
         keyStyles = mapOf(
             KeyVisualStyle.Action to if(expertMode) {
@@ -442,11 +457,11 @@ class BasicThemeProvider(val context: Context, val colorScheme: KeyboardColorSch
                 )
             } else {
                 VisualStyleDescriptor(
-                    backgroundDrawable = coloredRoundedRectangle(colorScheme.primary.toArgb(), dp(actionKeyRadius)),
-                    foregroundColor    = colorScheme.onPrimary.toArgb(),
+                    backgroundDrawable = coloredRoundedRectangle(if(advanced.enterKeyUsesKeyColor) functionalKeyColor else colorScheme.primary.toArgb(), dp(enterKeyRadius)),
+                    foregroundColor    = if(advanced.enterKeyUsesKeyColor) onKeyColor else colorScheme.onPrimary.toArgb(),
 
-                    backgroundDrawablePressed = coloredRoundedRectangle(colorScheme.secondaryContainer.toArgb(), dp(actionKeyRadius)),
-                    foregroundColorPressed    = colorScheme.onSecondaryContainer.toArgb()
+                    backgroundDrawablePressed = coloredRoundedRectangle(if(advanced.enterKeyUsesKeyColor) highlight else colorScheme.secondaryContainer.toArgb(), dp(enterKeyRadius)),
+                    foregroundColorPressed    = if(advanced.enterKeyUsesKeyColor) highlightForeground else colorScheme.onSecondaryContainer.toArgb()
                 )
             },
 
@@ -510,12 +525,21 @@ class BasicThemeProvider(val context: Context, val colorScheme: KeyboardColorSch
 
             KeyVisualStyle.NoBackground to makeVisualStyle(transparent, onBackground, highlight, highlightForeground, keyCornerRadius),
 
-            KeyVisualStyle.StickyOn to makeVisualStyle(
-                colorScheme.secondary.toArgb(),
-                colorScheme.onSecondary.toArgb(),
-                highlight, highlightForeground,
-                keyCornerRadius
-            ),
+            KeyVisualStyle.StickyOn to if(advanced.capsLockUsesKeyColor) {
+                makeVisualStyle(
+                    keyColor,
+                    onKeyColor,
+                    highlight, highlightForeground,
+                    keyCornerRadius
+                )
+            } else {
+                makeVisualStyle(
+                    colorScheme.secondary.toArgb(),
+                    colorScheme.onSecondary.toArgb(),
+                    highlight, highlightForeground,
+                    keyCornerRadius
+                )
+            },
 
             KeyVisualStyle.Spacebar to when {
                 keyBorders -> makeVisualStyle(keyColor, onKeyColor, highlight, highlightForeground, spaceCornerRadius)

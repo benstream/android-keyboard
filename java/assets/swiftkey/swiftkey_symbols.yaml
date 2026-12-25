@@ -1,0 +1,33 @@
+name: "Symbols"
+numberRowMode: AlwaysDisabled
+bottomRowHeightMode: Flexible
+attributes:
+  style: Normal
+  width: Regular
+  shiftable: false
+  moreKeyMode: OnlyExplicit
+overrideWidths:
+  Custom1: 0.129861
+  Custom2: 0.120139
+rows:
+  - letters: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]
+    attributes: { style: Functional }
+  - letters: ["@", "#", "$", "&", "_", "-", "(", ")", "=", "%"]
+  - letters:
+      - { type: base, spec: "{&=|!code/key_shift", attributes: { style: Functional, showPopup: false } }
+      - { type: base, spec: "\"" }
+      - { type: base, spec: "*" }
+      - { type: base, spec: "'" }
+      - { type: base, spec: ":" }
+      - { type: base, spec: "/" }
+      - { type: base, spec: "!" }
+      - { type: base, spec: "?" }
+      - { type: base, spec: "+" }
+      - { type: delete, attributes: { width: Regular } }
+  - bottom:
+      - { type: base, spec: "abc|!code/key_switch_alpha_symbol", attributes: { width: Custom1, style: Functional, anchored: true, showPopup: false } }
+      - { type: base, spec: ",", attributes: { width: Custom2, style: Functional, showPopup: false } }
+      - { type: base, spec: "!icon/space_key_for_number_layout|!code/key_space", attributes: { width: Grow, style: Spacebar, showPopup: false, longPressEnabled: true } }
+      - { type: base, spec: ".", attributes: { width: Custom2, style: Functional, showPopup: false } }
+      - { type: enter, attributes: { width: Custom1 } }
+    attributes: { moreKeyMode: OnlyExplicit, shiftable: false }

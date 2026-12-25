@@ -4,6 +4,7 @@ import org.futo.inputmethod.keyboard.KeyConsts
 import org.futo.inputmethod.keyboard.internal.KeyboardParams
 import org.futo.inputmethod.keyboard.internal.MoreKeySpec
 import org.futo.inputmethod.keyboard.internal.isAlphabet
+import org.futo.inputmethod.latin.common.Constants
 import org.futo.inputmethod.latin.settings.LongPressKey
 
 typealias MoreKeys = List<String>
@@ -165,7 +166,8 @@ data class MoreKeysBuilder(
     fun build(shifted: Boolean): BuiltMoreKeys {
         return BuiltMoreKeys(
             specs = filterMoreKeysFlags(moreKeys).filter { it != "%" }.map {
-                MoreKeySpec(it, shifted, params.mId.locale)
+                val deduplicatable = !(keyboard.id == SWIFTKEY_LAYOUT_ID && code == Constants.CODE_PERIOD && it == ".")
+                MoreKeySpec(it, shifted, params.mId.locale, deduplicatable)
             },
             flags = computeMoreKeysFlags(moreKeys.toTypedArray(), params)
         )

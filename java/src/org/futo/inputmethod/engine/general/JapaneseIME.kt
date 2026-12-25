@@ -434,7 +434,7 @@ class JapaneseIME(val helper: IMEHelper) : IMEInterface {
             yenSignCharacter = ProtoConfig.Config.YenSignCharacter.YEN_SIGN
 
             historyLearningLevel = when {
-                settings.mInputAttributes.mNoLearning || !settings.isPersonalizationEnabled ->
+                settings.mNoLearning || !settings.isPersonalizationEnabled ->
                     ProtoConfig.Config.HistoryLearningLevel.READ_ONLY
 
                 //BuildConfig.DEBUG ->
@@ -443,7 +443,7 @@ class JapaneseIME(val helper: IMEHelper) : IMEInterface {
                 else ->
                     ProtoConfig.Config.HistoryLearningLevel.DEFAULT_HISTORY
             }
-            incognitoMode = false
+            incognitoMode = settings.mNoLearning
             generalConfig = ProtoConfig.GeneralConfig.newBuilder().apply {
                 uploadUsageStats = false
             }.build()
@@ -795,7 +795,7 @@ class JapaneseIME(val helper: IMEHelper) : IMEInterface {
             if (output.result.cursorOffset == -outputText.codePointCount(0, outputText.length)) {
                 position = MozcUtil.CURSOR_POSITION_HEAD
             } else {
-                if(BuildConfig.DEBUG) Log.e(TAG, "Unsupported position: " + output.result.toString())
+                if(BuildConfig.DEBUG) Log.e(TAG, "Unsupported position: resultLen=" + output.result.value.length)
             }
         }
         if (!inputConnection.commitText(outputText, position)) {
@@ -842,7 +842,7 @@ class JapaneseIME(val helper: IMEHelper) : IMEInterface {
                 if (output.hasResult()) output.result.value else null,
                 if (output.hasPreedit()) output.preedit else null,
             )
-            if(BuildConfig.DEBUG) Log.d(TAG, "onRender selectionTracker ${if (output.hasDeletionRange()) output.deletionRange else null}, ${if (output.hasResult()) output.result.value else null}, ${if (output.hasPreedit()) output.preedit else null}")
+            if(BuildConfig.DEBUG) Log.d(TAG, "onRender selectionTracker ${if (output.hasDeletionRange()) output.deletionRange else null}, ${if (output.hasResult()) output.result.value.length else null}, ${if (output.hasPreedit()) output.preedit.segmentCount else null}")
         } finally {
             inputConnection.endBatchEdit()
         }
@@ -1115,7 +1115,7 @@ class JapaneseIME(val helper: IMEHelper) : IMEInterface {
 
                         else -> {
                             if(!maybeHandleAction(event.mKeyCode)) {
-                                if(BuildConfig.DEBUG) Log.e(TAG, "Unknown keycode for that event (${event.mCodePoint} ${event.mKeyCode})")
+                                if(BuildConfig.DEBUG) Log.e(TAG, "Unknown keycode for event type ${event.eventType}")
                             }
                             null
                         }
@@ -1156,7 +1156,7 @@ class JapaneseIME(val helper: IMEHelper) : IMEInterface {
             }
 
             else -> {
-                if(BuildConfig.DEBUG) Log.e(TAG, "Unhandled event type ${event.eventType}: $event")
+                if(BuildConfig.DEBUG) Log.e(TAG, "Unhandled event type ${event.eventType}")
             }
         }
     }

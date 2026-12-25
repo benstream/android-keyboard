@@ -203,6 +203,8 @@ class KeyboardState(private val switchActions: SwitchActions) {
     private val debugState: String
         get() = "Layout $currentLayout, alphabetShiftState: $alphabetShiftState, shiftKeyState $shiftKeyState, symbolKeyState $symbolKeyState"
 
+    private fun debugCode(code: Int): String = if (code > 0) "char" else Constants.printableCode(code)
+
     private fun setLayout(layout: KeyboardLayoutElement) {
         currentLayout = layout
         switchActions.setKeyboard(layout)
@@ -377,7 +379,7 @@ class KeyboardState(private val switchActions: SwitchActions) {
     fun onPressKey(code: Int, isSinglePointer: Boolean, autoCapsFlags: Int) {
         if (DEBUG_EVENT) {
             Log.d(
-                TAG, "onPressKey: code=${Constants.printableCode(code)} flags($autoCapsFlags) single=$isSinglePointer state=$debugState"
+                TAG, "onPressKey: code=${debugCode(code)} flags($autoCapsFlags) single=$isSinglePointer state=$debugState"
             )
         }
 
@@ -426,7 +428,7 @@ class KeyboardState(private val switchActions: SwitchActions) {
     fun onReleaseKey(code: Int, withSliding: Boolean, autoCapsFlags: Int) {
         if (DEBUG_EVENT) {
             Log.d(
-                TAG, "onReleaseKey: code=${Constants.printableCode(code)} flags($autoCapsFlags) sliding=$withSliding state=$debugState"
+                TAG, "onReleaseKey: code=${debugCode(code)} flags($autoCapsFlags) sliding=$withSliding state=$debugState"
             )
         }
         when (code) {
@@ -447,8 +449,10 @@ class KeyboardState(private val switchActions: SwitchActions) {
             // Return back to main layout if on symbols, and space or enter was pressed
             Constants.CODE_SPACE, Constants.CODE_ENTER -> {
                 if(symbolKeyState.isReleasing
-                    && currentLayout.page == KeyboardLayoutPage.Base
                     && currentLayout.kind == KeyboardLayoutKind.Symbols
+                    && (currentLayout.page == KeyboardLayoutPage.Base
+                        || (currentLayoutSet == "swiftkey_parity"
+                            && currentLayout.page == KeyboardLayoutPage.Shifted))
                 ) {
                     setAlphabetLayout(autoCapsFlags)
                 }
@@ -546,7 +550,7 @@ class KeyboardState(private val switchActions: SwitchActions) {
         val code = if (event.isFunctionalKeyEvent) event.mKeyCode else event.mCodePoint
         if (DEBUG_EVENT) {
             Log.d(
-                TAG, "onEvent: code=" + Constants.printableCode(code)
+                TAG, "onEvent: code=" + debugCode(code)
                         + " flags($autoCapsFlags)"
                         + " " + debugState
             )

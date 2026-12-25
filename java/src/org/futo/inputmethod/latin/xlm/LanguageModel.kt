@@ -32,7 +32,8 @@ class LanguageModel(
     val applicationContext: Context,
     val lifecycleScope: LifecycleCoroutineScope,
     val modelInfoLoader: ModelInfoLoader,
-    val locale: Locale
+    val locale: Locale,
+    val onModelLoaded: () -> Unit = {}
 ) {
     private suspend fun loadModel() = withContext(LanguageModelScope) {
         withContext(Dispatchers.Main) { JniUtils.loadNativeLibrary() }
@@ -44,6 +45,7 @@ class LanguageModel(
         if (mNativeState == 0L) {
             throw ModelLoadingException("Failed to load models $modelPath")
         }
+        onModelLoaded()
     }
 
 
@@ -222,7 +224,7 @@ class LanguageModel(
         )
 
         return@withContext suggestedWords.mSuggestedWordInfoList.mapIndexed { index, suggestedWordInfo ->
-            Log.i("LanguageModel", "Suggestion [${suggestedWordInfo.word}] reweighted, from ${suggestedWordInfo.mScore} to ${wordScoresOutput[index]}")
+            Log.i("LanguageModel", "Suggestion len=${suggestedWordInfo.word.length} reweighted, from ${suggestedWordInfo.mScore} to ${wordScoresOutput[index]}")
             SuggestedWordInfo(
                 suggestedWordInfo.word,
                 suggestedWordInfo.mPrevWordsContext,
