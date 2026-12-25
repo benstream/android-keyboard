@@ -173,7 +173,7 @@ fun SettingsImportScreen(
 }
 
 @Composable
-fun ImportScreen(fileKind: FileKindAndInfo, onApply: (FileKindAndInfo, InputMethodSubtype) -> Unit, onCancel: () -> Unit) {
+fun ImportScreen(fileKind: FileKindAndInfo, onApply: (FileKindAndInfo, InputMethodSubtype) -> Unit, onCancel: () -> Unit, error: String? = null) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val importing = remember { mutableStateOf(false) }
@@ -188,6 +188,16 @@ fun ImportScreen(fileKind: FileKindAndInfo, onApply: (FileKindAndInfo, InputMeth
             } else {
                 Text(stringResource(R.string.resource_importer_error_invalid_fiile))
             }
+
+            NavigationItem(
+                title = stringResource(R.string.resource_importer_cancel_button),
+                style = NavigationItemStyle.MiscNoArrow,
+                navigate = {
+                    onCancel()
+                }
+            )
+        } else if(error != null) {
+            Text(error, modifier = Modifier.padding(16.dp, 8.dp))
 
             NavigationItem(
                 title = stringResource(R.string.resource_importer_cancel_button),
@@ -524,7 +534,7 @@ fun determineFileKind(inputStream: InputStream): FileKindAndInfo {
         magic == transformerMagic -> {
             val header = SequenceInputStream(ByteArrayInputStream(array), inputStream)
             if (GgufHeader.architecture(header) == "asr4all") {
-                FileKindAndInfo(FileKind.Asr4All, null, null)
+                FileKindAndInfo(FileKind.Asr4All, null, "en", forceLocale = "en")
             } else {
                 FileKindAndInfo(FileKind.Transformer, null, null)
             }
@@ -910,6 +920,7 @@ fun SwiftKeyWordListImportScreen(
 class ImportResourceActivity : ComponentActivity() {
     private val themeOption: MutableState<ThemeOption?> = mutableStateOf(null)
     private val itemBeingImported: MutableState<ItemBeingImported?> = mutableStateOf(null)
+    private val importError: MutableState<String?> = mutableStateOf(null)
     private var uri: Uri? = null
 
     private fun normalizeFilename(name: String) = name.replace("/", "_").replace(":", "_").replace(" ", "_")
@@ -969,6 +980,46 @@ class ImportResourceActivity : ComponentActivity() {
         }
     }
 
+    /** Copies the file while checking its size and SHA-256, so a different version is never stored. */
+    private fun applyAsr4AllSetting(fileKind: FileKindAndInfo, locale: String) {
+        val uri = this.uri ?: return
+        lifecycleScope.launch {
+            val accepted = withContext(Dispatchers.IO) {
+                val outputFileName = "${fileKind.kind.name.lowercase()}_${locale.replace("#", "H")}${fileKind.kind.extension()}"
+                val outputFile = File(applicationContext.getExternalFilesDir(null), outputFileName)
+                val partialFile = File(outputFile.parentFile, "$outputFileName.part")
+                try {
+                    if (partialFile.exists()) partialFile.delete()
+                    val (size, sha256) = contentResolver.openInputStream(uri)!!.use { input ->
+                        partialFile.outputStream().use { output -> Asr4AllModelFile.copyAndHash(input, output) }
+                    }
+                    if (!Asr4AllModelFile.isAccepted(size, sha256)) {
+                        partialFile.delete()
+                        false
+                    } else {
+                        if (outputFile.exists()) outputFile.delete()
+                        if (partialFile.renameTo(outputFile)) {
+                            applicationContext.setSetting(fileKind.kind.preferenceKeyFor(locale), outputFileName)
+                            true
+                        } else {
+                            partialFile.delete()
+                            false
+                        }
+                    }
+                } catch (e: Exception) {
+                    partialFile.delete()
+                    false
+                }
+            }
+            if (accepted) {
+                GlobalIMEMessage.tryEmit(IMEMessage.ReloadResources)
+                finish()
+            } else {
+                importError.value = getString(R.string.asr4all_import_wrong_file)
+            }
+        }
+    }
+
     private fun applySetting(fileKind: FileKindAndInfo, inputMethodSubtype: InputMethodSubtype) {
         val item = itemBeingImported.value
         if(item is ItemBeingImported.UserDictFile) {
@@ -978,6 +1029,10 @@ class ImportResourceActivity : ComponentActivity() {
         if(item == null) return
 
         var locale = fileKind.forceLocale ?: inputMethodSubtype.locale
+
+        if (fileKind.kind == FileKind.Asr4All) {
+            return applyAsr4AllSetting(fileKind, locale)
+        }
 
         val sanitizedLocaleForFilename = locale.replace("#", "H")
         val outputFileName = "${fileKind.kind.name.lowercase()}_$sanitizedLocaleForFilename${fileKind.kind.extension()}"
@@ -1090,6 +1145,7 @@ class ImportResourceActivity : ComponentActivity() {
         is ItemBeingImported.LanguageResource -> {
             ImportScreen(
                 fileKind = item.v,
+                error = importError.value,
                 onApply = { fileKind, inputMethodSubtype ->
                     applySetting(
                         fileKind,

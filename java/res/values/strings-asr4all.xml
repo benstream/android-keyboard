@@ -4,4 +4,5 @@
     <string name="language_settings_resource_asr4all_selected">Would you like to revert the asr4all speech model, or replace it with another file?</string>
     <string name="language_settings_resource_asr4all_selected_no_default_warning">Without an asr4all model, voice typing uses the built-in Whisper model.</string>
     <string name="language_settings_resource_asr4all_selected_unset">You have not imported an asr4all speech model. Voice typing uses the built-in Whisper model.</string>
+    <string name="asr4all_import_wrong_file">This file is a different version of asr4all-m. Voice typing still works with Whisper.</string>
 </resources>
