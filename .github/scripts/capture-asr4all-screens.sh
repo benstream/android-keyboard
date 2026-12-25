@@ -13,8 +13,9 @@ SETTINGS="$PKG/org.futo.inputmethod.latin.uix.settings.SettingsActivity"
 WINDOW=/sdcard/asr4all-window.xml
 mkdir -p "$OUT"
 
-"$ADB" shell wm size 1080x2400
-"$ADB" shell wm density 420
+# The emulator screen is 320x640, and Android allows at most twice that
+"$ADB" shell wm size 640x1280
+"$ADB" shell wm density 240
 # Until benboard is the selected keyboard, the settings only show the setup steps
 "$ADB" shell ime enable "$IME"
 "$ADB" shell ime set "$IME"
@@ -33,7 +34,7 @@ capture() {
       "$ADB" exec-out screencap -p > "$OUT/$3"
       return
     fi
-    "$ADB" shell input swipe 540 1700 540 900 500
+    "$ADB" shell input swipe 320 1000 320 500 500
     sleep 1
   done
   "$ADB" exec-out screencap -p > "$OUT/failed-$3"
