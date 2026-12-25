@@ -190,23 +190,28 @@ scroll_tap() {
   return 1
 }
 
-try_apk() {
-  local apk="$1"
-  local label="$2"
-  echo "Trying $label APK: $apk"
-  "$ADB" uninstall "$PACKAGE" >/dev/null 2>&1 || true
-  if ! "$ADB" install -r "$apk" > "$OUT/install-$label.log" 2>&1; then
-    echo "Install failed for $label" >&2
-    cat "$OUT/install-$label.log" >&2
-    return 1
-  fi
-  "$ADB" shell ime enable "$IME_ID" >/dev/null 2>&1 || true
-  "$ADB" shell ime set "$IME_ID" >/dev/null 2>&1 || true
+enable_ime() {
+  for i in $(seq 1 30); do
+    if "$ADB" shell ime list -a -s 2>/dev/null | tr -d '\r' | grep -qx "$IME_ID"; then
+      break
+    fi
+    sleep 1
+  done
+  for i in $(seq 1 10); do
+    "$ADB" shell ime enable "$IME_ID" >/dev/null 2>&1 || true
+    "$ADB" shell ime set "$IME_ID" >/dev/null 2>&1 || true
+    if "$ADB" shell settings get secure default_input_method 2>/dev/null | tr -d '\r' | grep -qx "$IME_ID"; then
+      break
+    fi
+    sleep 1
+  done
   "$ADB" shell settings put secure enabled_input_methods "$IME_ID" >/dev/null 2>&1 || true
   "$ADB" shell settings put secure default_input_method "$IME_ID" >/dev/null 2>&1 || true
   "$ADB" shell settings put secure show_ime_with_hard_keyboard 1 >/dev/null 2>&1 || true
-  "$ADB" logcat -c >/dev/null 2>&1 || true
-  "$ADB" shell am start -W -n "$ACTIVITY" > "$OUT/start-$label.log" 2>&1 || true
+}
+
+wait_keyboard_visible() {
+  local label="$1"
   for i in $(seq 1 30); do
     IME_DUMP=$("$ADB" shell dumpsys input_method 2>/dev/null || true)
     if echo "$IME_DUMP" | grep -Eq 'mInputShown=true|mIsInputViewShown=true'; then
@@ -218,6 +223,33 @@ try_apk() {
     fi
     sleep 1
   done
+  return 1
+}
+
+try_apk() {
+  local apk="$1"
+  local label="$2"
+  echo "Trying $label APK: $apk"
+  "$ADB" uninstall "$PACKAGE" >/dev/null 2>&1 || true
+  if ! "$ADB" install -r "$apk" > "$OUT/install-$label.log" 2>&1; then
+    echo "Install failed for $label" >&2
+    cat "$OUT/install-$label.log" >&2
+    return 1
+  fi
+  enable_ime
+  "$ADB" logcat -c >/dev/null 2>&1 || true
+  "$ADB" shell am start -W -n "$ACTIVITY" > "$OUT/start-$label.log" 2>&1 || true
+  if wait_keyboard_visible "$label"; then
+    return 0
+  fi
+  echo "Keyboard did not become visible for $label, retrying" >&2
+  enable_ime
+  "$ADB" shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
+  sleep 1
+  "$ADB" shell am start -W -n "$ACTIVITY" > "$OUT/start-$label.log" 2>&1 || true
+  if wait_keyboard_visible "$label"; then
+    return 0
+  fi
   echo "Keyboard did not become visible for $label" >&2
   "$ADB" shell dumpsys input_method > "$OUT/input-method-$label.txt" 2>&1 || true
   "$ADB" logcat -d -v threadtime > "$OUT/logcat-$label.txt" 2>&1 || true
