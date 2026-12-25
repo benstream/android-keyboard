@@ -420,11 +420,14 @@ data class BaseKey(
 
         var moreKeys = moreKeysBuilder.build(shifted)
         if(attributes.fastMoreKeys == true && moreKeys.specs.isNotEmpty()) {
-            moreKeys = moreKeys.copy(
-                specs = moreKeys.specs.toMutableList().apply {
-                    add(0, MoreKeySpec(expandedSpec ?: spec, false, params.mId.locale, false))
-                }
-            )
+            val defaultSpec = MoreKeySpec(expandedSpec ?: spec, false, params.mId.locale, false)
+            if(!moreKeys.specs.contains(defaultSpec)) {
+                moreKeys = moreKeys.copy(
+                    specs = moreKeys.specs.toMutableList().apply {
+                        add(0, defaultSpec)
+                    }
+                )
+            }
         }
 
         return ComputedKeyData(
