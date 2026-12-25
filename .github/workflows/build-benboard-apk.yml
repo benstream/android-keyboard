@@ -83,7 +83,7 @@ jobs:
           VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: "1.0-benboard-${{ github.run_number }}"
           BRANCH_NAME: ${{ github.ref_name }}
-        run: ./gradlew testSwiftkeyDebugUnitTest assembleSwiftkeyDebug --stacktrace --info ${{ inputs.clean_build == true && '--no-build-cache' || '' }}
+        run: ./gradlew testSwiftkeyDebugUnitTest assembleSwiftkeyDebug --stacktrace ${{ inputs.clean_build == true && '--no-build-cache' || '' }}
 
       - name: Report cache sizes
         if: always()
