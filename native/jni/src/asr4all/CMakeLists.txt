@@ -35,20 +35,27 @@ file(GLOB TRANSCRIBE_SOURCES CONFIGURE_DEPENDS
         ${TRANSCRIBE_DIR}/src/conformer/*.cpp
         ${TRANSCRIBE_DIR}/src/arch/asr4all/*.cpp)
 
-add_library(asr4all SHARED
-        asr4all_jni.cpp
+add_library(asr4all_engine STATIC
+        asr4all_stream.cpp
         asr4all_registry.cpp
         ${TRANSCRIBE_SOURCES})
 
-target_compile_features(asr4all PRIVATE cxx_std_17)
-target_compile_definitions(asr4all PRIVATE
+target_compile_features(asr4all_engine PUBLIC cxx_std_17)
+target_compile_definitions(asr4all_engine PRIVATE
         TRANSCRIBE_BUILD
-        TRANSCRIBE_STATIC
         TRANSCRIBE_COMMIT="${ASR4ALL_COMMIT}")
-target_include_directories(asr4all PRIVATE
-        ${TRANSCRIBE_DIR}/include
-        ${TRANSCRIBE_DIR}/src)
-target_link_libraries(asr4all PRIVATE ggml log)
+target_include_directories(asr4all_engine
+        PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${TRANSCRIBE_DIR}/include
+        PRIVATE ${TRANSCRIBE_DIR}/src)
+target_link_libraries(asr4all_engine PRIVATE ggml)
+
+# tests/CMakeLists.txt uses the engine without Android
+if(NOT ANDROID)
+    return()
+endif()
+
+add_library(asr4all SHARED asr4all_jni.cpp)
+target_link_libraries(asr4all PRIVATE asr4all_engine log)
 
 set(ASR4ALL_EXPORTS ${CMAKE_CURRENT_SOURCE_DIR}/exports.map)
 target_link_options(asr4all PRIVATE
