@@ -342,12 +342,12 @@ warmup_keyboard
 sleep 2
 scroll_tap "Miscellaneous" || fail "Miscellaneous not found after release install"
 tap_text "Import configuration" || fail "Import configuration not found"
-if ! python3 "$UI" has_text "FUTOKeyboardSettings" 10; then
+if ! python3 "$UI" has_text "benboardSettings" 10; then
   tap_text "Show roots" 3 || tap_text "Open navigation drawer" 3 || true
   sleep 1
   tap_text "Downloads" 5 || true
   sleep 1
-  python3 "$UI" has_text "FUTOKeyboardSettings" 10 || fail "backup file not found in import picker"
+  python3 "$UI" has_text "benboardSettings" 10 || fail "backup file not found in import picker"
 fi
 echo "backup file is listed in the import picker"
 screenshot "04b-import-picker"
@@ -355,7 +355,7 @@ screenshot "04b-import-picker"
 sleep 1
 # DocumentsUI item taps are unreliable on the emulator, so hand the same
 # backup file to ImportResourceActivity through its MediaStore URI.
-"$ADB" shell "content query --uri content://media/external/file --projection _id:_display_name --where \"_display_name LIKE 'FUTOKeyboardSettings%'\"" > "$OUT/media-query.txt" 2>&1 || true
+"$ADB" shell "content query --uri content://media/external/file --projection _id:_display_name --where \"_display_name LIKE 'benboardSettings%'\"" > "$OUT/media-query.txt" 2>&1 || true
 MEDIA_ID=$(tr -d '\r' < "$OUT/media-query.txt" | grep -F "$BACKUP_NAME" | sed -n 's/.*_id=\([0-9]*\).*/\1/p' | head -n 1)
 [ -n "$MEDIA_ID" ] || fail "backup file not found in MediaStore"
 echo "backup file MediaStore id: $MEDIA_ID"

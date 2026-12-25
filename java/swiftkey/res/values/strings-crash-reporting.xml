@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crashed_text_email">benboard has crashed! Please report this at https://github.com/benstream/benboard/issues</string>
+    <string name="crashed_text">benboard has crashed! Please report this at https://github.com/benstream/benboard/issues</string>
+    <string name="crash_report_accept">Close</string>
+</resources>

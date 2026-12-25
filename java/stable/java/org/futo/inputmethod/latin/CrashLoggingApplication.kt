@@ -11,7 +11,6 @@ import org.acra.ACRA
 import org.acra.config.dialog
 //import org.acra.config.httpSender
 //import org.acra.sender.HttpSender
-import org.acra.config.mailSender
 import org.acra.data.StringFormat
 import org.acra.ktx.initAcra
 import androidx.core.content.edit
@@ -81,15 +80,6 @@ class CrashLoggingApplication : Application() /*, Configuration.Provider*/ {
                 //        basicAuthPassword = BuildConfig.ACRA_PASSWORD
                 //        httpMethod = HttpSender.Method.POST
                 //    }
-                //} else {
-                mailSender {
-                    mailTo = "keyboard@futo.org"
-                    reportAsFile = true
-                    reportFileName = "Crash.txt"
-                    subject = "Keyboard Crash Report"
-                    body =
-                        "I experienced this crash. My version: ${BuildConfig.VERSION_NAME}.\n\n(Enter details here if necessary)"
-                }
                 //}
             }
 

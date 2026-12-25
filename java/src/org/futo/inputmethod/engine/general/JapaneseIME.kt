@@ -321,7 +321,7 @@ fun refreshMozcDictionaries(context: Context, executor: SessionExecutor) {
         )
         result.let {
             if (it.status != MozcStatus.USER_DICTIONARY_COMMAND_SUCCESS || !it.hasDictionaryId())
-                throw Exception("Creating FUTO_UserDict failed!")
+                throw Exception("Creating user dictionary failed!")
         }
         val dictId = result.dictionaryId
 
