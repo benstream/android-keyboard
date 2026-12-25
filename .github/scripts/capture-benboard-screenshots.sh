@@ -441,54 +441,6 @@ done
 sleep 3
 mark_step "12-reopen-after-suggestions-3s"
 "$ADB" exec-out screencap -p > "$OUT/12-reopen-after-suggestions-3s.png"
-
-"$ADB" shell am start -W -n "$PACKAGE/org.futo.inputmethod.latin.uix.settings.SettingsActivity" > "$OUT/start-settings.log" 2>&1 || true
-sleep 2
-mark_step "13-settings"
-"$ADB" exec-out screencap -p > "$OUT/13-settings.png"
-
-# Turn off "Auto-stop on silence" so the voice window stays open long enough
-# to be captured on the silent emulator.
-if tap_text "Voice Input" 10; then
-  if scroll_tap "Auto-stop on silence" 10; then
-    STATE=$(python3 "$UI" checked "Auto-stop on silence" 5 || true)
-    echo "auto-stop on silence after tap: $STATE"
-    if [ "$STATE" = "true" ]; then
-      tap_text "Auto-stop on silence" 5 || true
-      STATE=$(python3 "$UI" checked "Auto-stop on silence" 5 || true)
-      echo "auto-stop on silence after second tap: $STATE"
-    fi
-  fi
-  "$ADB" shell input keyevent KEYCODE_BACK
-  sleep 1
-fi
-"$ADB" shell input keyevent KEYCODE_BACK
-sleep 1
-
-"$ADB" shell pm grant "$PACKAGE" android.permission.RECORD_AUDIO >/dev/null 2>&1 || true
-"$ADB" shell am start -W --activity-clear-top -n "$ACTIVITY" > "$OUT/start-voice.log" 2>&1 || true
-for i in $(seq 1 30); do
-  IME_DUMP=$("$ADB" shell dumpsys input_method 2>/dev/null || true)
-  if echo "$IME_DUMP" | grep -Eq 'mInputShown=true|mIsInputViewShown=true' && echo "$IME_DUMP" | grep -q "$PACKAGE"; then
-    break
-  fi
-  sleep 1
-done
-sleep 1
-"$ADB" shell input motionevent DOWN 318 3028
-sleep 0.6
-"$ADB" shell input motionevent MOVE 318 2900
-sleep 0.05
-"$ADB" shell input motionevent MOVE 318 2800
-sleep 0.05
-"$ADB" shell input motionevent MOVE 318 2700
-sleep 0.8
-"$ADB" exec-out screencap -p > "$OUT/14-voice-window.png"
-mark_step "14-voice-window"
-"$ADB" shell input motionevent UP 318 2700
-sleep 0.5
-"$ADB" shell input keyevent KEYCODE_BACK
-sleep 0.5
 fi
 
 # Swipe test: period hold-and-slide to "!", then quick slide left to "!", six times.
@@ -613,6 +565,57 @@ if [ "$COMMA_DRIFT_TEXT" != "," ]; then
 fi
 
 fi
+
+if [ "$MODE" = "arm" ]; then
+"$ADB" shell am start -W -n "$PACKAGE/org.futo.inputmethod.latin.uix.settings.SettingsActivity" > "$OUT/start-settings.log" 2>&1 || true
+sleep 2
+mark_step "13-settings"
+"$ADB" exec-out screencap -p > "$OUT/13-settings.png"
+
+# Turn off "Auto-stop on silence" so the voice window stays open long enough
+# to be captured on the silent emulator.
+if tap_text "Voice Input" 10; then
+  if scroll_tap "Auto-stop on silence" 10; then
+    STATE=$(python3 "$UI" checked "Auto-stop on silence" 5 || true)
+    echo "auto-stop on silence after tap: $STATE"
+    if [ "$STATE" = "true" ]; then
+      tap_text "Auto-stop on silence" 5 || true
+      STATE=$(python3 "$UI" checked "Auto-stop on silence" 5 || true)
+      echo "auto-stop on silence after second tap: $STATE"
+    fi
+  fi
+  "$ADB" shell input keyevent KEYCODE_BACK
+  sleep 1
+fi
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+
+"$ADB" shell pm grant "$PACKAGE" android.permission.RECORD_AUDIO >/dev/null 2>&1 || true
+"$ADB" shell am start -W --activity-clear-top -n "$ACTIVITY" > "$OUT/start-voice.log" 2>&1 || true
+for i in $(seq 1 30); do
+  IME_DUMP=$("$ADB" shell dumpsys input_method 2>/dev/null || true)
+  if echo "$IME_DUMP" | grep -Eq 'mInputShown=true|mIsInputViewShown=true' && echo "$IME_DUMP" | grep -q "$PACKAGE"; then
+    break
+  fi
+  sleep 1
+done
+sleep 1
+"$ADB" shell input motionevent DOWN 318 3028
+sleep 0.6
+"$ADB" shell input motionevent MOVE 318 2900
+sleep 0.05
+"$ADB" shell input motionevent MOVE 318 2800
+sleep 0.05
+"$ADB" shell input motionevent MOVE 318 2700
+sleep 0.8
+"$ADB" exec-out screencap -p > "$OUT/14-voice-window.png"
+mark_step "14-voice-window"
+"$ADB" shell input motionevent UP 318 2700
+sleep 0.5
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 0.5
+fi
+
 mark_step "END"
 
 save_logs
