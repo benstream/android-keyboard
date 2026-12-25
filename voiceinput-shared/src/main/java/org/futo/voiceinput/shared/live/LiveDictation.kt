@@ -75,6 +75,7 @@ class LiveDictation(
     private var boxIsOpen = false
     private var shownSample = 0L
     private var latest: Update? = null
+    private var textAtStop: String? = null
 
     private var stopTypingTimer: (() -> Unit)? = null
     private var stopWaitingTimer: (() -> Unit)? = null
@@ -102,6 +103,7 @@ class LiveDictation(
         if (phase != DictationPhase.Listening) return
         stopTypingTimer?.invoke()
         stopTypingTimer = null
+        textAtStop = readText()
         changePhase(DictationPhase.Finishing)
         synchronized(lock) { session?.finish() }
     }
@@ -149,7 +151,11 @@ class LiveDictation(
 
     /** The app replaced the box, but the keyboard stays open. */
     fun onBoxReplaced() {
-        if (boxIsOpen) onMoved()
+        if (boxIsOpen) {
+            onMoved()
+        } else if (phase == DictationPhase.Finishing && (textAtStop == null || textAtStop != readText())) {
+            end()
+        }
     }
 
     private fun beforeTyping() {
@@ -197,15 +203,18 @@ class LiveDictation(
     private fun writeLastWords(text: String) {
         val words = text.ifBlank { latest?.text.orEmpty() }
         if (words.isBlank()) return closeBox()
+        val wasSent = !boxIsOpen && !textAtStop.isNullOrEmpty() && box.isEmpty()
+        if (wasSent) return
         if (!openBox()) return
         boxIsOpen = false
         box.commit(words)
     }
 
     private fun onMoved() {
-        // After a stop, an empty box means the message was sent. Its last words don't belong in the
-        // next one. A box that still has text may only have been restarted by the app.
-        if (phase == DictationPhase.Finishing && box.isEmpty()) {
+        // After a stop, an empty box means the message was sent, and its last words don't belong in
+        // the next one. A replaced box can be another field, unless the words shown are still there.
+        val isOtherBox = !box.isSameBox() && !tracker.isAfterShownText(box::textBeforeCursor)
+        if (phase == DictationPhase.Finishing && (box.isEmpty() || isOtherBox)) {
             closeBox()
             end()
         } else {
@@ -216,8 +225,11 @@ class LiveDictation(
     private fun startAgainAfterShownWords() {
         closeBox()
         latest = null
+        textAtStop = readText()
         openSession(shownSample)
     }
+
+    private fun readText(): String? = box.textBeforeCursor(STOP_TEXT_LENGTH)?.toString()
 
     private fun hasMoved(): Boolean =
         !box.isSameBox() || tracker.beforeUpdate(box::textBeforeCursor, box::selection) is CursorCheck.Moved
@@ -285,6 +297,7 @@ class LiveDictation(
     companion object {
         const val TYPING_PAUSE_MS = 1000L
         const val MAX_KEY_WAIT_MS = 1500L
+        private const val STOP_TEXT_LENGTH = 64
 
         /** Longer than a window of audio, because a new pass can cover less than the one before it. */
         private const val KEPT_SAMPLES = 16000L * 30

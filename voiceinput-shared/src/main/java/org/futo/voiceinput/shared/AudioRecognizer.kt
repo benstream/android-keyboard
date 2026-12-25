@@ -32,6 +32,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import org.futo.voiceinput.shared.ggml.InferenceCancelledException
 import org.futo.voiceinput.shared.ggml.InvalidModelException
+import org.futo.voiceinput.shared.live.QuietLimit
 import org.futo.voiceinput.shared.types.AudioRecognizerListener
 import org.futo.voiceinput.shared.types.InferenceState
 import org.futo.voiceinput.shared.types.Language
@@ -101,7 +102,9 @@ class AudioRecognizer(
     private val settings: AudioRecognizerSettings,
     /**
      * Takes the audio, on the recording thread, instead of the recognition in this class. Then
-     * [finish] only stops the microphone, and no model is loaded here.
+     * [finish] only stops the microphone, and no model is loaded here. Recording goes on through
+     * pauses and has no maximum length, whatever the settings say. It stops by itself when
+     * [quietLimit] is reached.
      */
     private val onAudio: ((FloatArray) -> Unit)? = null
 ) {
@@ -123,13 +126,8 @@ class AudioRecognizer(
 
     private var communicationDevice = "unknown"
 
-    @Volatile
-    private var autoStopPostponed = false
-
-    /** Starts the wait for silence again, for example because the user is typing. */
-    fun postponeAutoStop() {
-        autoStopPostponed = true
-    }
+    /** Only used with [onAudio]. */
+    val quietLimit = QuietLimit()
 
     private var silencedCallback: AudioManager.AudioRecordingCallback? = null
 
@@ -375,12 +373,11 @@ class AudioRecognizer(
 
             val isRunningOutOfSpace = !hasSpaceFor(nRead.coerceAtLeast(1600))
 
-            if (autoStopPostponed) {
-                autoStopPostponed = false
-                numConsecutiveNonSpeech = 0
+            val hasNotTalkedRecently = if (onAudio != null) {
+                quietLimit.isReached(numRecorded, isSpeech = numConsecutiveSpeech > 0)
+            } else {
+                hasTalked && (numConsecutiveNonSpeech > 66) && useVAD
             }
-
-            val hasNotTalkedRecently = hasTalked && (numConsecutiveNonSpeech > 66) && useVAD
             if (isRunningOutOfSpace || hasNotTalkedRecently) {
                 yield()
                 withContext(Dispatchers.Main) {
@@ -390,7 +387,7 @@ class AudioRecognizer(
             }
 
             // Run VAD
-            if(useVAD && vad != null) {
+            if(vad != null) {
                 var remainingSamples = nRead
                 var offset = 0
                 while (remainingSamples > 0) {
@@ -493,11 +490,8 @@ class AudioRecognizer(
         }
     }
 
-    private fun hasSpaceFor(numSamples: Int): Boolean = if (onAudio != null) {
-        canExpandSpace || numRecorded + numSamples <= 16000 * 30
-    } else {
-        floatSamples.remaining() >= numSamples || expandSpaceIfAllowed()
-    }
+    private fun hasSpaceFor(numSamples: Int): Boolean =
+        onAudio != null || floatSamples.remaining() >= numSamples || expandSpaceIfAllowed()
 
     private fun store(samples: ShortArray, numSamples: Int) {
         val floats = FloatArray(numSamples) { samples[it].toFloat() / Short.MAX_VALUE.toFloat() }
@@ -531,7 +525,7 @@ class AudioRecognizer(
 
             recorderJob = lifecycleScope.launch {
                 withContext(Dispatchers.Default) {
-                    if(useVAD) {
+                    if(useVAD || onAudio != null) {
                         createVad().use { vad ->
                             recordingJob(recorder, vad)
                         }

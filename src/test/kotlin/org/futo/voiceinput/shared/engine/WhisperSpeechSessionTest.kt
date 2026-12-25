@@ -165,6 +165,40 @@ class WhisperSpeechSessionTest {
     }
 
     @Test
+    fun wordsBeforeAndAfterALongPauseAreThereOnce() {
+        val session = lockedSession(lockMs = 0L)
+        repeat(100) { session.feed(silence(1)) }
+        nextPass().let {
+            assertEquals(PassKind.Lock, it.kind)
+            it.result.complete("Charlie.")
+        }
+        assertEquals("Alpha bravo. Charlie.", (nextEvent() as Event.Update).text)
+        assertNoPass()
+
+        session.feed(speech(20))
+        nextPass().result.complete("delta")
+        assertEquals("Alpha bravo. Charlie. delta", (nextEvent() as Event.Update).text)
+        session.finish()
+        nextPass().let {
+            assertTrue(it.samples < 40 * 1600)
+            it.result.complete("Delta.")
+        }
+        assertEquals(Event.Final("Alpha bravo. Charlie. Delta."), nextEvent())
+    }
+
+    @Test
+    fun silenceAtTheEndIsNotRecognised() {
+        val session = lockedSession(lockMs = 500L)
+        repeat(300) { session.feed(silence(1)) }
+        nextPass().result.complete("Charlie.")
+        nextEvent()
+        assertNoPass()
+        session.finish()
+        assertEquals(Event.Final("Alpha bravo. Charlie."), nextEvent())
+        assertNoPass()
+    }
+
+    @Test
     fun aQuickLastPassGoesOverTheWholeRecording() {
         lockedSession(lockMs = 400L).finish()
         nextPass().let {

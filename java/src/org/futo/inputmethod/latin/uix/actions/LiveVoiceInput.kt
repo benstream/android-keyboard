@@ -208,7 +208,7 @@ class LiveVoiceInput(
             in keysThatWriteNothing -> return box.isOpen
         }
 
-        recognizer?.postponeAutoStop()
+        recognizer?.quietLimit?.onActivity()
         val leavesText = event.mCodePoint == Constants.CODE_ENTER
                 || event.mKeyCode == Constants.CODE_ACTION_NEXT
                 || event.mKeyCode == Constants.CODE_ACTION_PREVIOUS
@@ -218,7 +218,7 @@ class LiveVoiceInput(
     }
 
     override fun beforeGesture() {
-        recognizer?.postponeAutoStop()
+        recognizer?.quietLimit?.onActivity()
         dictation?.beforeGesture()
     }
 
@@ -238,6 +238,7 @@ class LiveVoiceInput(
 
     private inner class TextBox : DictationBox {
         private var transaction: ActionInputTransactionIME? = null
+        private var newestText = ""
 
         val isOpen: Boolean get() = transaction != null
 
@@ -249,6 +250,8 @@ class LiveVoiceInput(
 
         override fun show(text: String): String {
             val transaction = transaction ?: return ""
+            if (text != newestText) recognizer?.quietLimit?.onActivity()
+            newestText = text
             return ModelOutputSanitizer.sanitize(text, transaction.textContext).also(transaction::updatePartial)
         }
 

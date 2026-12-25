@@ -38,7 +38,8 @@ fun interface WhisperPassRunner {
  *
  * The last pass goes over the whole recording if that is quick, because it is more accurate with
  * small models. Otherwise it only goes over the audio after the last locked window, because its time
- * grows with the length of the recording.
+ * grows with the length of the recording. It also does that after a long pause, because Whisper can
+ * invent words in silence.
  */
 class WhisperSpeechSession(
     scope: CoroutineScope,
@@ -64,6 +65,7 @@ class WhisperSpeechSession(
     private var windowStart = 0L
     private var lockedSamples = 0L
     private var lockPassMs = 0L
+    private var hadLongPause = false
 
     private val job: Job = scope.launch { recognise() }
 
@@ -129,6 +131,7 @@ class WhisperSpeechSession(
             val decision = cutter.decide(frames, windowStart, end)
             if (decision is CutDecision.SkipSilence) {
                 windowStart = decision.newStart
+                if (lockedSamples > 0L) hadLongPause = true
                 lastPassEnd = null
                 continue
             }
@@ -168,12 +171,16 @@ class WhisperSpeechSession(
     }
 
     private suspend fun runLastPass(): String {
-        if (lockedSamples > 0L && isWholePassQuick()) {
+        if (lockedSamples > 0L && !hadLongPause && isWholePassQuick()) {
             val whole = runPass(0L, audio.size, PassKind.Last, wholePassLimitMs)
             if (!whole.isNullOrEmpty()) return whole
         }
 
-        val isSilent = audio.framesFrom(windowStart).none { it.rms >= SILENT_RMS }
+        val isSilent = if (lockedSamples > 0L) {
+            !cutter.hasSpeech(audio.framesFrom(minOf(windowStart, audio.size - BACKGROUND_SAMPLES)), windowStart)
+        } else {
+            audio.framesFrom(windowStart).none { it.rms >= SILENT_RMS }
+        }
         val tail = if (isSilent) null else runPass(windowStart, audio.size, PassKind.Last)
         if (tail.isNullOrEmpty()) return text.shownText
         return listOf(text.lockedText, tail).filter { it.isNotEmpty() }.joinToString(" ")

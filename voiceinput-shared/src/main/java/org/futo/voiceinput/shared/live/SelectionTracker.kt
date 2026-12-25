@@ -92,6 +92,10 @@ class SelectionTracker(
         return moved(start, end)
     }
 
+    /** True only if the text box can be read and the cursor is right after the words shown. */
+    fun isAfterShownText(readTextBeforeCursor: (Int) -> CharSequence?): Boolean =
+        cursorFollowsShownText(readTextBeforeCursor) == true
+
     private fun moved(selStart: Int, selEnd: Int): CursorCheck {
         val split = coveredSample
         startSpan(selStart, selEnd, split)

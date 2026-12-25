@@ -410,6 +410,58 @@ class LiveDictationTest {
     }
 
     @Test
+    fun lastWordsNeverGoIntoAnotherField() {
+        start()
+        speak(1000)
+        update("alpha", 800)
+        dictation.finish()
+        box.same = false
+        box.text = "other field"
+        box.cursor = 11
+        dictation.onBoxReplaced()
+        lastPass("Alpha bravo.")
+        lastPass("bravo")
+        assertEquals("other field", box.text)
+        assertEquals(DictationPhase.Ended, dictation.phase)
+    }
+
+    @Test
+    fun wordsNotShownYetNeverGoIntoAnotherField() {
+        start()
+        speak(1000)
+        dictation.finish()
+        box.text = "other field"
+        box.cursor = 11
+        dictation.onBoxReplaced()
+        lastPass("alpha")
+        assertEquals("other field", box.text)
+        assertEquals(DictationPhase.Ended, dictation.phase)
+    }
+
+    @Test
+    fun aRestartBeforeAnyWordsAreShownKeepsThem() {
+        box.type("Hi ")
+        start()
+        speak(1000)
+        dictation.finish()
+        dictation.onBoxReplaced()
+        lastPass("alpha")
+        assertEquals("Hi alpha", box.text)
+    }
+
+    @Test
+    fun wordsNotShownYetAreDroppedWhenTheMessageIsSent() {
+        box.type("Hi ")
+        start()
+        speak(1000)
+        dictation.finish()
+        box.clear()
+        lastPass("alpha")
+        assertEquals("", box.text)
+        assertEquals(DictationPhase.Ended, dictation.phase)
+    }
+
+    @Test
     fun aRestartNoticedOnlyWithTheLastPassStillGetsTheLastWords() {
         start()
         speak(1000)
