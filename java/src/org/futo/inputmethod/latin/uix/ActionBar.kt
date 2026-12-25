@@ -727,6 +727,11 @@ fun ActionItems(onSelect: (Action) -> Unit, onLongSelect: (Action) -> Unit) {
 @Composable
 fun ExpandActionsButton(isActionsOpen: Boolean, onClick: () -> Unit) {
     val fgCol = LocalKeyboardScheme.current.onSurface
+    val caretIcon = if (LocalKeyboardScheme.current.extended.advancedThemeOptions.swiftKeyIcons) {
+        R.drawable.chevron_up_swiftkey
+    } else {
+        R.drawable.chevron_up
+    }
 
     Box(
         modifier = Modifier
@@ -736,7 +741,7 @@ fun ExpandActionsButton(isActionsOpen: Boolean, onClick: () -> Unit) {
         contentAlignment = Center
     ) {
         Icon(
-            painter = painterResource(id = R.drawable.chevron_up),
+            painter = painterResource(id = caretIcon),
             contentDescription = stringResource(
                 if (!isActionsOpen) R.string.keyboard_actionbar_expand_actions_talkback
                 else R.string.keyboard_actionbar_collapse_actions_talkback
@@ -819,7 +824,7 @@ fun ActionSep(isExtra: Boolean = false) {
 
     Box(modifier = Modifier
         .fillMaxWidth()
-        .height(1.dp)
+        .height(with(LocalDensity.current) { 1.toDp() })
         .background(sepCol)) {}
 }
 
