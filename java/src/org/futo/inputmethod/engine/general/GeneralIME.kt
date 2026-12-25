@@ -491,21 +491,50 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
         return ClipboardShortcutSuggestions.applyToSuggestedWords(words, typedWord)
     }
 
+    private fun applyLanguageModelResult(
+        predictionInputValues: LanguageModelFacilitator.PredictionInputValues,
+        dictResult: SuggestedWords,
+        lmResult: ArrayList<SuggestedWordInfo>,
+        inputStyle: Int,
+        sequenceNumber: Int,
+        typedWord: String
+    ) {
+        val processed = languageModelFacilitator.processAndMergeSuggestions(
+            predictionInputValues,
+            dictResult,
+            lmResult
+        )
+        if(processed != null) {
+            onGetSuggestedWords(applyClipboardShortcuts(processed, inputStyle, typedWord), inputStyle, sequenceNumber)
+        } else {
+            throwIfDebug(IllegalStateException(
+                "The processAndMergeSuggestions method should not typically return null"
+            ))
+
+            onGetSuggestedWords(applyClipboardShortcuts(dictResult, inputStyle, typedWord), inputStyle, sequenceNumber)
+        }
+    }
+
     private suspend fun updateSuggestionsDictionaryInternal(inputStyle: Int, sequenceNumber: Int) {
         // This method returns null for us if LM is disabled
         val predictionInputValues = languageModelFacilitator.makePredictionInputValues(inputStyle)
         val typedWord = inputLogic.mWordComposer.getTypedWord()
+        val wasComposingWord = inputLogic.mWordComposer.isComposingWord
 
         var dictResult: SuggestedWords? = null
         var lmResult: ArrayList<SuggestedWordInfo>? = null
+        var lmJob: Job? = null
+        var lmResultHolder: AsyncResultHolder<ArrayList<SuggestedWordInfo>?>? = null
         if(predictionInputValues != null) {
             // This runs asynchronously
-            val lmResultHolder = AsyncResultHolder<ArrayList<SuggestedWordInfo>?>("LMSuggest")
+            val holder = AsyncResultHolder<ArrayList<SuggestedWordInfo>?>("LMSuggest")
+            lmResultHolder = holder
             lmUpdateJob?.cancel()
-            lmUpdateJob = helper.lifecycleScope.launch(languageModelFacilitator.languageModelScope) {
+            lmJob = helper.lifecycleScope.launch(languageModelFacilitator.languageModelScope) {
                 val result = languageModelFacilitator.getLanguageModelSuggestions(predictionInputValues)
-                lmResultHolder.set(result ?: arrayListOf())
+                holder.set(result ?: arrayListOf())
             }
+            lmUpdateJob = lmJob
 
             // This runs synchronously
             inputLogic.getSuggestedWords(
@@ -517,7 +546,7 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
             ) { suggestedWords -> dictResult = suggestedWords }
 
             // Wait for LM to report result
-            lmResult = lmResultHolder.get(null, 350L)
+            lmResult = holder.get(null, 350L)
             if(lmResult == null) languageModelFacilitator.reportTimeout()
         } else {
             inputLogic.getSuggestedWords(
@@ -531,20 +560,14 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
 
         when {
             !lmResult.isNullOrEmpty() && dictResult != null && predictionInputValues != null -> {
-                val processed = languageModelFacilitator.processAndMergeSuggestions(
+                applyLanguageModelResult(
                     predictionInputValues,
-                    dictResult,
-                    lmResult
+                    dictResult!!,
+                    lmResult!!,
+                    inputStyle,
+                    sequenceNumber,
+                    typedWord
                 )
-                if(processed != null) {
-                    onGetSuggestedWords(applyClipboardShortcuts(processed, inputStyle, typedWord), inputStyle, sequenceNumber)
-                } else {
-                    throwIfDebug(IllegalStateException(
-                        "The processAndMergeSuggestions method should not typically return null"
-                    ))
-
-                    onGetSuggestedWords(applyClipboardShortcuts(dictResult!!, inputStyle, typedWord), inputStyle, sequenceNumber)
-                }
             }
 
             dictResult != null -> {
@@ -555,6 +578,38 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
             else -> {
                 setNeutralSuggestionStrip()
             }
+        }
+
+        if (lmResult != null) return
+        if (inputStyle == SuggestedWords.INPUT_STYLE_TAIL_BATCH
+            || inputStyle == SuggestedWords.INPUT_STYLE_UPDATE_BATCH) return
+        if (wasComposingWord || inputLogic.mWordComposer.isComposingWord) return
+        val latePredictionInputValues = predictionInputValues ?: return
+        val lateLmJob = lmJob ?: return
+        val lateHolder = lmResultHolder ?: return
+        val lateDictResult = dictResult
+        val lateSequenceNumber = sequenceNumber
+        val lateInputStyle = inputStyle
+        val lateTypedWord = typedWord
+        helper.lifecycleScope.launch {
+            lateLmJob.join()
+            if (lateLmJob.isCancelled) return@launch
+            val lateLmResult = lateHolder.get(null, 0L)
+            if (lateLmResult.isNullOrEmpty()) return@launch
+            if (sequenceId.get() != lateSequenceNumber) return@launch
+            if (!inputActive) return@launch
+            if (!inputLogic.mConnection.isConnected) return@launch
+            if (inputLogic.mWordComposer.isComposingWord) return@launch
+            if (lateDictResult == null) return@launch
+            if (BuildConfig.DEBUG) Log.d(TAG, "Showing late language model suggestions")
+            applyLanguageModelResult(
+                latePredictionInputValues,
+                lateDictResult!!,
+                lateLmResult!!,
+                lateInputStyle,
+                lateSequenceNumber,
+                lateTypedWord
+            )
         }
     }
 
