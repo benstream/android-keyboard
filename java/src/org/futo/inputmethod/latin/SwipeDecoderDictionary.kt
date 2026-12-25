@@ -479,35 +479,14 @@ class SwipeDecoderDictionary(val context: Context, val locale: Locale) : Diction
         if(BuildConfig.DEBUG || System.currentTimeMillis() < debugLogUntil) {
             Log.d("SwipeDecoderDictionary", "Beam width: ${beamWidth} (multiswipe=$isMultiSwipe useHighBeam=$useHighBeam)")
             Log.d("SwipeDecoderDictionary", "Timing: ${decoder.lastTiming()}")
-            Log.d("SwipeDecoderDictionary", "Left = $left")
-            Log.d("SwipeDecoderDictionary", "Right = $right")
-
-            if(left.size == 1) {
-                val lf = left.first()
-                var lastT = 0
-                val ls = (lf.x.zip(lf.y)).zip(lf.t.toList()).map { v ->
-                    val x = (v.first.first * 100).roundToInt() / 100.0f
-                    val y = (v.first.second * 1000).roundToInt() / 1000.0f
-                    val t = v.second.toInt()
-
-                    SwipePoiSer(x, y, t)
-                }.filter {
-                    if(it.t == 0 || (it.t - lastT) > 33) {
-                        lastT = it.t
-                        true
-                    } else {
-                        false
-                    }
-                }
-
-                val ser = Json.encodeToString(SwipeSegSer.serializer(), SwipeSegSer(ls))
-                Log.d("SwipeDecoderDictionary", "json = $ser")
-            }
-
-            Log.d("SwipeDecoderDictionary", "Context = $wordsContext")
+            val leftPoints = left.sumOf { it.x.size }
+            val rightPoints = right.sumOf { it.x.size }
+            val swipeDurationMs = (left + right).maxOfOrNull { seg -> seg.t.maxOrNull() ?: 0f }?.toLong() ?: 0L
+            Log.d("SwipeDecoderDictionary", "Left = $leftPoints points, Right = $rightPoints points, duration = ${swipeDurationMs} ms")
+            Log.d("SwipeDecoderDictionary", "Context = ${wordsContext.size} words, lengths=${wordsContext.map { it.length }}")
             Log.d("SwipeDecoderDictionary", "curr scale is  ${appliedLayoutInfo.sx} ${appliedLayoutInfo.sy}")
             Log.d("SwipeDecoderDictionary", "curr offset is ${appliedLayoutInfo.ox} ${appliedLayoutInfo.oy}")
-            Log.d("SwipeDecoderDictionary", "outputs = ${results.joinToString { "Word(\"${it.word}\", score=${it.score}, lm=${it.lmScore}, ctc=${it.ctcScore})" }}")
+            Log.d("SwipeDecoderDictionary", "outputs = ${results.size} results: ${results.joinToString { "len=${it.word.length}, score=${it.score}, lm=${it.lmScore}, ctc=${it.ctcScore}" }}")
         }
 
         val list = ArrayList<SuggestedWords.SuggestedWordInfo>(results.size)

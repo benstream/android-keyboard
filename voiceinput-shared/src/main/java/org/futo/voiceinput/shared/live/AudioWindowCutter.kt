@@ -70,12 +70,21 @@ class AudioWindowCutter(
         return CutDecision.NoCut
     }
 
+    /** Whether any frame stands out from the background. */
+    fun hasSpeech(recentFrames: List<AudioFrame>, windowStart: Long): Boolean {
+        val loudest = recentFrames.filter { it.startSample >= windowStart }.maxOfOrNull { it.rms } ?: return false
+        return loudest >= maxOf(MIN_SPEECH_RMS, background(recentFrames) * 2)
+    }
+
+    private fun background(frames: List<AudioFrame>): Float =
+        frames.map { it.rms }.sorted().let { it[it.size / 10] }
+
     /**
      * The volume below which the window is quiet, or null if nothing in it stands out from the
      * background. The third loudest frame is used so that one click doesn't count as speech.
      */
     private fun quietLevel(window: List<AudioFrame>, recentFrames: List<AudioFrame>): Float? {
-        val background = recentFrames.map { it.rms }.sorted().let { it[it.size / 10] }
+        val background = background(recentFrames)
         val loud = window.map { it.rms }.sortedDescending().let { it[minOf(2, it.size - 1)] }
         if (loud < maxOf(MIN_SPEECH_RMS, background * 2)) return null
         return maxOf(MIN_SPEECH_RMS, background * 1.5f, background + 0.15f * (loud - background))

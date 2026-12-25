@@ -118,6 +118,7 @@ import org.futo.inputmethod.latin.DisplayTop4Setting
 import org.futo.inputmethod.latin.R
 import org.futo.inputmethod.latin.SuggestedWords
 import org.futo.inputmethod.latin.SuggestedWords.SuggestedWordInfo
+import org.futo.inputmethod.latin.uix.actions.LiveVoiceStatus
 import org.futo.inputmethod.latin.SuggestedWords.SuggestedWordInfo.KIND_CLIPBOARD_SHORTCUT
 import org.futo.inputmethod.latin.SuggestedWords.SuggestedWordInfo.KIND_EMOJI_SUGGESTION
 import org.futo.inputmethod.latin.SuggestedWords.SuggestedWordInfo.KIND_TYPED
@@ -845,6 +846,8 @@ fun ActionBar(
     needToUseExpandableSuggestionUi: Boolean = false,
     loading: Boolean = false,
     incognito: Boolean = false,
+    liveVoiceStatus: LiveVoiceStatus? = null,
+    onStopLiveVoice: () -> Unit = {},
 ) {
     val view = LocalView.current
     val context = LocalContext.current
@@ -902,7 +905,9 @@ fun ActionBar(
                     IncognitoBadge()
                 }
 
-                if(oldActionBar.value && isActionsExpanded) {
+                if(liveVoiceStatus != null) {
+                    ListeningSign(liveVoiceStatus, onStopLiveVoice)
+                } else if(oldActionBar.value && isActionsExpanded) {
                     Box(modifier = Modifier
                         .weight(1.0f)
                         .fillMaxHeight()) {

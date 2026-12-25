@@ -4,6 +4,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.futo.voiceinput.shared.ggml.InferenceCancelledException
 import org.futo.voiceinput.shared.ggml.InferencePass
@@ -14,21 +16,39 @@ import org.futo.voiceinput.shared.live.LiveTextJoiner
 import org.futo.voiceinput.shared.live.LiveTextState
 import org.futo.voiceinput.shared.whisper.isBlankResult
 
+enum class PassKind {
+    /** Shown while listening and soon replaced. */
+    Preview,
+
+    /** While listening, over a window that is not recognised again unless the whole recording is. */
+    Lock,
+
+    /** After listening. */
+    Last
+}
+
 fun interface WhisperPassRunner {
-    suspend fun run(samples: FloatArray, live: Boolean, pass: InferencePass): String
+    suspend fun run(samples: FloatArray, kind: PassKind, pass: InferencePass): String
 }
 
 /**
- * One coroutine runs every pass in turn: live passes while audio arrives, then the full pass. So two
- * passes never run together, the full one starts only after a cancelled live one has really ended,
+ * One coroutine runs every pass in turn: live passes while audio arrives, then the last pass. So two
+ * passes never run together, the last one starts only after a cancelled live one has really ended,
  * and a slow pass is followed by one over the newest audio instead of a queue.
+ *
+ * The last pass goes over the whole recording if that is quick, because it is more accurate with
+ * small models. Otherwise it only goes over the audio after the last locked window, because its time
+ * grows with the length of the recording. It also does that after a long pause, because Whisper can
+ * invent words in silence.
  */
 class WhisperSpeechSession(
     scope: CoroutineScope,
     private val runner: WhisperPassRunner,
     private val listener: SpeechListener,
     private val liveUpdates: Boolean,
-    private val isTooHot: () -> Boolean = { false }
+    private val isTooHot: () -> Boolean = { false },
+    private val now: () -> Long = { System.nanoTime() / 1_000_000 },
+    private val wholePassLimitMs: Long = 2000L
 ) : SpeechSession {
     private val audio = LiveAudioBuffer()
     private val cutter = AudioWindowCutter()
@@ -39,6 +59,13 @@ class WhisperSpeechSession(
     private var finishing = false
     private var ended = false
     private var runningPass: InferencePass? = null
+
+    // Only used by the coroutine.
+    private var text = LiveTextState()
+    private var windowStart = 0L
+    private var lockedSamples = 0L
+    private var lockPassMs = 0L
+    private var hadLongPause = false
 
     private val job: Job = scope.launch { recognise() }
 
@@ -74,14 +101,14 @@ class WhisperSpeechSession(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                // Live text is only a preview. The full pass below still runs and reports errors.
+                // The last pass still runs and reports errors.
             }
         }
 
         while (!isStopping()) wake.receive()
 
         val result = try {
-            Result.success(runFullPass())
+            Result.success(runLastPass())
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
@@ -96,9 +123,7 @@ class WhisperSpeechSession(
     }
 
     private suspend fun runLivePasses() {
-        var windowStart = 0L
         var lastPassEnd: Long? = null
-        var text = LiveTextState()
 
         while (!isStopping()) {
             val end = audio.size
@@ -106,6 +131,7 @@ class WhisperSpeechSession(
             val decision = cutter.decide(frames, windowStart, end)
             if (decision is CutDecision.SkipSilence) {
                 windowStart = decision.newStart
+                if (lockedSamples > 0L) hadLongPause = true
                 lastPassEnd = null
                 continue
             }
@@ -122,8 +148,12 @@ class WhisperSpeechSession(
                 continue
             }
 
-            val passText = runPass(windowStart, passEnd, live = true) ?: return
-            val newText = if (decision is CutDecision.Cut) {
+            val kind = if (decision is CutDecision.Cut) PassKind.Lock else PassKind.Preview
+            val passStart = now()
+            val passText = runPass(windowStart, passEnd, kind) ?: return
+            val newText = if (kind == PassKind.Lock) {
+                lockPassMs += now() - passStart
+                lockedSamples += passEnd - windowStart
                 windowStart = passEnd
                 lastPassEnd = null
                 joiner.onLock(text, passText, passEnd)
@@ -140,27 +170,55 @@ class WhisperSpeechSession(
         if (!finishing && !ended) listener.onUpdate(text.shownText, text.coveredSample)
     }
 
-    private suspend fun runFullPass(): String {
-        if (audio.framesFrom(0L).none { it.rms >= SILENT_RMS }) return ""
-        return runPass(0L, audio.size, live = false).orEmpty()
+    private suspend fun runLastPass(): String {
+        if (lockedSamples > 0L && !hadLongPause && isWholePassQuick()) {
+            val whole = runPass(0L, audio.size, PassKind.Last, wholePassLimitMs)
+            if (!whole.isNullOrEmpty()) return whole
+        }
+
+        val isSilent = if (lockedSamples > 0L) {
+            !cutter.hasSpeech(audio.framesFrom(minOf(windowStart, audio.size - BACKGROUND_SAMPLES)), windowStart)
+        } else {
+            audio.framesFrom(windowStart).none { it.rms >= SILENT_RMS }
+        }
+        val tail = if (isSilent) null else runPass(windowStart, audio.size, PassKind.Last)
+        if (tail.isNullOrEmpty()) return text.shownText
+        return listOf(text.lockedText, tail).filter { it.isNotEmpty() }.joinToString(" ")
     }
 
-    /** Returns null if a live pass was cancelled, or the session ended before the pass could start. */
-    private suspend fun runPass(start: Long, end: Long, live: Boolean): String? {
+    private fun isWholePassQuick(): Boolean {
+        val estimatedMs = lockPassMs.toDouble() / lockedSamples * audio.size * WHOLE_PASS_FACTOR
+        return estimatedMs <= QUICK_PASS_MS && !isTooHot()
+    }
+
+    /**
+     * Returns null if a live pass was cancelled, the pass took longer than [limitMs], or the session
+     * ended before the pass could start.
+     */
+    private suspend fun runPass(
+        start: Long, end: Long, kind: PassKind, limitMs: Long? = null
+    ): String? = coroutineScope {
         val pass = InferencePass()
         synchronized(lock) {
-            if (ended || (live && finishing)) return null
+            if (ended || (kind != PassKind.Last && finishing)) return@coroutineScope null
             runningPass = pass
+        }
+        val limit = limitMs?.let {
+            launch {
+                delay(it)
+                pass.cancel()
+            }
         }
         try {
             // Whisper returns nothing for a second of audio or less, so short audio gets silence added.
             val samples = audio.copy(start, end).let { it.copyOf(maxOf(it.size, MIN_WINDOW_SAMPLES)) }
-            val text = runner.run(samples, live, pass).trim()
-            return if (isBlankResult(text)) "" else text
+            val text = runner.run(samples, kind, pass).trim()
+            if (isBlankResult(text)) "" else text
         } catch (e: InferenceCancelledException) {
-            if (live) return null
-            throw e
+            if (kind == PassKind.Last && limitMs == null) throw e
+            null
         } finally {
+            limit?.cancel()
             synchronized(lock) { runningPass = null }
         }
     }
@@ -170,5 +228,9 @@ class WhisperSpeechSession(
         const val MIN_NEW_SAMPLES = 12000
         const val BACKGROUND_SAMPLES = 16000 * 30
         const val SILENT_RMS = 0.003f
+        const val QUICK_PASS_MS = 1500.0
+
+        /** Measured: a pass over a minute takes about 1.6 times as long as passes over its pieces. */
+        const val WHOLE_PASS_FACTOR = 1.7
     }
 }

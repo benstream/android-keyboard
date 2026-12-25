@@ -356,7 +356,7 @@ data class Key(
 
     fun selectTextSize(params: KeyDrawParams): Int {
         if (code == Constants.CODE_SPACE && label.isNotEmpty()) {
-            return (params.mLabelSize * (if (isSwiftKeyMain) 0.60f else 0.74f)).toInt()
+            return (params.mLabelSize * (if (isSwiftKeyMain) 1.32f else 0.74f)).toInt()
         }
         if (label == "123") {
             if (code == Constants.CODE_SWITCH_ALPHA_SYMBOL) {

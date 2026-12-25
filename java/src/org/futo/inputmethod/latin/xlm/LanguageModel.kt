@@ -224,7 +224,7 @@ class LanguageModel(
         )
 
         return@withContext suggestedWords.mSuggestedWordInfoList.mapIndexed { index, suggestedWordInfo ->
-            Log.i("LanguageModel", "Suggestion [${suggestedWordInfo.word}] reweighted, from ${suggestedWordInfo.mScore} to ${wordScoresOutput[index]}")
+            Log.i("LanguageModel", "Suggestion len=${suggestedWordInfo.word.length} reweighted, from ${suggestedWordInfo.mScore} to ${wordScoresOutput[index]}")
             SuggestedWordInfo(
                 suggestedWordInfo.word,
                 suggestedWordInfo.mPrevWordsContext,

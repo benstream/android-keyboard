@@ -42,11 +42,11 @@ class WhisperSpeechEngine(
 
     override fun open(config: SpeechConfig, listener: SpeechListener): SpeechSession {
         val decoding = DecodingConfiguration(config.glossary, config.languages, config.suppressSymbols)
-        val runner = WhisperPassRunner { samples, live, pass ->
+        val runner = WhisperPassRunner { samples, kind, pass ->
             modelRunner.run(
                 samples, models, decoding, IgnoreProgress,
-                decodingMode = if (live) DecodingMode.Greedy else DecodingMode.BeamSearch5,
-                maxThreads = if (live) LIVE_PASS_THREADS else 0,
+                decodingMode = if (kind == PassKind.Preview) DecodingMode.Greedy else DecodingMode.BeamSearch5,
+                maxThreads = if (kind == PassKind.Last) 0 else LIVE_PASS_THREADS,
                 pass = pass
             )
         }

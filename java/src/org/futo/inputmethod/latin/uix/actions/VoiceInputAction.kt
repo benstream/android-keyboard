@@ -1,5 +1,6 @@
 package org.futo.inputmethod.latin.uix.actions
 
+import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -53,6 +54,8 @@ import org.futo.voiceinput.shared.RecognizerViewListener
 import org.futo.voiceinput.shared.RecognizerViewSettings
 import org.futo.voiceinput.shared.RecordingSettings
 import org.futo.voiceinput.shared.SoundPlayer
+import org.futo.voiceinput.shared.engine.SpeechEngine
+import org.futo.voiceinput.shared.engine.createSpeechEngine
 import org.futo.voiceinput.shared.types.Language
 import org.futo.voiceinput.shared.types.ModelLoader
 import org.futo.voiceinput.shared.types.getLanguageFromWhisperString
@@ -103,14 +106,70 @@ class VoiceInputPersistentState(val manager: KeyboardManagerForAction) : Persist
     val soundPlayer: SoundPlayer? = if(ATLCompat.IsATL) null else SoundPlayer(manager.getContext())
     val userDictionaryObserver = UserDictionaryObserver(manager.getContext())
 
+    private var speechEngine: Pair<Any, SpeechEngine>? = null
+
+    /** Keeps the engine of the last model, so that the next dictation can start at once. */
+    suspend fun speechEngineFor(model: ModelLoader): SpeechEngine {
+        val key = model.key(manager.getContext())
+        speechEngine?.let { (lastKey, engine) ->
+            if (lastKey == key) return engine
+            engine.close()
+        }
+        return createSpeechEngine(model, modelManager).also { speechEngine = key to it }
+    }
+
     override suspend fun cleanUp() {
+        speechEngine?.second?.close()
         modelManager.cleanUp()
     }
 
     override fun close() {
-        runBlocking { modelManager.cleanUp() }
+        runBlocking { cleanUp() }
         userDictionaryObserver.unregister()
     }
+}
+
+internal fun loadRecognizerSettings(
+    context: Context, state: VoiceInputPersistentState, model: ModelLoader, locales: List<Locale>
+): RecognizerViewSettings {
+    val verboseFeedback = false//context.getSetting(VERBOSE_PROGRESS)
+    val disallowSymbols = context.getSetting(DISALLOW_SYMBOLS)
+    val useBluetoothAudio = context.getSetting(PREFER_BLUETOOTH)
+    val requestAudioFocus = context.getSetting(AUDIO_FOCUS)
+    val canExpandSpace = context.getSetting(CAN_EXPAND_SPACE)
+    val useVAD = context.getSetting(USE_VAD_AUTOSTOP)
+    val usePersonalDict = context.getSetting(USE_PERSONAL_DICT)
+    val animateBubble = context.getSetting(ANIMATE_BUBBLE)
+
+    val primaryModel = model
+    val languageSpecificModels = mutableMapOf<Language, ModelLoader>()
+    val allowedLanguages = locales.mapNotNull { getLanguageFromWhisperString(it.language) }.toSet()
+    val glossary = if(usePersonalDict) {
+        state.userDictionaryObserver.getWords(locales).filter { it.shortcut.isNullOrEmpty() }.map { it.word }
+    } else {
+        emptyList()
+    }
+
+    return RecognizerViewSettings(
+        shouldShowInlinePartialResult = false,
+        shouldShowVerboseFeedback = verboseFeedback,
+        shouldAnimateBubble = animateBubble,
+        modelRunConfiguration = MultiModelRunConfiguration(
+            primaryModel = primaryModel,
+            languageSpecificModels = languageSpecificModels
+        ),
+        decodingConfiguration = DecodingConfiguration(
+            glossary = glossary,
+            languages = allowedLanguages,
+            suppressSymbols = disallowSymbols
+        ),
+        recordingConfiguration = RecordingSettings(
+            preferBluetoothMic = useBluetoothAudio,
+            requestAudioFocus = requestAudioFocus,
+            canExpandSpace = canExpandSpace,
+            useVADAutoStop = useVAD
+        )
+    )
 }
 
 private class VoiceInputActionWindow(
@@ -121,47 +180,8 @@ private class VoiceInputActionWindow(
 
     private var shouldPlaySounds: Boolean = false
     private fun loadSettings(): RecognizerViewSettings {
-        val enableSound = context.getSetting(ENABLE_SOUND)
-        val verboseFeedback = false//context.getSetting(VERBOSE_PROGRESS)
-        val disallowSymbols = context.getSetting(DISALLOW_SYMBOLS)
-        val useBluetoothAudio = context.getSetting(PREFER_BLUETOOTH)
-        val requestAudioFocus = context.getSetting(AUDIO_FOCUS)
-        val canExpandSpace = context.getSetting(CAN_EXPAND_SPACE)
-        val useVAD = context.getSetting(USE_VAD_AUTOSTOP)
-        val usePersonalDict = context.getSetting(USE_PERSONAL_DICT)
-        val animateBubble = context.getSetting(ANIMATE_BUBBLE)
-
-        val primaryModel = model
-        val languageSpecificModels = mutableMapOf<Language, ModelLoader>()
-        val allowedLanguages = locales.mapNotNull { getLanguageFromWhisperString(it.language) }.toSet()
-        val glossary = if(usePersonalDict) {
-            state.userDictionaryObserver.getWords(locales).filter { it.shortcut.isNullOrEmpty() }.map { it.word }
-        } else {
-            emptyList()
-        }
-
-        shouldPlaySounds = enableSound
-
-        return RecognizerViewSettings(
-            shouldShowInlinePartialResult = false,
-            shouldShowVerboseFeedback = verboseFeedback,
-            shouldAnimateBubble = animateBubble,
-            modelRunConfiguration = MultiModelRunConfiguration(
-                primaryModel = primaryModel,
-                languageSpecificModels = languageSpecificModels
-            ),
-            decodingConfiguration = DecodingConfiguration(
-                glossary = glossary,
-                languages = allowedLanguages,
-                suppressSymbols = disallowSymbols
-            ),
-            recordingConfiguration = RecordingSettings(
-                preferBluetoothMic = useBluetoothAudio,
-                requestAudioFocus = requestAudioFocus,
-                canExpandSpace = canExpandSpace,
-                useVADAutoStop = useVAD
-            )
-        )
+        shouldPlaySounds = context.getSetting(ENABLE_SOUND)
+        return loadRecognizerSettings(context, state, model, locales)
     }
 
     private var recognizerView: MutableState<RecognizerView?> = mutableStateOf(null)

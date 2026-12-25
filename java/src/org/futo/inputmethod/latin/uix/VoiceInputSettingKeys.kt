@@ -9,6 +9,11 @@ val ENABLE_SOUND = SettingsKey(
     default = true
 )
 
+val LIVE_VOICE_TEXT = SettingsKey(
+    key = booleanPreferencesKey("live_voice_text"),
+    default = true
+)
+
 val VERBOSE_PROGRESS = SettingsKey(
     key = booleanPreferencesKey("verbose_progress"),
     default = false
