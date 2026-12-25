@@ -668,18 +668,38 @@ for i in $(seq 1 30); do
   sleep 1
 done
 sleep 1
-"$ADB" shell input motionevent DOWN 318 3028
-sleep 0.6
-"$ADB" shell input motionevent MOVE 318 2900
-sleep 0.05
-"$ADB" shell input motionevent MOVE 318 2800
-sleep 0.05
-"$ADB" shell input motionevent MOVE 318 2700
-sleep 0.8
+check_keyboard_visible "voice-window-before-hold"
+VOICE_PID=$("$ADB" shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r')
+if [ -z "$VOICE_PID" ]; then
+  echo "benboard process not running before voice hold" >&2
+  save_failure "voice-window"
+  exit 1
+fi
+"$ADB" shell input swipe 360 3028 360 3028 900
+sleep 2
+APPOPS=$("$ADB" shell cmd appops get "$PACKAGE" RECORD_AUDIO 2>/dev/null | tr -d '\r')
+if ! printf '%s' "$APPOPS" | grep -q 'running'; then
+  echo "Voice input did not start (RECORD_AUDIO appop: $APPOPS)" >&2
+  save_failure "voice-window"
+  exit 1
+fi
 "$ADB" exec-out screencap -p > "$OUT/14-voice-window.png"
 mark_step "14-voice-window"
-"$ADB" shell input motionevent UP 318 2700
-sleep 0.5
+"$ADB" shell input tap 720 2705
+sleep 10
+VOICE_PID_AFTER=$("$ADB" shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r')
+if [ -z "$VOICE_PID_AFTER" ] || [ "$VOICE_PID_AFTER" != "$VOICE_PID" ]; then
+  echo "benboard process changed or died during voice input: before=$VOICE_PID now=$VOICE_PID_AFTER" >&2
+  save_failure "voice-window"
+  exit 1
+fi
+VOICE_FATAL=$("$ADB" logcat -d -v threadtime --pid="$VOICE_PID" 2>/dev/null | grep -E "FATAL EXCEPTION|Fatal signal|UnsatisfiedLinkError" || true)
+if [ -n "$VOICE_FATAL" ]; then
+  echo "benboard fatal log during voice input:" >&2
+  echo "$VOICE_FATAL" >&2
+  save_failure "voice-window"
+  exit 1
+fi
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 0.5
 fi

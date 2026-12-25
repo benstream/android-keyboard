@@ -126,7 +126,7 @@ jobs:
           "$AAPT2" dump badging "$APK" > badging.txt
           if grep -q "application-debuggable" badging.txt; then echo "release APK is debuggable" >&2; exit 1; fi
           if grep -q "android.permission.INTERNET" badging.txt; then echo "release APK requests INTERNET" >&2; exit 1; fi
-          sha256sum "$APK" | tee apk-sha256.txt
+          (cd dist && sha256sum benboard.apk) | tee apk-sha256.txt
           cp apk-sha256.txt dist/benboard.apk.sha256
           cp java/assets/futo-swipe/LICENSE.md dist/FUTO-Swipe-LICENSE.md
 
