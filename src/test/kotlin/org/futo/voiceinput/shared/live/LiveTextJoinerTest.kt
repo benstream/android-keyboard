@@ -6,105 +6,83 @@ import org.junit.Test
 class LiveTextJoinerTest {
     private val joiner = LiveTextJoiner()
 
+    private fun afterPasses(vararg passes: String, from: LiveTextState = LiveTextState()) =
+        passes.foldIndexed(from) { i, state, text -> joiner.onPass(state, text, (i + 1) * 100L) }
+
     @Test
-    fun firstPassShowsItsWords() {
-        val state = joiner.onPass(LiveTextState(), "alpha bravo")
-        assertEquals("alpha bravo", state.shownText)
-        assertEquals(emptyList<String>(), state.stableWords)
+    fun newestPassIsAlwaysShown() {
+        val state = afterPasses("alpha bravo", "alpha bravo charlie", "delta echo")
+        assertEquals("delta echo", state.shownText)
+        assertEquals(300L, state.coveredSample)
     }
 
     @Test
-    fun secondPassAgreesOnPrefixAndExtends() {
-        val first = joiner.onPass(LiveTextState(), "alpha bravo")
-        val second = joiner.onPass(first, "alpha bravo charlie")
-        assertEquals("alpha bravo charlie", second.shownText)
-        assertEquals(listOf("alpha", "bravo"), second.stableWords)
+    fun changedPunctuationDoesNotFreezeTheText() {
+        assertEquals(
+            "Hello, how are you",
+            afterPasses("Hello.", "Hello.", "Hello, how", "Hello, how are you").shownText
+        )
     }
 
     @Test
-    fun stablePrefixGrowsAcrossPasses() {
-        var state = joiner.onPass(LiveTextState(), "alpha bravo")
-        state = joiner.onPass(state, "alpha bravo charlie")
-        state = joiner.onPass(state, "alpha bravo charlie delta")
-        assertEquals("alpha bravo charlie delta", state.shownText)
-        assertEquals(listOf("alpha", "bravo", "charlie"), state.stableWords)
+    fun aWordThatGrowsDoesNotFreezeTheText() {
+        assertEquals(
+            "see you tomorrow morning",
+            afterPasses("see you to", "see you to", "see you tomorrow", "see you tomorrow morning").shownText
+        )
     }
 
     @Test
-    fun passThatDisagreesWithStablePrefixIsIgnored() {
-        var state = joiner.onPass(LiveTextState(), "alpha bravo")
-        state = joiner.onPass(state, "alpha bravo charlie")
-        val after = joiner.onPass(state, "alpha bravo charlie delta")
-        assertEquals("alpha bravo charlie delta", after.shownText)
-        assertEquals(listOf("alpha", "bravo", "charlie"), after.stableWords)
-
-        val disagreeing = joiner.onPass(after, "alpha bravo delta echo")
-        assertEquals("alpha bravo charlie delta", disagreeing.shownText)
-        assertEquals(after.lastPassText, disagreeing.lastPassText)
-        assertEquals(after.stableWords, disagreeing.stableWords)
+    fun blankPassChangesNothing() {
+        val state = afterPasses("alpha bravo")
+        assertEquals(state, joiner.onPass(state, "   ", 300L))
     }
 
     @Test
-    fun shorterPassDoesNotShrinkShownText() {
-        var state = joiner.onPass(LiveTextState(), "alpha bravo")
-        state = joiner.onPass(state, "alpha bravo charlie")
-        val after = joiner.onPass(state, "alpha")
-        assertEquals("alpha bravo charlie", after.shownText)
-        assertEquals(state.lastPassText, after.lastPassText)
+    fun lockReplacesTheWindowWithTheLockedWords() {
+        assertEquals(
+            LiveTextState(lockedText = "Alpha, bravo.", coveredSample = 100L),
+            joiner.onLock(afterPasses("alpha bravo"), "Alpha, bravo.", 100L)
+        )
     }
 
     @Test
-    fun blankPassIsIgnored() {
-        var state = joiner.onPass(LiveTextState(), "alpha bravo")
-        state = joiner.onPass(state, "alpha bravo charlie")
-        val after = joiner.onPass(state, "   ")
-        assertEquals(state, after)
+    fun lockKeepsWordsAlreadyShownFromAfterTheCut() {
+        val locked = joiner.onLock(afterPasses("alpha bravo charlie"), "Alpha bravo.", 60L)
+        assertEquals("Alpha bravo.", locked.lockedText)
+        assertEquals("Alpha bravo. charlie", locked.shownText)
+        assertEquals(100L, locked.coveredSample)
+
+        assertEquals("Alpha bravo. Charlie delta", joiner.onPass(locked, "Charlie delta", 200L).shownText)
     }
 
     @Test
-    fun lockAppendsTextAndResetsWindow() {
-        var state = joiner.onPass(LiveTextState(), "alpha bravo")
-        state = joiner.onPass(state, "alpha bravo charlie")
-        val locked = joiner.onLock(state, "alpha bravo")
-        assertEquals("alpha bravo", locked.lockedText)
-        assertEquals("alpha bravo", locked.shownText)
-        assertEquals("", locked.lastPassText)
-        assertEquals(emptyList<String>(), locked.stableWords)
+    fun lockThatReadsDifferentlyDropsTheOldWindow() {
+        val locked = joiner.onLock(afterPasses("alpha bravo charlie"), "delta echo", 60L)
+        assertEquals("delta echo", locked.shownText)
+        assertEquals(60L, locked.coveredSample)
     }
 
     @Test
-    fun newWindowPassAppendsToLockedText() {
-        var state = joiner.onLock(LiveTextState(), "alpha bravo")
-        state = joiner.onPass(state, "charlie delta")
-        assertEquals("alpha bravo charlie delta", state.shownText)
-        state = joiner.onPass(state, "charlie delta echo")
-        assertEquals("alpha bravo charlie delta echo", state.shownText)
-        assertEquals(listOf("charlie", "delta"), state.stableWords)
+    fun blankLockDoesNotLoseShownWords() {
+        assertEquals("alpha bravo", joiner.onLock(afterPasses("alpha bravo"), " ", 100L).lockedText)
+
+        val pastCut = joiner.onLock(afterPasses("alpha bravo"), " ", 60L)
+        assertEquals("", pastCut.lockedText)
+        assertEquals("alpha bravo", pastCut.shownText)
     }
 
     @Test
-    fun lockWithBlankTextKeepsLockedTextAndResetsWindow() {
-        var state = joiner.onPass(LiveTextState(), "alpha bravo")
-        state = joiner.onLock(state, "alpha bravo")
-        val after = joiner.onLock(state, "   ")
-        assertEquals("alpha bravo", after.lockedText)
-        assertEquals("alpha bravo", after.shownText)
+    fun newWindowAppendsToLockedText() {
+        val locked = joiner.onLock(afterPasses("alpha bravo"), "alpha bravo", 100L)
+        assertEquals(
+            "alpha bravo charlie delta echo",
+            afterPasses("charlie delta", "charlie delta echo", from = locked).shownText
+        )
     }
 
     @Test
-    fun normalizesWhitespaceAndKeepsPunctuation() {
-        val state = joiner.onPass(LiveTextState(), "  alpha,   bravo!  ")
-        assertEquals("alpha, bravo!", state.shownText)
-        val next = joiner.onPass(state, "alpha, bravo! charlie?")
-        assertEquals("alpha, bravo! charlie?", next.shownText)
-        assertEquals(listOf("alpha,", "bravo!"), next.stableWords)
-    }
-
-    @Test
-    fun multipleLocksJoinWithSingleSpaces() {
-        var state = joiner.onLock(LiveTextState(), "alpha bravo")
-        state = joiner.onLock(state, "charlie delta")
-        assertEquals("alpha bravo charlie delta", state.lockedText)
-        assertEquals("alpha bravo charlie delta", state.shownText)
+    fun extraSpacesAreRemovedAndPunctuationIsKept() {
+        assertEquals("alpha, bravo!", afterPasses("  alpha,   bravo!  ").shownText)
     }
 }

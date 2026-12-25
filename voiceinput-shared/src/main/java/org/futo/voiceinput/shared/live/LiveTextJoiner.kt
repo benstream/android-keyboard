@@ -1,76 +1,52 @@
 package org.futo.voiceinput.shared.live
 
+/** [coveredSample] is the end of the audio that [shownText] accounts for. */
 data class LiveTextState(
     val lockedText: String = "",
-    val lastPassText: String = "",
-    val stableWords: List<String> = emptyList(),
-    val shownText: String = ""
-)
+    val windowWords: List<String> = emptyList(),
+    val coveredSample: Long = 0L
+) {
+    val shownText: String
+        get() = (listOf(lockedText) + windowWords).filter { it.isNotEmpty() }.joinToString(" ")
+}
 
+/** Joins the text of finished windows with the newest pass over the current one. */
 class LiveTextJoiner {
-    fun onPass(state: LiveTextState, passText: String): LiveTextState {
-        val newWords = splitWords(passText)
-        if (newWords.isEmpty()) return state
-
-        if (state.stableWords.isNotEmpty() && !startsWith(newWords, state.stableWords)) {
-            return state
-        }
-
-        val lastWords = splitWords(state.lastPassText)
-        val common = commonPrefix(lastWords, newWords)
-        val stable = if (common.size >= state.stableWords.size) common else state.stableWords
-        val windowText = newWords.joinToString(" ")
-        val shown = joinText(state.lockedText, windowText)
-        return state.copy(
-            lastPassText = passText.trim(),
-            stableWords = stable,
-            shownText = shown
-        )
+    fun onPass(state: LiveTextState, passText: String, audioEnd: Long): LiveTextState {
+        val words = splitWords(passText)
+        if (words.isEmpty()) return state
+        return state.copy(windowWords = words, coveredSample = audioEnd)
     }
 
-    fun onLock(state: LiveTextState, lockedPassText: String): LiveTextState {
-        val lockedWords = splitWords(lockedPassText)
-        val locked = if (lockedWords.isEmpty()) {
-            state.lockedText
-        } else {
-            joinText(state.lockedText, lockedWords.joinToString(" "))
-        }
+    /**
+     * [lockPassText] is the result of a pass over the window up to [cutSample] only. Words already
+     * shown from after the cut stay visible until the next window's first pass replaces them.
+     */
+    fun onLock(state: LiveTextState, lockPassText: String, cutSample: Long): LiveTextState {
+        val words = splitWords(lockPassText)
+        val shown = state.windowWords
+        val shownPastCut = state.coveredSample > cutSample
+
+        val locked = if (words.isEmpty() && !shownPastCut) shown else words
+        val tail = if (shownPastCut && startsWithSameWords(shown, words)) shown.drop(words.size) else emptyList()
+
         return LiveTextState(
-            lockedText = locked,
-            lastPassText = "",
-            stableWords = emptyList(),
-            shownText = locked
+            lockedText = (listOf(state.lockedText) + locked).filter { it.isNotEmpty() }.joinToString(" "),
+            windowWords = tail,
+            coveredSample = if (tail.isEmpty()) cutSample else state.coveredSample
         )
     }
 
-    private fun splitWords(text: String): List<String> {
-        val trimmed = text.trim()
-        if (trimmed.isEmpty()) return emptyList()
-        return trimmed.split(Regex("\\s+"))
-    }
+    private fun splitWords(text: String): List<String> =
+        text.split(whitespace).filter { it.isNotEmpty() }
 
-    private fun startsWith(words: List<String>, prefix: List<String>): Boolean {
-        if (words.size < prefix.size) return false
-        for (i in prefix.indices) {
-            if (words[i] != prefix[i]) return false
-        }
-        return true
-    }
+    private fun startsWithSameWords(words: List<String>, prefix: List<String>): Boolean =
+        words.size >= prefix.size && prefix.indices.all { normalize(words[it]) == normalize(prefix[it]) }
 
-    private fun commonPrefix(a: List<String>, b: List<String>): List<String> {
-        val count = minOf(a.size, b.size)
-        var i = 0
-        while (i < count && a[i] == b[i]) i++
-        return b.subList(0, i).toList()
-    }
+    private fun normalize(word: String): String =
+        word.filter { it.isLetterOrDigit() }.lowercase().ifEmpty { word }
 
-    private fun joinText(a: String, b: String): String {
-        val left = a.trimEnd()
-        val right = b.trimStart()
-        return when {
-            left.isEmpty() -> right
-            right.isEmpty() -> left
-            else -> "$left $right"
-        }
+    private companion object {
+        val whitespace = Regex("\\s+")
     }
 }

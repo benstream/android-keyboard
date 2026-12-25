@@ -1,132 +1,236 @@
 package org.futo.voiceinput.shared.live
 
+import org.futo.voiceinput.shared.live.CursorCheck.Moved
+import org.futo.voiceinput.shared.live.CursorCheck.Ours
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SelectionTrackerTest {
     private val tracker = SelectionTracker()
 
-    private fun state(sel: Int, compStart: Int = -1, compEnd: Int = -1) =
-        SelectionState(sel, sel, compStart, compEnd)
+    /** What the text box would return for the text before the cursor, and for the selection. */
+    private var before: String? = ""
+    private var selection: Pair<Int, Int>? = null
 
-    @Test
-    fun normalReportMatchesExpectedUpdate() {
-        tracker.onInitialSelection(state(10))
-        tracker.onPartialShown(state(15, 10, 15), 16000L)
-        assertEquals(SelectionEvent.OwnUpdate(1), tracker.onSelectionReport(state(15, 10, 15)))
+    private fun report(position: Int, end: Int = position) =
+        tracker.onReport(position, end) { n -> before?.takeLast(n) }
+
+    private fun beforeUpdate() = tracker.beforeUpdate({ n -> before?.takeLast(n) }, { selection })
+
+    private fun show(text: String, sample: Long, prefix: String = "") {
+        tracker.onShown(text, sample)
+        if (before != null) before = prefix + text
     }
 
     @Test
-    fun lateReportMatchesOlderExpectedUpdate() {
-        tracker.onInitialSelection(state(10))
-        tracker.onPartialShown(state(15, 10, 15), 16000L)
-        tracker.onPartialShown(state(21, 10, 21), 32000L)
-        assertEquals(SelectionEvent.OwnUpdate(1), tracker.onSelectionReport(state(15, 10, 15)))
-        assertEquals(SelectionEvent.OwnUpdate(2), tracker.onSelectionReport(state(21, 10, 21)))
+    fun ownReportsInOrderAreOurs() {
+        tracker.startSpan(0, 0, 0L)
+        show("alpha", 100L)
+        assertEquals(Ours, report(5))
+        show("alpha bravo", 200L)
+        assertEquals(Ours, report(11))
     }
 
     @Test
-    fun reportMatchingNoRecentUpdateIsATap() {
-        tracker.onInitialSelection(state(10))
-        tracker.onPartialShown(state(15, 10, 15), 16000L)
-        tracker.onPartialShown(state(21, 10, 21), 32000L)
-        assertEquals(
-            SelectionEvent.Tap(32000L, state(50)),
-            tracker.onSelectionReport(state(50))
-        )
+    fun lateReportsAreOurs() {
+        before = null
+        tracker.startSpan(0, 0, 0L)
+        show("alpha", 100L)
+        show("alpha bravo", 200L)
+        assertEquals(Ours, report(0))
+        assertEquals(Ours, report(5))
+        assertEquals(Ours, report(11))
     }
 
     @Test
-    fun repeatedTapReportIsNotASecondTap() {
-        tracker.onInitialSelection(state(10))
-        tracker.onPartialShown(state(15, 10, 15), 16000L)
-        assertEquals(SelectionEvent.Tap(16000L, state(50)), tracker.onSelectionReport(state(50)))
-        assertEquals(SelectionEvent.RepeatedTap(state(50)), tracker.onSelectionReport(state(50)))
+    fun repeatedReportsAreOurs() {
+        before = null
+        tracker.startSpan(0, 0, 0L)
+        show("alpha", 100L)
+        assertEquals(Ours, report(5))
+        assertEquals(Ours, report(5))
     }
 
     @Test
-    fun missingReportIsCaughtByPreUpdateCheck() {
-        tracker.onInitialSelection(state(10))
-        tracker.onPartialShown(state(15, 10, 15), 16000L)
-        tracker.onPartialShown(state(21, 10, 21), 32000L)
-        assertEquals(SelectionEvent.Tap(32000L, state(50)), tracker.onPreUpdateCheck(state(50)))
+    fun tapElsewhereSplitsAtTheAudioShownSoFar() {
+        tracker.startSpan(0, 0, 0L)
+        show("alpha", 100L)
+        report(5)
+        before = "other text"
+        assertEquals(Moved(100L), report(50))
     }
 
     @Test
-    fun preUpdateCheckMatchingExpectedStateIsNotATap() {
-        tracker.onInitialSelection(state(10))
-        tracker.onPartialShown(state(15, 10, 15), 16000L)
-        assertEquals(SelectionEvent.OwnUpdate(1), tracker.onPreUpdateCheck(state(15, 10, 15)))
+    fun repeatedTapReportSplitsOnlyOnce() {
+        tracker.startSpan(0, 0, 0L)
+        show("alpha", 100L)
+        before = "other text"
+        assertEquals(Moved(100L), report(50))
+        assertEquals(Ours, report(50))
+        show("bravo", 200L, prefix = "other text")
+        assertEquals(Ours, report(50))
+        assertEquals(Ours, report(55))
     }
 
     @Test
-    fun preUpdateCheckMatchingOlderExpectedStateIsNotATap() {
-        tracker.onInitialSelection(state(10))
-        tracker.onPartialShown(state(15, 10, 15), 16000L)
-        tracker.onPartialShown(state(21, 10, 21), 32000L)
-        assertEquals(SelectionEvent.OwnUpdate(1), tracker.onPreUpdateCheck(state(15, 10, 15)))
+    fun tapBackToAnEarlierPlaceIsNoticed() {
+        tracker.startSpan(0, 0, 0L)
+        show("alpha", 100L)
+        report(5)
+        before = "other text"
+        report(50)
+        show("bravo", 200L, prefix = "other text")
+        report(55)
+        before = "alpha"
+        assertEquals(Moved(200L), report(5))
     }
 
     @Test
-    fun tapBeforeAnyPartialSplitsAtZero() {
-        tracker.onInitialSelection(state(10))
-        assertEquals(SelectionEvent.Tap(0L, state(50)), tracker.onSelectionReport(state(50)))
+    fun sendingTheMessageFromAnEmptyBoxIsNoticed() {
+        tracker.startSpan(0, 0, 0L)
+        show("alpha", 100L)
+        report(5)
+        before = ""
+        assertEquals(Moved(100L), report(0))
     }
 
     @Test
-    fun reportWithoutComposingSpanMatchesExpectedWithComposingSpan() {
-        tracker.onInitialSelection(state(10))
-        tracker.onPartialShown(state(15, 10, 15), 16000L)
-        assertEquals(SelectionEvent.OwnUpdate(1), tracker.onSelectionReport(state(15)))
+    fun sendingTheMessageIsNoticedEvenIfItsReportLooksLikeOurOldOne() {
+        tracker.startSpan(0, 0, 0L)
+        show("alpha", 100L)
+        assertEquals(Ours, beforeUpdate())
+        before = ""
+        assertEquals(Ours, report(0))
+        assertEquals(Moved(100L), beforeUpdate())
     }
 
     @Test
-    fun reportWithDifferentComposingSpanIsATap() {
-        tracker.onInitialSelection(state(10))
-        tracker.onPartialShown(state(15, 10, 15), 16000L)
-        assertEquals(
-            SelectionEvent.Tap(16000L, state(15, 10, 14)),
-            tracker.onSelectionReport(state(15, 10, 14))
-        )
+    fun tapWithoutAReportIsNoticedBeforeTheNextUpdate() {
+        tracker.startSpan(0, 0, 0L)
+        show("alpha", 100L)
+        assertEquals(Ours, beforeUpdate())
+        before = "other text"
+        assertEquals(Moved(100L), beforeUpdate())
+        assertEquals(Ours, beforeUpdate())
     }
 
     @Test
-    fun negativeSelectionIsIgnored() {
-        tracker.onInitialSelection(state(10))
-        assertEquals(SelectionEvent.Ignored, tracker.onSelectionReport(SelectionState(-1, -1)))
-        assertEquals(SelectionEvent.Ignored, tracker.onPreUpdateCheck(SelectionState(-1, -1)))
+    fun lateReportsAfterATapFoundEarlyDoNotSplitAgain() {
+        tracker.startSpan(0, 0, 0L)
+        show("alpha", 100L)
+        beforeUpdate()
+        before = "other text"
+        assertEquals(Moved(100L), beforeUpdate())
+        assertEquals(Ours, report(5))
+        show("bravo", 200L, prefix = "other text")
+        assertEquals(Ours, report(50))
+        assertEquals(Ours, report(55))
     }
 
     @Test
-    fun repeatedTapAfterNewComposingSpanIsStillIgnored() {
-        tracker.onInitialSelection(state(10))
-        tracker.onPartialShown(state(15, 10, 15), 16000L)
-        assertEquals(SelectionEvent.Tap(16000L, state(50)), tracker.onSelectionReport(state(50)))
-        tracker.onNewComposingSpan(state(50), 16000L)
-        tracker.onPartialShown(state(55, 50, 55), 32000L)
-        assertEquals(SelectionEvent.RepeatedTap(state(50)), tracker.onSelectionReport(state(50)))
-        assertEquals(SelectionEvent.OwnUpdate(3), tracker.onSelectionReport(state(55, 50, 55)))
-        assertEquals(SelectionEvent.Tap(32000L, state(80)), tracker.onSelectionReport(state(80)))
+    fun positionInTheMiddleOfAnEditIsOursIfTheTextIsStillThere() {
+        tracker.startSpan(0, 0, 0L)
+        show("alpha bravo", 100L)
+        report(11)
+        show("alpha charlie", 200L)
+        assertEquals(Ours, report(6))
+        assertEquals(Ours, report(13))
     }
 
     @Test
-    fun reportOlderThanHistoryIsTreatedAsTap() {
-        val small = SelectionTracker(maxHistory = 2)
-        small.onInitialSelection(state(10))
-        small.onPartialShown(state(15, 10, 15), 16000L)
-        small.onPartialShown(state(21, 10, 21), 32000L)
-        small.onPartialShown(state(27, 10, 27), 48000L)
-        assertEquals(
-            SelectionEvent.Tap(48000L, state(15, 10, 15)),
-            small.onSelectionReport(state(15, 10, 15))
-        )
+    fun selectingTextIsATap() {
+        tracker.startSpan(0, 0, 0L)
+        show("alpha", 100L)
+        report(5)
+        assertEquals(Moved(100L), report(0, 5))
     }
 
     @Test
-    fun repeatedOwnUpdateReportIsNotATap() {
-        tracker.onInitialSelection(state(10))
-        tracker.onPartialShown(state(15, 10, 15), 16000L)
-        assertEquals(SelectionEvent.OwnUpdate(1), tracker.onSelectionReport(state(15, 10, 15)))
-        assertEquals(SelectionEvent.OwnUpdate(1), tracker.onSelectionReport(state(15, 10, 15)))
+    fun nothingShownMeansNothingToSplit() {
+        tracker.startSpan(0, 0, 0L)
+        assertEquals(Ours, report(50))
+        assertEquals(Ours, beforeUpdate())
+        before = null
+        show("alpha", 100L)
+        assertEquals(Ours, report(55))
+    }
+
+    @Test
+    fun appThatReturnsNoUsefulTextIsJudgedByPosition() {
+        before = null
+        tracker.startSpan(0, 0, 0L)
+        show("alpha", 100L)
+        assertEquals(Ours, beforeUpdate())
+        assertEquals(Ours, report(5))
+        assertEquals(Moved(100L), report(50))
+
+        val always = SelectionTracker()
+        always.startSpan(0, 0, 0L)
+        always.onShown("alpha", 100L)
+        assertEquals(Ours, always.beforeUpdate({ "" }, { null }))
+        assertEquals(Ours, always.onReport(5, 5) { "" })
+        assertEquals(Moved(100L), always.onReport(50, 50) { "" })
+    }
+
+    @Test
+    fun withoutReadableTextOnlyTheNewestPositionIsOurs() {
+        before = null
+        tracker.startSpan(0, 0, 0L)
+        show("alpha", 100L)
+        show("alpha bravo", 200L)
+        selection = 11 to 11
+        assertEquals(Ours, beforeUpdate())
+        selection = 5 to 5
+        assertEquals(Moved(200L), beforeUpdate())
+    }
+
+    @Test
+    fun sendingRightAfterTheFirstWordsIsNoticed() {
+        tracker.startSpan(0, 0, 0L)
+        show("alpha", 100L)
+        before = ""
+        selection = 0 to 0
+        assertEquals(Ours, report(0))
+        assertEquals(Moved(100L), beforeUpdate())
+    }
+
+    @Test
+    fun tapAtTheEndOfAWordShownEarlierIsNoticed() {
+        tracker.startSpan(0, 0, 0L)
+        show("alpha", 100L)
+        report(5)
+        show("alpha bravo", 200L)
+        report(11)
+        before = "alpha"
+        assertEquals(Moved(200L), report(5))
+    }
+
+    @Test
+    fun aSecondTapInTheSamePlaceIsNoticed() {
+        tracker.startSpan(0, 0, 0L)
+        show("alpha", 100L)
+        report(5)
+        before = "other text"
+        assertEquals(Moved(100L), report(50))
+        show("bravo", 200L, prefix = "other text")
+        report(55)
+        before = "other text"
+        assertEquals(Moved(200L), report(50))
+    }
+
+    @Test
+    fun appThatChangesSpacesOrSymbolsIsStillOurs() {
+        tracker.startSpan(0, 0, 0L)
+        show("alpha, bravo", 100L)
+        before = "alpha bravo "
+        assertEquals(Ours, report(12))
+        assertEquals(Ours, beforeUpdate())
+    }
+
+    @Test
+    fun unknownPositionIsIgnored() {
+        tracker.startSpan(0, 0, 0L)
+        show("alpha", 100L)
+        assertEquals(Ours, report(-1))
     }
 }

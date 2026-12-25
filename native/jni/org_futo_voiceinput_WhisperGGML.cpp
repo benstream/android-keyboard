@@ -19,7 +19,8 @@ struct WhisperModelState {
     std::vector<int> last_forbidden_languages;
     std::map<int, std::string> partial_results;
 
-    volatile int cancel_flag = 0;
+    // Belongs to the InferencePass that is running, only valid during infer
+    const volatile int32_t *cancel_flag = nullptr;
 };
 
 static jlong WhisperGGML_open(JNIEnv *env, jclass clazz, jstring model_dir) {
@@ -57,11 +58,11 @@ static jlong WhisperGGML_openFromBuffer(JNIEnv *env, jclass clazz, jobject buffe
     return reinterpret_cast<jlong>(state);
 }
 
-static jstring WhisperGGML_infer(JNIEnv *env, jobject instance, jlong handle, jfloatArray samples_array, jstring prompt, jobjectArray languages, jobjectArray bail_languages, jint decoding_mode, jboolean suppress_non_speech_tokens) {
+static jstring WhisperGGML_infer(JNIEnv *env, jobject instance, jlong handle, jfloatArray samples_array, jstring prompt, jobjectArray languages, jobjectArray bail_languages, jint decoding_mode, jboolean suppress_non_speech_tokens, jint max_threads, jobject cancel_flag) {
     AKLOGI("Attempting to infer model...");
 
     auto *state = reinterpret_cast<WhisperModelState *>(handle);
-    state->cancel_flag = 0;
+    state->cancel_flag = static_cast<const volatile int32_t *>(env->GetDirectBufferAddress(cancel_flag));
 
     std::vector<int> allowed_languages;
     int num_languages = env->GetArrayLength(languages);
@@ -96,7 +97,7 @@ static jstring WhisperGGML_infer(JNIEnv *env, jobject instance, jlong handle, jf
     wparams.print_special = false;
     wparams.print_timestamps = false;
     wparams.max_tokens = 256;
-    wparams.n_threads = (int)num_procs;
+    wparams.n_threads = max_threads > 0 ? std::min((int)num_procs, (int)max_threads) : (int)num_procs;
 
     wparams.audio_ctx = std::max(160, std::min(1500, (int)ceil((double)num_samples / (double)(320.0)) + 32));
     wparams.temperature_inc = 0.0f;
@@ -193,7 +194,7 @@ static jstring WhisperGGML_infer(JNIEnv *env, jobject instance, jlong handle, jf
             return true;
         }
 
-        if(wstate->cancel_flag) {
+        if(*wstate->cancel_flag) {
             AKLOGI("cancel flag set! Aborting...");
             return true;
         }
@@ -203,6 +204,7 @@ static jstring WhisperGGML_infer(JNIEnv *env, jobject instance, jlong handle, jf
 
     AKLOGI("Calling whisper_full");
     int res = whisper_full(state->context, wparams, samples, (int)num_samples);
+    env->ReleaseFloatArrayElements(samples_array, samples, JNI_ABORT);
     if(res != 0) {
         AKLOGE("WhisperGGML whisper_full failed with non-zero code %d", res);
     }
@@ -227,7 +229,7 @@ static jstring WhisperGGML_infer(JNIEnv *env, jobject instance, jlong handle, jf
         output = "<>CANCELLED<> lang=" + std::string(whisper_lang_str(whisper_full_lang_id(state->context)));
     }
 
-    if(state->cancel_flag) {
+    if(*state->cancel_flag) {
         output = "<>CANCELLED<> flag";
     }
 
@@ -244,11 +246,6 @@ static void WhisperGGML_close(JNIEnv *env, jclass clazz, jlong handle) {
     delete state;
 }
 
-static void WhisperGGML_cancel(JNIEnv *env, jclass clazz, jlong handle) {
-    auto *state = reinterpret_cast<WhisperModelState *>(handle);
-    state->cancel_flag = 1;
-}
-
 
 static const JNINativeMethod sMethods[] = {
         {
@@ -263,13 +260,8 @@ static const JNINativeMethod sMethods[] = {
         },
         {
                 const_cast<char *>("inferNative"),
-                const_cast<char *>("(J[FLjava/lang/String;[Ljava/lang/String;[Ljava/lang/String;IZ)Ljava/lang/String;"),
+                const_cast<char *>("(J[FLjava/lang/String;[Ljava/lang/String;[Ljava/lang/String;IZILjava/nio/ByteBuffer;)Ljava/lang/String;"),
                 reinterpret_cast<void *>(WhisperGGML_infer)
-        },
-        {
-                const_cast<char *>("cancelNative"),
-                const_cast<char *>("(J)V"),
-                reinterpret_cast<void *>(WhisperGGML_cancel)
         },
         {
                 const_cast<char *>("closeNative"),
