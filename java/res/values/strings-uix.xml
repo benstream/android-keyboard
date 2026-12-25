@@ -606,6 +606,8 @@
 
     <string name="voice_input_settings_disable_builtin_voice_input">Disable built-in voice input</string>
     <string name="voice_input_settings_disable_builtin_voice_input_subtitle">Use voice input provided by external app</string>
+    <string name="voice_input_settings_live_text">Show words while you speak</string>
+    <string name="voice_input_settings_live_text_subtitle">Keep the keyboard open and write into the text box as you talk</string>
     <string name="voice_input_settings_indication_sounds">Indication sounds</string>
     <string name="voice_input_settings_indication_sounds_subtitle">Play a short sound on start and cancel</string>
     <string name="voice_input_settings_verbose_progress">Verbose progress</string>

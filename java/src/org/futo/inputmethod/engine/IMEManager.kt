@@ -99,6 +99,8 @@ class IMEManager(
         )
     }
 
+    fun isActive(ime: IMEInterface): Boolean = getCurrentIME(settings.current) == ime
+
     private fun getCurrentIME(settingsValues: SettingsValues): IMEInterface =
         currentActionInputTransactionIME ?: getTypingIME(settingsValues)
 

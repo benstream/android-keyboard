@@ -74,6 +74,7 @@ class LiveDictationTest {
         override fun open(): Boolean {
             assertFalse(isOpen)
             isOpen = true
+            same = true
             opened++
             start = cursor
             length = 0
@@ -390,6 +391,34 @@ class LiveDictationTest {
         box.same = true
         speak(1000)
         update("bravo", 1000)
+        assertEquals("alphabravo", box.text)
+    }
+
+    @Test
+    fun aBoxRestartedWhileFinishingStillGetsTheLastWords() {
+        start()
+        speak(1000)
+        update("alpha", 800)
+        dictation.finish()
+        box.same = false
+        dictation.onBoxReplaced()
+        assertEquals(200L, session.samples)
+        assertTrue(session.finished)
+        lastPass("bravo")
+        assertEquals("alphabravo", box.text)
+        assertEquals(DictationPhase.Ended, dictation.phase)
+    }
+
+    @Test
+    fun aRestartNoticedOnlyWithTheLastPassStillGetsTheLastWords() {
+        start()
+        speak(1000)
+        update("alpha", 800)
+        dictation.finish()
+        box.same = false
+        lastPass("Alpha bravo.")
+        assertEquals("alpha", box.text)
+        lastPass("bravo")
         assertEquals("alphabravo", box.text)
     }
 

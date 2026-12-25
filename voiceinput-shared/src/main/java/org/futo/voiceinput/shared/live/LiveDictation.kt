@@ -203,9 +203,9 @@ class LiveDictation(
     }
 
     private fun onMoved() {
-        // After a stop, an empty or new box means the message was sent. Its last words don't belong
-        // in the next one.
-        if (phase == DictationPhase.Finishing && (!box.isSameBox() || box.isEmpty())) {
+        // After a stop, an empty box means the message was sent. Its last words don't belong in the
+        // next one. A box that still has text may only have been restarted by the app.
+        if (phase == DictationPhase.Finishing && box.isEmpty()) {
             closeBox()
             end()
         } else {
