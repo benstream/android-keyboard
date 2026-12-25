@@ -131,6 +131,16 @@ sleep 5
 
 "$ADB" shell wm size 1440x3120 > "$OUT/wm-size-set.log" 2>&1 || true
 "$ADB" shell wm density 560 > "$OUT/wm-density-set.log" 2>&1 || true
+WM_SIZE_OUTPUT=$("$ADB" shell wm size | tr -d '\r')
+if ! echo "$WM_SIZE_OUTPUT" | grep -q '1440x3120'; then
+  echo "wm size did not report 1440x3120: $WM_SIZE_OUTPUT" >&2
+  exit 1
+fi
+WM_DENSITY_OUTPUT=$("$ADB" shell wm density | tr -d '\r')
+if ! echo "$WM_DENSITY_OUTPUT" | grep -q '560'; then
+  echo "wm density did not report 560: $WM_DENSITY_OUTPUT" >&2
+  exit 1
+fi
 "$ADB" shell settings put global window_animation_scale 0
 "$ADB" shell settings put global transition_animation_scale 0
 "$ADB" shell settings put global animator_duration_scale 0
@@ -239,6 +249,26 @@ sleep 0.8
 "$ADB" exec-out screencap -p > "$OUT/09-period-held.png"
 wait "$SWIPE_PID" || true
 sleep 0.5
+
+check_different() {
+  local a="$1"
+  local b="$2"
+  if [ ! -s "$OUT/$a" ] || [ ! -s "$OUT/$b" ]; then
+    echo "Missing screenshot for comparison: $a / $b" >&2
+    exit 1
+  fi
+  if cmp -s "$OUT/$a" "$OUT/$b"; then
+    echo "Screenshots $a and $b are identical" >&2
+    exit 1
+  fi
+}
+check_different 01-first-open-immediate.png 02-first-open-5s.png
+check_different 03-first-open-auto-shift.png 04-shift-off.png
+check_different 04-shift-off.png 05-shift-on.png
+check_different 05-shift-on.png 06-caps-lock.png
+check_different 06-caps-lock.png 07-symbols-page-1.png
+check_different 07-symbols-page-1.png 08-symbols-page-2.png
+check_different 08-symbols-page-2.png 09-period-held.png
 
 save_logs
 ls -lh "$OUT"
