@@ -355,6 +355,17 @@ jobs:
           APK=$(ls build/outputs/apk/swiftkey/release/*.apk | head -n 1)
           cp "$APK" dist/benboard-release-x86_64.apk
 
+      - name: Build ARM release APK (temporary key)
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: "1.0-benboard-${{ github.run_number }}"
+          BRANCH_NAME: ${{ github.ref_name }}
+        run: |
+          ./gradlew assembleSwiftkeyRelease --stacktrace
+          mkdir -p dist
+          APK=$(ls build/outputs/apk/swiftkey/release/*.apk | head -n 1)
+          cp "$APK" dist/benboard-release-arm64.apk
+
       - name: Verify release APK signing and manifest
         run: |
           set -euo pipefail
@@ -392,6 +403,38 @@ jobs:
               if "lib/x86_64/libswipe_jni.so" not in names:
                   raise SystemExit("lib/x86_64/libswipe_jni.so missing from release x86_64 APK")
           print("release x86_64 APK contains full-size swipe models and libswipe_jni.so")
+          PY
+
+      - name: Verify ARM release APK
+        run: |
+          set -euo pipefail
+          APK="dist/benboard-release-arm64.apk"
+          AAPT2="$ANDROID_HOME/build-tools/37.0.0/aapt2"
+          "$AAPT2" dump badging "$APK" > badging-arm64.txt
+          if grep -q "application-debuggable" badging-arm64.txt; then echo "ARM release APK is debuggable" >&2; exit 1; fi
+          if grep -q "android.permission.INTERNET" badging-arm64.txt; then echo "ARM release APK requests INTERNET" >&2; exit 1; fi
+          python3 - <<'PY'
+          import zipfile
+
+          expected = {
+              "assets/futo-swipe/honorable_sturgeon/model_fp32.pte": 2649856,
+              "assets/futo-swipe/magic_macaw/model_fp32.pte": 1247468,
+              "assets/futo-swipe/chosen_planarian/context_lm.pte": 6247616,
+          }
+          with zipfile.ZipFile("dist/benboard-release-arm64.apk") as apk:
+              names = set(apk.namelist())
+              for path, size in expected.items():
+                  info = apk.getinfo(path)
+                  if info.file_size != size:
+                      raise SystemExit(f"{path} is {info.file_size} bytes, expected {size}")
+              for lib in (
+                  "lib/arm64-v8a/libswipe_jni.so",
+                  "lib/arm64-v8a/libjni_latinime.so",
+                  "lib/arm64-v8a/libjni_latinime_fast.so",
+              ):
+                  if lib not in names:
+                      raise SystemExit(f"{lib} missing from ARM release APK")
+          print("ARM release APK checks passed: not debuggable, no INTERNET, full-size swipe models, libswipe_jni.so and both jni_latinime libraries")
           PY
 
       - name: Capture release screenshots on emulator
