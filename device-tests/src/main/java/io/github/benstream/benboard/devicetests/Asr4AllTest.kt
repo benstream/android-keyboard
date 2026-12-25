@@ -15,6 +15,7 @@ import org.futo.voiceinput.shared.whisper.ModelManager
 import org.junit.After
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -69,6 +70,11 @@ class Asr4AllTest {
     private fun assertHeard(text: String) {
         Log.i("DeviceTests", "asr4all heard: $text")
         assertTrue("asr4all heard: $text", TestSpeech.shareOfWordsIn(text) >= 0.7)
+    }
+
+    @Test
+    fun asr4AllModelIsNeverLoadedAsWhisper() {
+        assertThrows(UnsupportedOperationException::class.java) { Asr4AllModel(0, file).loadGGML(context) }
     }
 
     @Test

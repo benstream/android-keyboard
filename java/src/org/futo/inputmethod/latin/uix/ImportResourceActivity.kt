@@ -78,6 +78,7 @@ import org.futo.inputmethod.latin.utils.ZipFileHelper
 import org.futo.inputmethod.latin.xlm.ModelPaths
 import org.futo.inputmethod.updates.openURI
 import org.futo.voiceinput.shared.BUILTIN_ENGLISH_MODEL
+import org.futo.voiceinput.shared.asr4all.Asr4AllModel
 import org.futo.voiceinput.shared.asr4all.Asr4AllModelFile
 import org.futo.voiceinput.shared.types.ModelFileFile
 import org.futo.voiceinput.shared.types.ModelLoader
@@ -598,11 +599,22 @@ object ResourceHelper {
         return file
     }
 
-    fun tryFindingVoiceInputModelForLocale(context: Context, locale: Locale): ModelLoader? {
-        val file = runBlocking { findFileForKind(context, locale, FileKind.VoiceInput) }
-            ?: return BuiltInVoiceInputFallbacks[locale.language]
+    /**
+     * Picks the voice model for a language. asr4all is English only and is used when its file was
+     * imported; otherwise the imported Whisper model or the built-in one is used.
+     */
+    fun chooseVoiceInputModel(locale: Locale, asr4AllFile: File?, voiceInputFile: File?): ModelLoader? {
+        if (locale.language == "en" && asr4AllFile != null) {
+            return Asr4AllModel(R.string.asr4all_m_name, asr4AllFile)
+        }
+        if (voiceInputFile != null) return ModelFileFile(R.string.settings_external_model_name, voiceInputFile)
+        return BuiltInVoiceInputFallbacks[locale.language]
+    }
 
-        return ModelFileFile(R.string.settings_external_model_name, file)
+    fun tryFindingVoiceInputModelForLocale(context: Context, locale: Locale): ModelLoader? {
+        val asr4AllFile = runBlocking { findFileForKind(context, locale, FileKind.Asr4All) }
+        val voiceInputFile = runBlocking { findFileForKind(context, locale, FileKind.VoiceInput) }
+        return chooseVoiceInputModel(locale, asr4AllFile, voiceInputFile)
     }
 
     fun tryOpeningCustomMainDictionaryForLocale(context: Context, locale: Locale): ReadOnlyBinaryDictionary? {
