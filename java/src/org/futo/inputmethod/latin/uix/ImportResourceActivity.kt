@@ -78,13 +78,16 @@ import org.futo.inputmethod.latin.utils.ZipFileHelper
 import org.futo.inputmethod.latin.xlm.ModelPaths
 import org.futo.inputmethod.updates.openURI
 import org.futo.voiceinput.shared.BUILTIN_ENGLISH_MODEL
+import org.futo.voiceinput.shared.asr4all.Asr4AllModelFile
 import org.futo.voiceinput.shared.types.ModelFileFile
 import org.futo.voiceinput.shared.types.ModelLoader
 import java.io.BufferedReader
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.InputStreamReader
+import java.io.SequenceInputStream
 import java.nio.ByteBuffer
 import java.nio.charset.Charset
 import java.security.MessageDigest
@@ -251,6 +254,7 @@ enum class FileKind {
     VoiceInput,
     Transformer,
     Dictionary,
+    Asr4All,
     Invalid;
 
     fun getAddonUrlForLocale(locale: Locale?): String {
@@ -258,6 +262,7 @@ enum class FileKind {
             VoiceInput -> "https://keyboard.futo.tech/voice-input-models?locale=${locale?.toLanguageTag() ?: ""}"
             Transformer -> "https://keyboard.futo.tech/models?locale=${locale?.toLanguageTag() ?: ""}"
             Dictionary -> "https://keyboard.futo.tech/dictionaries?locale=${locale?.toLanguageTag() ?: ""}"
+            Asr4All -> Asr4AllModelFile.DOWNLOAD_URL
             Invalid -> "https://keyboard.futo.tech/"
         }
     }
@@ -268,6 +273,7 @@ fun FileKind.kindTitle(resources: Resources): String {
         FileKind.VoiceInput -> R.string.file_kind_voice_input_model
         FileKind.Transformer -> R.string.file_kind_transformer_model
         FileKind.Dictionary -> R.string.file_kind_dictionary
+        FileKind.Asr4All -> R.string.file_kind_asr4all_model
         FileKind.Invalid -> R.string.file_kind_invalid_file
     })
 }
@@ -277,6 +283,7 @@ fun FileKind.icon(): Int {
         FileKind.VoiceInput -> R.drawable.mic
         FileKind.Transformer -> R.drawable.cpu
         FileKind.Dictionary -> R.drawable.book
+        FileKind.Asr4All -> R.drawable.mic
         FileKind.Invalid -> R.drawable.close
     }
 }
@@ -286,6 +293,7 @@ fun FileKind.extension(): String {
         FileKind.VoiceInput -> ".bin"
         FileKind.Transformer -> ".gguf"
         FileKind.Dictionary -> ".dict"
+        FileKind.Asr4All -> ".gguf"
         FileKind.Invalid -> ""
     }
 }
@@ -513,7 +521,14 @@ fun determineFileKind(inputStream: InputStream): FileKindAndInfo {
 
     return when {
         magic == voiceInputMagic -> FileKindAndInfo(FileKind.VoiceInput, null, null)
-        magic == transformerMagic -> FileKindAndInfo(FileKind.Transformer, null, null)
+        magic == transformerMagic -> {
+            val header = SequenceInputStream(ByteArrayInputStream(array), inputStream)
+            if (GgufHeader.architecture(header) == "asr4all") {
+                FileKindAndInfo(FileKind.Asr4All, null, null)
+            } else {
+                FileKindAndInfo(FileKind.Transformer, null, null)
+            }
+        }
         magic == mozcMagic -> {
             FileKindAndInfo(
                 FileKind.Dictionary,

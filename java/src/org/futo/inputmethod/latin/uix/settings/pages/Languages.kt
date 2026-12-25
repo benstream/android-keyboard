@@ -394,6 +394,7 @@ fun ConfirmResourceActionDialog(
                         FileKind.VoiceInput -> stringResource(R.string.language_settings_resource_voice_input_selected)
                         FileKind.Transformer -> stringResource(R.string.language_settings_resource_transformer_selected)
                         FileKind.Dictionary -> stringResource(R.string.language_settings_resource_dictionary_selected)
+                        FileKind.Asr4All -> stringResource(R.string.language_settings_resource_asr4all_selected)
                         FileKind.Invalid -> ""
                     } + if (!hasBuiltInFallback) {
                         "\n\n" +
@@ -401,6 +402,7 @@ fun ConfirmResourceActionDialog(
                                     FileKind.VoiceInput -> stringResource(R.string.language_settings_resource_voice_input_selected_no_default_warning)
                                     FileKind.Transformer -> stringResource(R.string.language_settings_resource_transformer_selected_no_default_warning)
                                     FileKind.Dictionary -> stringResource(R.string.language_settings_resource_dictionary_selected_no_default_warning)
+                                    FileKind.Asr4All -> stringResource(R.string.language_settings_resource_asr4all_selected_no_default_warning)
                                     FileKind.Invalid -> ""
                                 }
                     } else {
@@ -413,6 +415,7 @@ fun ConfirmResourceActionDialog(
                         FileKind.VoiceInput -> stringResource(R.string.language_settings_resource_voice_input_selected_unset)
                         FileKind.Transformer -> stringResource(R.string.language_settings_resource_transformer_selected_unset)
                         FileKind.Dictionary -> stringResource(R.string.language_settings_resource_dictionary_selected_unset)
+                        FileKind.Asr4All -> stringResource(R.string.language_settings_resource_asr4all_selected_unset)
                         FileKind.Invalid -> ""
                     }
                 )
