@@ -28,6 +28,13 @@ android {
             storeFile rootProject.file("java/shared.keystore")
         }
     }
+
+    buildTypes {
+        release {
+            // The public test key, the same one the app's release build uses without keystore.properties
+            signingConfig signingConfigs.debug
+        }
+    }
 }
 
 dependencies {

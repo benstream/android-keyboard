@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Runs the tests in device-tests/ inside the benboard app on an emulator, with speech made by espeak-ng.
-# Usage: run-device-tests.sh <benboard.apk> <device-tests.apk> <folder for logs> [asr4all model]
+# Usage: run-device-tests.sh <benboard.apk> <device-tests.apk> <folder for logs> [asr4all model [screens folder]]
 # With a model it only runs Asr4AllTest, which needs an x86_64 build. Without one it runs the others.
+# With a screens folder it also captures the asr4all settings screens before the emulator stops.
 set -euo pipefail
 
 APK="$1"
 TEST_APK="$2"
 OUT="$3"
 MODEL="${4:-}"
+SCREENS="${5:-}"
 ASR4ALL_TEST=io.github.benstream.benboard.devicetests.Asr4AllTest
 SDK="${ANDROID_HOME:?}"
 ADB="$SDK/platform-tools/adb"
@@ -50,3 +52,6 @@ RUNNER=$("$ADB" shell pm list instrumentation | tr -d '\r' | sed -n 's/^instrume
 "$ADB" shell am instrument -w "${TESTS[@]}" "$RUNNER" | tee "$OUT/result.txt"
 "$ADB" logcat -d -s DeviceTests:I | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
 grep -q '^OK (' "$OUT/result.txt"
+if [ -n "$SCREENS" ] && [ -n "$MODEL" ]; then
+  bash "$(dirname "$0")/capture-asr4all-screens.sh" "$MODEL" "$SCREENS"
+fi
