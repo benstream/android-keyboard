@@ -74,8 +74,12 @@ class LiveDictation(
 
     private var boxIsOpen = false
     private var shownSample = 0L
+    private var shownText = ""
     private var latest: Update? = null
     private var textAtStop: String? = null
+
+    /** Words this session may hear again, because it starts inside the last one. */
+    private var repeatableWords = emptyList<String>()
 
     private var stopTypingTimer: (() -> Unit)? = null
     private var stopWaitingTimer: (() -> Unit)? = null
@@ -159,7 +163,11 @@ class LiveDictation(
     }
 
     private fun beforeTyping() {
-        if (boxIsOpen) startAgainAfterShownWords()
+        if (boxIsOpen) {
+            val repeatable = if (isInSpeech(shownSample)) splitWords(shownText).takeLast(MAX_REPEATED_WORDS) else emptyList()
+            startAgainAfterShownWords()
+            repeatableWords = repeatable
+        }
         stopTypingTimer?.invoke()
         stopTypingTimer = main.postDelayed(TYPING_PAUSE_MS) {
             stopTypingTimer = null
@@ -168,7 +176,9 @@ class LiveDictation(
     }
 
     private fun handleUpdate(text: String, coveredSample: Long) {
-        latest = Update(text, coveredSample)
+        val newText = dropRepeatedWords(text, repeatableWords)
+        if (newText.isEmpty()) return
+        latest = Update(newText, coveredSample)
         showLatest()
     }
 
@@ -181,7 +191,8 @@ class LiveDictation(
 
         latest = null
         shownSample = update.coveredSample
-        tracker.onShown(box.show(update.text), update.coveredSample)
+        shownText = box.show(update.text)
+        tracker.onShown(shownText, update.coveredSample)
         synchronized(lock) { audio.dropBefore(update.coveredSample - KEPT_SAMPLES) }
     }
 
@@ -189,7 +200,7 @@ class LiveDictation(
         box.flushReports()
         if (id != sessionId || phase != DictationPhase.Finishing) return
         if (boxIsOpen && hasMoved()) return onMoved()
-        writeLastWords(text)
+        writeLastWords(dropRepeatedWords(text, repeatableWords))
         end()
     }
 
@@ -229,6 +240,15 @@ class LiveDictation(
         openSession(shownSample)
     }
 
+    private fun isInSpeech(sample: Long): Boolean {
+        val buffer = LiveAudioBuffer()
+        val start = synchronized(lock) {
+            audio.from(audio.start).forEach(buffer::append)
+            audio.start
+        }
+        return AudioWindowCutter().isInSpeech(buffer.framesFrom(0L), sample - start)
+    }
+
     private fun readText(): String? = box.textBeforeCursor(STOP_TEXT_LENGTH)?.toString()
 
     private fun hasMoved(): Boolean =
@@ -259,6 +279,7 @@ class LiveDictation(
             val start = maxOf(from, audio.start)
             sessionStart = start
             shownSample = start
+            repeatableWords = emptyList()
             session = engine.open(config, listener(id, start)).also { new ->
                 audio.from(start).forEach(new::feed)
                 if (phase == DictationPhase.Finishing) new.finish()
@@ -298,6 +319,9 @@ class LiveDictation(
         const val TYPING_PAUSE_MS = 1000L
         const val MAX_KEY_WAIT_MS = 1500L
         private const val STOP_TEXT_LENGTH = 64
+
+        /** Short words that run together, such as "I'm gonna", can both be heard again. */
+        private const val MAX_REPEATED_WORDS = 2
 
         /** Longer than a window of audio, because a new pass can cover less than the one before it. */
         private const val KEPT_SAMPLES = 16000L * 30

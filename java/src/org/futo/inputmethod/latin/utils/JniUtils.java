@@ -24,10 +24,19 @@ public final class JniUtils {
     private static final String TAG = JniUtils.class.getSimpleName();
 
     static {
+        if (!FastInstructions.areSupported() || !load(JniLibName.FAST_JNI_LIB_NAME)) {
+            load(JniLibName.JNI_LIB_NAME);
+        }
+    }
+
+    private static boolean load(final String name) {
         try {
-            System.loadLibrary(JniLibName.JNI_LIB_NAME);
+            System.loadLibrary(name);
+            Log.i(TAG, "Loaded native library " + name);
+            return true;
         } catch (UnsatisfiedLinkError ule) {
-            Log.e(TAG, "Could not load native library " + JniLibName.JNI_LIB_NAME, ule);
+            Log.e(TAG, "Could not load native library " + name, ule);
+            return false;
         }
     }
 

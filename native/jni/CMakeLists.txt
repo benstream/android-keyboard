@@ -87,4 +87,21 @@ if(NOT EXT_BUILD)
             jni_latinime_common_static
             log
             dl)
+
+    # The same library with speech recognition built for processors from about 2018 on. JniUtils loads
+    # it only if FastInstructions finds all of these instructions, because others would crash.
+    if("${ANDROID_ABI}" STREQUAL "arm64-v8a")
+        add_library(jni_latinime_fast SHARED ${LATIN_IME_JNI_SRC_FILES}
+                ${CMAKE_CURRENT_SOURCE_DIR}/src/ggml/ggml.c
+                ${CMAKE_CURRENT_SOURCE_DIR}/src/ggml/ggml-quants.c
+                ${CMAKE_CURRENT_SOURCE_DIR}/src/ggml/whisper.cpp)
+
+        target_include_directories(jni_latinime_fast PRIVATE ${LATIN_IME_JNI_INCLUDE} ${LATIN_IME_CORE_INCLUDE})
+        target_compile_options(jni_latinime_fast PRIVATE -march=armv8.2-a+dotprod+fp16)
+
+        target_link_libraries(jni_latinime_fast
+                jni_latinime_common_static
+                log
+                dl)
+    endif()
 endif()

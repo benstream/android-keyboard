@@ -76,6 +76,14 @@ class AudioWindowCutter(
         return loudest >= maxOf(MIN_SPEECH_RMS, background(recentFrames) * 2)
     }
 
+    /** Whether there is speech right before and right after [sample], so that a word may be cut in two there. */
+    fun isInSpeech(frames: List<AudioFrame>, sample: Long): Boolean {
+        if (frames.isEmpty()) return false
+        val quietLevel = quietLevel(frames, frames) ?: return false
+        val around = frames.filter { it.startSample <= sample && it.endSample >= sample }
+        return around.isNotEmpty() && around.all { it.rms >= quietLevel }
+    }
+
     private fun background(frames: List<AudioFrame>): Float =
         frames.map { it.rms }.sorted().let { it[it.size / 10] }
 

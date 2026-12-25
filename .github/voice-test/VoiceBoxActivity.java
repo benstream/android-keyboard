@@ -84,9 +84,11 @@ public class VoiceBoxActivity extends Activity {
                 if (command.equals("set")) js("t.value=" + quoted + ";t.setSelectionRange(t.value.length,t.value.length);B.log('text',t.value)");
                 if (command.equals("cursor")) js("t.setSelectionRange(" + position + "," + position + ")");
                 if (command.equals("other")) js("o.focus();o.setSelectionRange(6,6)");
+                if (command.equals("read")) js("B.log('field',o.value)");
                 if (command.equals("focus")) { web.requestFocus(); js("t.focus()"); focus(web); }
             } else {
                 if (command.equals("other")) { line.setText("Other "); focus(line); line.setSelection(6); }
+                if (command.equals("read")) log("field", line.getText().toString());
                 if (command.equals("focus")) focus(text.equals("line") ? line : text.equals("password") ? password : box);
                 EditText edit = (EditText) getCurrentFocus();
                 if (command.equals("send")) send(edit);

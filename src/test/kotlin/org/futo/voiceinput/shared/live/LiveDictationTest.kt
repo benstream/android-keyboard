@@ -118,6 +118,9 @@ class LiveDictationTest {
     private fun start() = dictation.start(engine, config)
     private fun speak(samples: Int) = dictation.feed(FloatArray(samples))
 
+    private fun quiet(tenths: Int) = speak(tenths * 1600)
+    private fun talk(tenths: Int) = dictation.feed(FloatArray(tenths * 1600) { 0.1f })
+
     private fun update(text: String, covered: Long, from: FakeSession = session) {
         from.listener.onUpdate(text, covered)
         main.run()
@@ -205,6 +208,64 @@ class LiveDictationTest {
         assertEquals("alphax", box.text)
         main.run(1)
         assertEquals("alphaxbravo", box.text)
+    }
+
+    @Test
+    fun wordsCutInTwoByAKeyAreThereOnce() {
+        start()
+        quiet(5)
+        talk(20)
+        update("So I'm gonna", 20 * 1600L)
+        key("D")
+        talk(20)
+        update("I'm gonna bake", 20 * 1600L)
+        main.run(1000)
+        assertEquals("So I'm gonnaDbake", box.text)
+        update("Gonna bake a cake", 20 * 1600L)
+        assertEquals("So I'm gonnaDbake a cake", box.text)
+        dictation.finish()
+        lastPass("I'm gonna bake a cake.")
+        assertEquals("So I'm gonnaDbake a cake.", box.text)
+    }
+
+    @Test
+    fun newWordsAfterAKeyAreAllKept() {
+        start()
+        quiet(5)
+        talk(20)
+        update("So I'm gonna", 20 * 1600L)
+        key("D")
+        talk(20)
+        update("bake a cake, so I'm gonna", 20 * 1600L)
+        main.run(1000)
+        assertEquals("So I'm gonnaDbake a cake, so I'm gonna", box.text)
+    }
+
+    @Test
+    fun aWordSaidAgainAfterAPauseStays() {
+        start()
+        quiet(5)
+        talk(20)
+        quiet(10)
+        update("Okay", 30 * 1600L)
+        key(",")
+        talk(20)
+        update("Okay sure", 25 * 1600L)
+        main.run(1000)
+        assertEquals("Okay,Okay sure", box.text)
+    }
+
+    @Test
+    fun aWordSaidAgainInTheNextMessageStays() {
+        start()
+        quiet(5)
+        talk(20)
+        update("Okay", 20 * 1600L)
+        box.clear()
+        talk(20)
+        update("Okay sure", 40 * 1600L)
+        update("Okay sure", 20 * 1600L)
+        assertEquals("Okay sure", box.text)
     }
 
     @Test

@@ -1,6 +1,7 @@
 package org.futo.voiceinput.shared.live
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -125,6 +126,15 @@ class AudioWindowCutterTest {
     @Test
     fun doesNotCutBeforeTwentyFiveSecondsWithoutPause() {
         assertEquals(CutDecision.NoCut, decide(framesOf(speech(240))))
+    }
+
+    @Test
+    fun aWordCanOnlyBeCutInTwoInsideSpeech() {
+        val frames = framesOf(silence(5), part(5, 0.1f), silence(5))
+        assertEquals(listOf(6, 7, 8, 9), (0..15).filter { cutter.isInSpeech(frames, it * frame) })
+        assertTrue(cutter.isInSpeech(frames, 5 * frame + 1))
+        assertFalse(cutter.isInSpeech(framesOf(part(15, 0.02f)), 7 * frame))
+        assertFalse(cutter.isInSpeech(emptyList(), 0L))
     }
 
     @Test
