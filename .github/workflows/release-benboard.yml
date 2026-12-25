@@ -38,7 +38,7 @@ jobs:
           submodules: recursive
           fetch-depth: 1
 
-      - name: Pull FUTO Swipe models (Git LFS)
+      - name: Fetch swipe models
         run: git -C java/assets/futo-swipe lfs pull --include="*.pte"
 
       - name: Set up JDK 21
@@ -129,6 +129,27 @@ jobs:
           sha256sum "$APK" | tee apk-sha256.txt
           cp apk-sha256.txt dist/benboard.apk.sha256
           cp java/assets/futo-swipe/LICENSE.md dist/FUTO-Swipe-LICENSE.md
+
+      - name: Verify release APK swipe assets
+        run: |
+          python3 - <<'PY'
+          import zipfile
+
+          expected = {
+              "assets/futo-swipe/honorable_sturgeon/model_fp32.pte": 2649856,
+              "assets/futo-swipe/magic_macaw/model_fp32.pte": 1247468,
+              "assets/futo-swipe/chosen_planarian/context_lm.pte": 6247616,
+          }
+          with zipfile.ZipFile("dist/benboard.apk") as apk:
+              names = set(apk.namelist())
+              for path, size in expected.items():
+                  info = apk.getinfo(path)
+                  if info.file_size != size:
+                      raise SystemExit(f"{path} is {info.file_size} bytes, expected {size}")
+              if "lib/arm64-v8a/libswipe_jni.so" not in names:
+                  raise SystemExit("lib/arm64-v8a/libswipe_jni.so missing from release APK")
+          print("release APK contains full-size swipe models and arm64 libswipe_jni.so")
+          PY
 
       - name: Create draft release
         env:

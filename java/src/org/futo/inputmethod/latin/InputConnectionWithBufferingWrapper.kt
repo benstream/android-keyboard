@@ -132,7 +132,7 @@ class InputConnectionWithBufferingWrapper(target: InputConnection) : InputConnec
         newCursorPosition: Int,
         textAttribute: TextAttribute?
     ): Boolean {
-        if(BuildConfig.DEBUG) Log.d("BufferedInputConnection", "commit (" + text + ")")
+        if(BuildConfig.DEBUG) Log.d("BufferedInputConnection", "commit (len=" + text.length + ")")
         assert(newCursorPosition == 1)
         commandQueue.add(InputCommand.Commit(text.toString()))
         return true
@@ -141,7 +141,7 @@ class InputConnectionWithBufferingWrapper(target: InputConnection) : InputConnec
     override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
         assert(newCursorPosition == 1)
         if(text == null) return true
-        if(BuildConfig.DEBUG) Log.d("BufferedInputConnection", "commit (" + text + ")")
+        if(BuildConfig.DEBUG) Log.d("BufferedInputConnection", "commit (len=" + text.length + ")")
         commandQueue.add(InputCommand.Commit(text.toString()))
         return true
     }
@@ -201,7 +201,7 @@ class InputConnectionWithBufferingWrapper(target: InputConnection) : InputConnec
 
     override fun send() {
         val mergedList = merge(commandQueue)
-        if(BuildConfig.DEBUG) Log.d("BufferedInputConnection", "Command queue: $commandQueue, merged: $mergedList")
+        if(BuildConfig.DEBUG) Log.d("BufferedInputConnection", "Command queue: ${commandQueue.size} commands, merged: ${mergedList.size} commands (${mergedList.joinToString { it.javaClass.simpleName }})")
         commandQueue.clear()
 
         if(alternativeApply(mergedList)) return

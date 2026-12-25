@@ -633,7 +633,11 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         container.measure(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 
         final int[] lastCoords = CoordinateUtils.newInstance();
-        tracker.getLastCoordinates(lastCoords);
+        if (key.isFastLongPress()) {
+            tracker.getDownCoordinates(lastCoords);
+        } else {
+            tracker.getLastCoordinates(lastCoords);
+        }
 
         final int bottomPadding = mKeyPreviewChoreographer.getBottomPaddingForKey(getContext(), key);
 

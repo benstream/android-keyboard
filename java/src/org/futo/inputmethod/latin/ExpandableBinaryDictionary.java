@@ -319,7 +319,7 @@ abstract public class ExpandableBinaryDictionary extends Dictionary {
         if (!mBinaryDictionary.addUnigramEntry(word, frequency,
                 shortcutTarget, shortcutProbability,
                 false /* isBeginningOfSentence */, isNotAWord, isPossiblyOffensive, timestamp)) {
-            Log.e(TAG, "Cannot add unigram entry. word: " + word);
+            Log.e(TAG, "Cannot add unigram entry. word length: " + word.length());
         }
     }
 
@@ -338,7 +338,7 @@ abstract public class ExpandableBinaryDictionary extends Dictionary {
                 runGCIfRequiredLocked(true /* mindsBlockByGC */);
                 if (!binaryDictionary.removeUnigramEntry(word)) {
                     if (DEBUG) {
-                        Log.i(TAG, "Cannot remove unigram entry: " + word);
+                        Log.i(TAG, "Cannot remove unigram entry of length: " + word.length());
                     }
                 }
             }
@@ -368,7 +368,7 @@ abstract public class ExpandableBinaryDictionary extends Dictionary {
         if (!mBinaryDictionary.addNgramEntry(ngramContext, word, frequency, timestamp)) {
             if (DEBUG) {
                 Log.i(TAG, "Cannot add n-gram entry.");
-                Log.i(TAG, "  NgramContext: " + ngramContext + ", word: " + word);
+                Log.i(TAG, "  NgramContext length: " + ngramContext.fullContext.length() + ", word length: " + word.length());
             }
         }
     }
@@ -388,8 +388,8 @@ abstract public class ExpandableBinaryDictionary extends Dictionary {
                 if (!binaryDictionary.updateEntriesForWordWithNgramContext(ngramContext, word,
                         isValidWord, count, timestamp)) {
                     if (DEBUG) {
-                        Log.e(TAG, "Cannot update counter. word: " + word
-                                + " context: " + ngramContext.toString());
+                        Log.e(TAG, "Cannot update counter. word length: " + word.length()
+                                + " context length: " + ngramContext.fullContext.length());
                     }
                 }
             }

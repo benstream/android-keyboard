@@ -100,6 +100,10 @@ If you forgot to specify recursive clone, use this to fetch submodules:
 ```
 git submodule update --init --recursive
 ```
+The swipe models are stored with Git LFS. If they are still 132-byte pointer files, fetch them with:
+```
+git -C java/assets/futo-swipe lfs pull --include="*.pte"
+```
 You can then open the project in Android Studio and build it that way, or use gradle commands:
 ```
 ./gradlew assembleSwiftkeyDebug
