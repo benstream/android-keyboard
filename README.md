@@ -1,12 +1,18 @@
 # benboard
 
-benboard is a modified version of [FUTO Keyboard](https://keyboard.futo.tech/), made by [benstream](https://github.com/benstream) for personal use. It keeps FUTO Keyboard's offline, privacy-respecting base and changes the main typing view to closely match the Microsoft SwiftKey layout and dark theme used on my phone: the SwiftKey hint map, lowercase letters that capitalise with Shift or Caps Lock, number row, bottom-row order, "benboard" spacebar label, centred hints, key gaps, rounded dark keys, the suggestion bar, SwiftKey-style symbols pages, and SwiftKey-style key pop-ups.
+benboard is an unofficial, modified version of [FUTO Keyboard](https://keyboard.futo.tech/), made by [benstream](https://github.com/benstream) for personal use and to share with friends.
+
+**FUTO made the keyboard.** FUTO Keyboard is the offline, privacy-respecting keyboard underneath benboard, including offline predictions, swipe typing, voice typing, layouts, themes, and the rest of the app. benboard does not claim any of that work.
+
+**benboard changes how it looks and adds a few features.** It restyles the main typing view to closely match the Microsoft SwiftKey layout and dark theme used on my phone: the SwiftKey hint map, lowercase letters that capitalise with Shift or Caps Lock, number row, bottom-row order, "benboard" spacebar label, centred hints, key gaps, rounded dark keys, the suggestion bar, SwiftKey-style symbols pages, and SwiftKey-style key pop-ups. On top of FUTO Keyboard it adds quick prediction insert, Incognito Mode, clipboard shortcuts, pinned clip reordering, and importing learned words from SwiftKey's `vocabulary.txt`.
 
 **This is an unofficial fork.** It is not affiliated with, endorsed by, or supported by FUTO Holdings, Inc. or Microsoft Corporation. "FUTO" and "SwiftKey" are used only to describe what this fork is based on and what it is styled after.
 
 ## Download and install
 
-The APK is built on GitHub Actions by the [Build benboard APK](.github/workflows/build-benboard-apk.yml) workflow. Open the latest successful run on the [Actions page](https://github.com/benstream/android-keyboard/actions), download the `benboard` artifact, unzip it, and install `benboard.apk` on an arm64 Android phone.
+Signed release APKs are on the [Releases page](https://github.com/benstream/benboard/releases). Release APKs are signed with a private release key and install as updates over earlier releases.
+
+Test builds are built on GitHub Actions by the [Build benboard APK](.github/workflows/build-benboard-apk.yml) workflow. Open the latest successful run on the [Actions page](https://github.com/benstream/benboard/actions), download the `benboard` artifact, unzip it, and install `benboard.apk` on an arm64 Android phone. Test builds use a different signing key from releases, so uninstall one before installing the other.
 
 benboard uses the application ID `io.github.benstream.benboard`, so it installs beside the official FUTO Keyboard (and beside the official nightly) without replacing it. After installing:
 
@@ -17,6 +23,8 @@ benboard uses the application ID `io.github.benstream.benboard`, so it installs 
 On first launch for an English locale, benboard selects the **SwiftKey** layout and the **SwiftKey Dark** theme automatically. Both are built into the app; no layout or theme files need to be imported. FUTO's other layouts and themes are still available in Settings → Languages and Settings → Themes.
 
 ## Changes from FUTO Keyboard
+
+Everything not listed below — including offline predictions, swipe typing, voice typing, and the rest of the keyboard — comes from FUTO Keyboard. The entries below are benboard's own changes and additions.
 
 Based on FUTO Keyboard `master` at commit [`d1a27c820`](https://github.com/futo-org/android-keyboard/commit/d1a27c820908d7eccdf2758dea832b0b40c0d2c8) (2026-12-24). Later versions of benboard should add a new subsection here describing what changed from the previous version.
 
@@ -74,13 +82,13 @@ FUTO Keyboard itself is a fork of [LatinIME, The Android Open-Source Keyboard](h
 
 ## Reporting issues
 
-Report bugs in **this fork** at [https://github.com/benstream/android-keyboard/issues](https://github.com/benstream/android-keyboard/issues). Please do not send benboard bugs to FUTO; the upstream project has its own issue tracker and asks for no AI-generated pull requests or issues.
+Report bugs in **this fork** at [https://github.com/benstream/benboard/issues](https://github.com/benstream/benboard/issues). Please do not send benboard bugs to FUTO; the upstream project has its own issue tracker and asks for no AI-generated pull requests or issues.
 
 ## Building
 
 When cloning the repository, you must perform a recursive clone to fetch all dependencies:
 ```
-git clone --recursive https://github.com/benstream/android-keyboard.git
+git clone --recursive https://github.com/benstream/benboard.git
 ```
 If you forgot to specify recursive clone, use this to fetch submodules:
 ```
@@ -95,7 +103,7 @@ The GitHub Actions workflow runs both and uploads the APK as the `benboard` arti
 
 ## APK signing
 
-This fork's APK is **not** signed with FUTO's official signing key. It is signed with the debug keystore already present in the upstream repository (`java/shared.keystore`), so Android treats it as a separate app from the official FUTO Keyboard. FUTO's official signing key fingerprints apply only to official FUTO builds and are not reproduced here; verify official builds through FUTO's own channels.
+This fork's APK is **not** signed with FUTO's official signing key. Release APKs are signed with a private release key that is not in this repository, so Android treats benboard as a separate app from the official FUTO Keyboard. Test builds from the [Build benboard APK](.github/workflows/build-benboard-apk.yml) workflow are signed with the debug keystore already present in the upstream repository (`java/shared.keystore`); because the two keys differ, uninstall one build before installing the other. FUTO's official signing key fingerprints apply only to official FUTO builds and are not reproduced here; verify official builds through FUTO's own channels.
 
 ## Layouts
 

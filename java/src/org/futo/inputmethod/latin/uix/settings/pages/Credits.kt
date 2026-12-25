@@ -219,6 +219,12 @@ val CreditsScreenLite = UserSettingsMenu(
                 it.context.openURI("https://github.com/futo-org/futo-keyboard-layouts")
             }),
         userSettingNavigationItem(
+            title = (R.string.credits_menu_benboard_github_button),
+            style = NavigationItemStyle.Misc,
+            navigate = {
+                it.context.openURI("https://github.com/benstream/benboard")
+            }),
+        userSettingNavigationItem(
             title = (R.string.credits_menu_contribute_code_button),
             style = NavigationItemStyle.Misc,
             navigate = {
@@ -237,6 +243,8 @@ fun CreditsScreen(navController: NavHostController = rememberNavController()) {
 
         ParagraphText(
             "benboard is an unofficial modified version of FUTO Keyboard, styled after Microsoft SwiftKey. " +
+            "FUTO made the keyboard, including its offline predictions, swipe typing and voice typing; " +
+            "benboard changes its look and adds a few features. " +
             "It is not affiliated with FUTO Holdings, Inc. or Microsoft Corporation. " +
             "Based on FUTO Keyboard commit d1a27c820. Distributed free of charge for non-commercial use under the " +
             "FUTO Source First License 1.1-kb; FUTO's payment functionality remains in place."

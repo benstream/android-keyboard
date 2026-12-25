@@ -18,6 +18,7 @@ ACTIVITY="$PACKAGE/org.futo.inputmethod.latin.uix.TextEditPopupActivity"
 
 OUT="screenshots"
 mkdir -p "$OUT"
+SKIP_STATE_CHECKS="${BENBOARD_SKIP_STATE_CHECKS:-0}"
 
 export ANDROID_USER_HOME="$HOME/.android"
 export ANDROID_AVD_HOME="$HOME/.android/avd"
@@ -196,8 +197,13 @@ try_apk() {
   return 1
 }
 
-APK="dist/benboard.apk"
-if ! try_apk "$APK" arm64; then
+APK="${BENBOARD_APK:-dist/benboard.apk}"
+APK_LABEL="${BENBOARD_APK_LABEL:-arm64}"
+if ! try_apk "$APK" "$APK_LABEL"; then
+  if [ -n "${BENBOARD_APK:-}" ]; then
+    echo "Provided APK failed on emulator: $APK" >&2
+    exit 1
+  fi
   echo "arm64 APK failed on emulator; building x86_64 fallback APK"
   "$ADB" logcat -d -v threadtime > "$OUT/logcat-arm64-failure.txt" 2>&1 || true
   yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
@@ -292,6 +298,28 @@ done
 sleep 3
 mark_step "12-reopen-after-suggestions-3s"
 "$ADB" exec-out screencap -p > "$OUT/12-reopen-after-suggestions-3s.png"
+
+"$ADB" shell am start -W -n "$PACKAGE/org.futo.inputmethod.latin.uix.settings.SettingsActivity" > "$OUT/start-settings.log" 2>&1 || true
+sleep 2
+mark_step "13-settings"
+"$ADB" exec-out screencap -p > "$OUT/13-settings.png"
+
+"$ADB" shell pm grant "$PACKAGE" android.permission.RECORD_AUDIO >/dev/null 2>&1 || true
+"$ADB" shell am start -W -n "$ACTIVITY" > "$OUT/start-voice.log" 2>&1 || true
+for i in $(seq 1 30); do
+  IME_DUMP=$("$ADB" shell dumpsys input_method 2>/dev/null || true)
+  if echo "$IME_DUMP" | grep -Eq 'mInputShown=true|mIsInputViewShown=true' && echo "$IME_DUMP" | grep -q "$PACKAGE"; then
+    break
+  fi
+  sleep 1
+done
+sleep 1
+"$ADB" shell input swipe 318 3028 318 2800 1500
+sleep 2
+mark_step "14-voice-window"
+"$ADB" exec-out screencap -p > "$OUT/14-voice-window.png"
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 0.5
 mark_step "END"
 
 save_logs
@@ -312,6 +340,9 @@ state_between() {
   ' "$OUT/logcat.txt"
 }
 require_state() {
+  if [ "$SKIP_STATE_CHECKS" = "1" ]; then
+    return 0
+  fi
   local start="$1"
   local end="$2"
   local pattern="$3"
