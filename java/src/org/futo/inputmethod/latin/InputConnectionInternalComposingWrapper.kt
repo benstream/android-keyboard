@@ -137,7 +137,7 @@ class InputConnectionInternalComposingWrapper(
     }
 
     private fun typeChars(text: CharSequence) {
-        if(BuildConfig.DEBUG) Log.d(TAG, "    commitText($text)")
+        if(BuildConfig.DEBUG) Log.d(TAG, "    commitText(len=${text.length})")
         super.commitText(text, 1)
 
         // In case editor is not sending cursor updates, try to keep track of it ourselves
@@ -204,7 +204,7 @@ class InputConnectionInternalComposingWrapper(
 
     private fun commitComposingTextInternal(text: CharSequence, setComposing: Boolean) {
         val extracted: ExtractedText? = null// super.getExtractedText(ExtractedTextRequest().apply { hintMaxChars = 512 }, 0)
-        if(BuildConfig.DEBUG) Log.d(TAG, "commitComposingTextInternal text=[$text] composingText=[$composingText] extracted=[${extracted?.text}][${extracted?.selectionStart} vs $selStart] composingStart=$composingStart setComposing=$setComposing ")
+        if(BuildConfig.DEBUG) Log.d(TAG, "commitComposingTextInternal textLen=${text.length} composingTextLen=${composingText.length} extractedLen=${extracted?.text?.length}[${extracted?.selectionStart} vs $selStart] composingStart=$composingStart setComposing=$setComposing ")
         if(useSetComposingRegion || setComposing) super.finishComposingText()
         var cursor = selStart
         var isAddition = true
@@ -242,7 +242,7 @@ class InputConnectionInternalComposingWrapper(
                 // Simple case: when the new text starts with the previous text, we can just append
                 // the new characters.
                 val textToAdd = text.substring(composingText.length)
-                if(BuildConfig.DEBUG) Log.d(TAG, " Case Addition: simply append $text from len($composingText)=${composingText.length} -> $textToAdd")
+                if(BuildConfig.DEBUG) Log.d(TAG, " Case Addition: simply append textLen=${text.length} from len(composingText)=${composingText.length} -> textToAddLen=${textToAdd.length}")
 
                 typeChars(textToAdd)
                 if(setComposing) super.setComposingRegion(composingStart, selStart)
@@ -285,7 +285,7 @@ class InputConnectionInternalComposingWrapper(
                 // backspacing until there, and re-typing everything from there.
                 val commonLength = getCommonLength(pastText, text)
 
-                if(BuildConfig.DEBUG) Log.d(TAG, " Case Complex: pastText=[$pastText] commonLength[$text]=$commonLength, therefore backspace $cursor - $composingStart - $commonLength = ${cursor - composingStart - commonLength} and type ${text.substring(commonLength)}.")
+                if(BuildConfig.DEBUG) Log.d(TAG, " Case Complex: pastTextLen=${pastText.length} commonLength(textLen=${text.length})=$commonLength, therefore backspace $cursor - $composingStart - $commonLength = ${cursor - composingStart - commonLength} and typeLen=${text.length - commonLength}.")
 
                 backspace(pastText.length - commonLength)
                 typeChars(text.substring(commonLength))
@@ -297,7 +297,7 @@ class InputConnectionInternalComposingWrapper(
                 // Probably commit the new letters and tell inputlogic to reset composing?
             }
         } else {
-            if(BuildConfig.DEBUG) Log.d(TAG, " Case Begin: type [$text]")
+            if(BuildConfig.DEBUG) Log.d(TAG, " Case Begin: typeLen=${text.length}")
             if(previousUpdateWasBelated) {
                 // Our cursor position may be incorrect for this situation, try to extract it
                 extractPosition()?.let { cursor = it }
@@ -317,7 +317,7 @@ class InputConnectionInternalComposingWrapper(
     }
 
     override fun finishComposingText(): Boolean {
-        if(BuildConfig.DEBUG) Log.d(TAG, "finishComposingText, was [$composingText]")
+        if(BuildConfig.DEBUG) Log.d(TAG, "finishComposingText, wasLen=${composingText.length}")
         composingText = ""
         composingStart = -1
         composingEnd = -1
@@ -349,11 +349,11 @@ class InputConnectionInternalComposingWrapper(
                 )
 
                 if(text != null && BuildConfig.DEBUG && composingText != text)
-                    Log.e(TAG, "Expected composingText [$text], but actually got [$composingText]")
+                    Log.e(TAG, "Expected composingText len=${text.length}, but actually got len=${composingText.length}")
             }
         }
 
-        if(BuildConfig.DEBUG) Log.d(TAG, "setComposingRegion acquired text=[$composingText]")
+        if(BuildConfig.DEBUG) Log.d(TAG, "setComposingRegion acquired textLen=${composingText.length}")
 
         if(useSetComposingRegion) return super.setComposingRegion(start, end)
         return true
@@ -364,7 +364,7 @@ class InputConnectionInternalComposingWrapper(
     }
 
     override fun commitText(text: CharSequence, newCursorPosition: Int): Boolean {
-        if(BuildConfig.DEBUG) Log.d(TAG, "commitText [$text] $newCursorPosition")
+        if(BuildConfig.DEBUG) Log.d(TAG, "commitText len=${text.length} $newCursorPosition")
         if(newCursorPosition != 1) throwIfDebug(UnsupportedOperationException("newCursorPosition must be 1"))
 
         if(composingStart != -1) {
