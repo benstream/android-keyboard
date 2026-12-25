@@ -66,6 +66,13 @@ Phone-test fixes for version 1:
 - Getting the file out of OneDrive: on a computer or in a browser, sign in to OneDrive with the Microsoft account SwiftKey uses, open **Apps → SwiftKey** (some accounts show **Apps → SwiftKey Keyboard → Dictionary**), download `vocabulary.txt`, copy it to the phone, then pick it in benboard. `dynamic.lm` is not needed and cannot be imported.
 - Added unit tests for the word-list parser, duplicate handling, skipped entries, import planning, the import marker and the transformer glossary filter.
 
+### Version 4 (2026-12-25)
+
+- Added **live dictation**: tapping the microphone keeps the normal keyboard on screen and writes the words into the text box while you speak. A small **Listening** sign with a **Stop** button appears in the suggestion bar, and tapping the microphone again also stops. The words already written stay in the message.
+- Live dictation keeps listening through pauses until you stop it. As a safety stop it ends by itself after 30 seconds without speech, typing or new words, and keeps the last words. The old voice window keeps its own settings.
+- Added the **Show words while you speak** switch in Settings → Voice Input (on by default). With it off, the microphone opens the voice window as before. Number, password and visible-password boxes always use the voice window.
+- Works with any imported voice model, including the bundled one, and needs no new permissions or internet access.
+
 ## Licence and notices
 
 **Modified software notice.** benboard is a modified copy of FUTO Keyboard. The original FUTO Keyboard is Copyright FUTO Holdings, Inc. and is licensed under the [FUTO Source First License 1.1-kb](LICENSE.md). This fork is distributed free of charge for non-commercial use, keeps FUTO's copyright, licence and attribution notices, and leaves FUTO's payment functionality in place. The original [NOTICE](NOTICE) file is retained.
