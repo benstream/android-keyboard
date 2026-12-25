@@ -134,7 +134,8 @@ public class LanguageModelFacilitator(
     val keyboardSwitcher: KeyboardSwitcher,
     val lifecycleScope: LifecycleCoroutineScope,
     val suggestionBlacklist: SuggestionBlacklist,
-    val suggestedWordsCallback: OnGetSuggestedWordsCallbackWithInputStyle
+    val suggestedWordsCallback: OnGetSuggestedWordsCallbackWithInputStyle,
+    val onModelLoaded: () -> Unit = {}
 ) {
     private val TAG = "LanguageModelFacilitator"
     private val userDictionary = UserDictionaryObserver(context)
@@ -183,7 +184,7 @@ public class LanguageModelFacilitator(
             val options = ModelPaths.getModelOptions(context)
             val model = options[locale.language]
             if (model != null) {
-                languageModel = LanguageModel(context, lifecycleScope, model, locale)
+                languageModel = LanguageModel(context, lifecycleScope, model, locale, onModelLoaded)
             } else {
                 if(BuildConfig.DEBUG) Log.d(TAG, "no model for ${locale.language}")
                 skipLanguage = locale.language

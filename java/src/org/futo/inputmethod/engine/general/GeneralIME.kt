@@ -26,6 +26,7 @@ import org.futo.inputmethod.engine.NonExpandableSuggestionBar
 import org.futo.inputmethod.event.Event
 import org.futo.inputmethod.event.InputTransaction
 import org.futo.inputmethod.keyboard.KeyboardSwitcher
+import org.futo.inputmethod.keyboard.internal.KeyboardLayoutKind
 import org.futo.inputmethod.latin.BuildConfig
 import org.futo.inputmethod.latin.Dictionary
 import org.futo.inputmethod.latin.DictionaryFacilitator
@@ -128,7 +129,8 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
         keyboardSwitcher = KeyboardSwitcher.getInstance(),
         lifecycleScope = helper.lifecycleScope,
         suggestionBlacklist = suggestionBlacklist,
-        suggestedWordsCallback = this
+        suggestedWordsCallback = this,
+        onModelLoaded = { onLanguageModelLoaded() }
     )
 
     override fun addToHistory(
@@ -243,7 +245,9 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
 
     private val expandableExpandableCfg = ExpandableSuggestionBarConfiguration(true, false)
     private var expandableCfg: ExpandableSuggestionBarConfiguration = NonExpandableSuggestionBar
+    private var inputActive = false
     override fun onStartInput() {
+        inputActive = true
         expandableCfg = if(helper.context.getSetting(UseExpandableSuggestionsForGeneralIME)) {
             expandableExpandableCfg
         } else {
@@ -287,10 +291,27 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
     }
 
     override fun onFinishInput() {
+        inputActive = false
         inputLogic.finishInput()
         dictionaryFacilitator.onFinishInput(context)
         updateSuggestionJob?.cancel()
         delayedSync()
+    }
+
+    private fun onLanguageModelLoaded() {
+        helper.lifecycleScope.launch(Dispatchers.Main) {
+            if (!inputActive) return@launch
+            if (!inputLogic.mConnection.isConnected) return@launch
+            if (inputLogic.mWordComposer.isComposingWord) return@launch
+            if (!inputLogic.mSuggestedWords.isEmpty) return@launch
+            val currentSettings = settings.current
+            if (!currentSettings.needsToLookupSuggestions()) return@launch
+            if (!currentSettings.isSuggestionsEnabledPerUserSettings()) return@launch
+            if (currentSettings.mInputAttributes.mIsPasswordField) return@launch
+            val keyboard = helper.keyboardSwitcher.keyboard ?: return@launch
+            if (keyboard.mId.mElement.kind == KeyboardLayoutKind.Symbols) return@launch
+            updateSuggestions(SuggestedWords.INPUT_STYLE_TYPING)
+        }
     }
 
     override fun onUpdateSelection(
