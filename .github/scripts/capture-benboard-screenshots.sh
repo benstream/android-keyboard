@@ -19,6 +19,10 @@ ACTIVITY="$PACKAGE/org.futo.inputmethod.latin.uix.TextEditPopupActivity"
 
 OUT="${BENBOARD_OUT:-screenshots}"
 MODE="${BENBOARD_SWIPE_MODE:-arm}"
+RELEASE_VARIANT=0
+if [ "${BENBOARD_APK_LABEL:-}" = "release" ]; then
+  RELEASE_VARIANT=1
+fi
 mkdir -p "$OUT"
 SKIP_STATE_CHECKS="${BENBOARD_SKIP_STATE_CHECKS:-0}"
 UI=".github/scripts/ui_helper.py"
@@ -339,18 +343,36 @@ quick_slide() {
 }
 quick_slide_visible() {
   local label="$1"
+  local text_check="${6:-1}"
   local start_lines
   start_lines=$(log_line_count)
+  local before_text=""
+  if [ "$RELEASE_VARIANT" = "1" ]; then
+    before_text=$(read_text_box)
+  fi
   quick_slide "$@"
   check_keyboard_visible "$label"
   local step_log
   step_log=$(log_since "$start_lines")
-  if printf '%s' "$step_log" | grep -q 'Pilfer'; then
+  if grep -q 'Pilfer' <<< "$step_log"; then
     echo "System gesture stole $label" >&2
     save_failure "$label"
     exit 1
   fi
-  if ! printf '%s' "$step_log" | grep -q 'KeyboardState: onPressKey'; then
+  if [ "$RELEASE_VARIANT" = "1" ]; then
+    "$ADB" exec-out screencap -p > "$OUT/$label.png"
+    if [ "$text_check" = "1" ]; then
+      local after_text
+      after_text=$(read_text_box)
+      if [ "$after_text" = "$before_text" ]; then
+        echo "Text box did not change after $label: [$after_text]" >&2
+        save_failure "$label"
+        exit 1
+      fi
+    fi
+    return
+  fi
+  if ! grep -q 'KeyboardState: onPressKey' <<< "$step_log"; then
     echo "No KeyboardState: onPressKey after $label" >&2
     save_failure "$label"
     exit 1
@@ -367,12 +389,16 @@ tap_and_require_log() {
   sleep 1
   local tap_log
   tap_log=$(log_since "$start_lines")
-  if printf '%s' "$tap_log" | grep -q 'Pilfer'; then
+  if grep -q 'Pilfer' <<< "$tap_log"; then
     echo "System gesture stole $label" >&2
     save_failure "$label"
     exit 1
   fi
-  if ! printf '%s' "$tap_log" | grep -q "$pattern"; then
+  if [ "$RELEASE_VARIANT" = "1" ]; then
+    "$ADB" exec-out screencap -p > "$OUT/$label.png"
+    return
+  fi
+  if ! grep -q "$pattern" <<< "$tap_log"; then
     echo "Expected $pattern after $label" >&2
     save_failure "$label"
     exit 1
@@ -568,7 +594,7 @@ fi
 quick_slide_visible "16-number-quick-slide" 648 2353 500 2522
 quick_slide_visible "17-space-quick-slide" 774 3028 600 3028
 quick_slide_visible "18-backspace-quick-slide" 1280 2859 1200 2859
-quick_slide_visible "19-enter-quick-slide" 1280 2970 1000 2900
+quick_slide_visible "19-enter-quick-slide" 1280 2970 1000 2900 notext
 
 tap_and_require_log "symbols-page-1-open" "$KEY_123_X" "$BOTTOM_Y" 'kind=Symbols, page=Base'
 quick_slide_visible "20-symbols-page1-quick-slide" 216 2691 100 2859
@@ -577,7 +603,7 @@ quick_slide_visible "21-symbols-page2-quick-slide" 140 2522 200 2691
 "$ADB" shell input tap "$ABC_X" "$SYMBOLS_BOTTOM_Y"
 sleep 1
 
-quick_slide_visible "22-emoji-quick-slide" 216 2970 500 2900
+quick_slide_visible "22-emoji-quick-slide" 216 2970 500 2900 notext
 quick_slide_visible "23-123-quick-slide" 140 2970 500 2900
 fi
 

@@ -339,7 +339,7 @@ screenshot "04b-import-picker"
 sleep 1
 # DocumentsUI item taps are unreliable on the emulator, so hand the same
 # backup file to ImportResourceActivity through its MediaStore URI.
-"$ADB" shell content query --uri content://media/external/file --projection _id:_display_name --where "_display_name LIKE 'FUTOKeyboardSettings%'" > "$OUT/media-query.txt" 2>&1 || true
+"$ADB" shell "content query --uri content://media/external/file --projection _id:_display_name --where \"_display_name LIKE 'FUTOKeyboardSettings%'\"" > "$OUT/media-query.txt" 2>&1 || true
 MEDIA_ID=$(tr -d '\r' < "$OUT/media-query.txt" | grep -F "$BACKUP_NAME" | sed -n 's/.*_id=\([0-9]*\).*/\1/p' | head -n 1)
 [ -n "$MEDIA_ID" ] || fail "backup file not found in MediaStore"
 echo "backup file MediaStore id: $MEDIA_ID"
