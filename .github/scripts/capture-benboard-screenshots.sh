@@ -16,7 +16,8 @@ PACKAGE="io.github.benstream.benboard"
 IME_ID="$PACKAGE/org.futo.inputmethod.latin.LatinIME"
 ACTIVITY="$PACKAGE/org.futo.inputmethod.latin.uix.TextEditPopupActivity"
 
-OUT="screenshots"
+OUT="${BENBOARD_OUT:-screenshots}"
+MODE="${BENBOARD_SWIPE_MODE:-arm}"
 mkdir -p "$OUT"
 
 export ANDROID_USER_HOME="$HOME/.android"
@@ -260,8 +261,13 @@ quick_slide() {
   check_alive "$label"
 }
 
-APK="dist/benboard.apk"
-if ! try_apk "$APK" arm64; then
+APK="${BENBOARD_APK:-dist/benboard.apk}"
+if [ "$MODE" = "x86_64" ]; then
+  if ! try_apk "$APK" x86_64; then
+    echo "x86_64 test APK failed on emulator" >&2
+    exit 1
+  fi
+elif ! try_apk "$APK" arm64; then
   echo "arm64 APK failed on emulator; building x86_64 fallback APK"
   "$ADB" logcat -d -v threadtime > "$OUT/logcat-arm64-failure.txt" 2>&1 || true
   yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
@@ -274,6 +280,7 @@ if ! try_apk "$APK" arm64; then
   fi
 fi
 
+if [ "$MODE" = "arm" ]; then
 sleep 0.2
 mark_step "01-first-open-immediate"
 "$ADB" exec-out screencap -p > "$OUT/01-first-open-immediate.png"
@@ -356,6 +363,7 @@ done
 sleep 3
 mark_step "12-reopen-after-suggestions-3s"
 "$ADB" exec-out screencap -p > "$OUT/12-reopen-after-suggestions-3s.png"
+fi
 
 # Swipe test: period hold-and-slide to "!", then quick slide left to "!", six times.
 mark_step "13-swipe-test-start"
@@ -365,6 +373,7 @@ if [ -z "$PID_BEFORE" ]; then
   save_failure "swipe-test-start"
   exit 1
 fi
+if [ "$MODE" = "arm" ]; then
 clear_text_box
 for i in $(seq 1 20); do
   mark_step "13-period-hold-slide-$i"
@@ -401,7 +410,9 @@ if [ "$POPUP_TEXT" != "!" ]; then
   save_failure "period-quick-slide-popup"
   exit 1
 fi
+fi
 
+if [ "$MODE" = "x86_64" ]; then
 clear_text_box
 mark_step "14-letter-swipe-empty"
 "$ADB" shell input swipe 854 2691 1214 2522 300
@@ -431,7 +442,9 @@ if [ -z "$AFTER_WORD" ] || [ "$AFTER_WORD" = "$BEFORE_WORD" ] || ! printf '%s' "
   save_failure "letter-swipe-after-text"
   exit 1
 fi
+fi
 
+if [ "$MODE" = "arm" ]; then
 clear_text_box
 quick_slide "15-comma-quick-slide" 360 3028 200 2859
 COMMA_TEXT=$(read_text_box)
@@ -470,6 +483,7 @@ sleep 1
 
 quick_slide "22-emoji-quick-slide" 216 3028 350 2859
 quick_slide "23-123-quick-slide" 62 3028 200 2859
+fi
 
 mark_step "END"
 
@@ -481,6 +495,7 @@ if grep -q 'Failed to load element' "$OUT/logcat.txt"; then
 fi
 grep 'Time taken for suggestions update' "$OUT/logcat.txt" > "$OUT/time-taken.txt" || true
 
+if [ "$MODE" = "arm" ]; then
 state_between() {
   local start="$1"
   local end="$2"
@@ -528,5 +543,6 @@ check_different 05-shift-on.png 06-caps-lock.png
 check_different 06-caps-lock.png 07-symbols-page-1.png
 check_different 07-symbols-page-1.png 08-symbols-page-2.png
 check_different 08-symbols-page-2.png 09-period-held.png
+fi
 
 ls -lh "$OUT"
