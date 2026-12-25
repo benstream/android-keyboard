@@ -66,6 +66,15 @@ if ! printf 'no\n' | "$AVDMANAGER" create avd -n benboard -k "system-images;andr
   exit 1
 fi
 "$AVDMANAGER" list avd > "$OUT/avd-list.txt" 2>&1 || true
+CONFIG="$ANDROID_AVD_HOME/benboard.avd/config.ini"
+if [ -f "$CONFIG" ]; then
+  sed -i -E 's/^hw\.lcd\.width=.*/hw.lcd.width=1440/; s/^hw\.lcd\.height=.*/hw.lcd.height=3120/; s/^hw\.lcd\.density=.*/hw.lcd.density=560/; s/^skin\.name=.*/skin.name=1440x3120/; s/^skin\.path=.*/skin.path=_no_skin/' "$CONFIG"
+  grep -q '^hw\.lcd\.width=' "$CONFIG" || echo 'hw.lcd.width=1440' >> "$CONFIG"
+  grep -q '^hw\.lcd\.height=' "$CONFIG" || echo 'hw.lcd.height=3120' >> "$CONFIG"
+  grep -q '^hw\.lcd\.density=' "$CONFIG" || echo 'hw.lcd.density=560' >> "$CONFIG"
+  grep -q '^skin\.name=' "$CONFIG" || echo 'skin.name=1440x3120' >> "$CONFIG"
+  grep -q '^skin\.path=' "$CONFIG" || echo 'skin.path=_no_skin' >> "$CONFIG"
+fi
 if [ ! -f "$ANDROID_AVD_HOME/benboard.ini" ]; then
   echo "AVD ini was not created in $ANDROID_AVD_HOME" >&2
   cat "$OUT/avd-create.log" >&2
@@ -120,8 +129,8 @@ if [ "$BOOTED" != "1" ]; then
 fi
 sleep 5
 
-"$ADB" shell wm size 1440x3120
-"$ADB" shell wm density 560
+"$ADB" shell wm size 1440x3120 > "$OUT/wm-size-set.log" 2>&1 || true
+"$ADB" shell wm density 560 > "$OUT/wm-density-set.log" 2>&1 || true
 "$ADB" shell settings put global window_animation_scale 0
 "$ADB" shell settings put global transition_animation_scale 0
 "$ADB" shell settings put global animator_duration_scale 0
