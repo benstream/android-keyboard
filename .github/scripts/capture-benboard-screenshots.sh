@@ -16,7 +16,8 @@ PACKAGE="io.github.benstream.benboard"
 IME_ID="$PACKAGE/org.futo.inputmethod.latin.LatinIME"
 ACTIVITY="$PACKAGE/org.futo.inputmethod.latin.uix.TextEditPopupActivity"
 
-OUT="screenshots"
+OUT="${BENBOARD_OUT:-screenshots}"
+MODE="${BENBOARD_SWIPE_MODE:-arm}"
 mkdir -p "$OUT"
 
 export ANDROID_USER_HOME="$HOME/.android"
@@ -221,10 +222,7 @@ print("")
 '
 }
 clear_text_box() {
-  "$ADB" shell input keyevent KEYCODE_MOVE_END
-  for i in $(seq 1 24); do
-    "$ADB" shell input keyevent KEYCODE_DEL
-  done
+  "$ADB" shell input keyevent KEYCODE_MOVE_END $(printf 'KEYCODE_DEL %.0s' $(seq 1 50))
   sleep 0.5
 }
 save_failure() {
@@ -251,6 +249,16 @@ check_alive() {
     exit 1
   fi
 }
+check_keyboard_visible() {
+  local label="$1"
+  local dump
+  dump=$("$ADB" shell dumpsys input_method 2>/dev/null || true)
+  if ! echo "$dump" | grep -Eq 'mInputShown=true|mIsInputViewShown=true'; then
+    echo "Keyboard hidden after $label" >&2
+    save_failure "$label"
+    exit 1
+  fi
+}
 quick_slide() {
   local label="$1"
   local x1="$2"
@@ -263,8 +271,13 @@ quick_slide() {
   check_alive "$label"
 }
 
-APK="dist/benboard.apk"
-if ! try_apk "$APK" arm64; then
+APK="${BENBOARD_APK:-dist/benboard.apk}"
+if [ "$MODE" = "x86_64" ]; then
+  if ! try_apk "$APK" x86_64; then
+    echo "x86_64 test APK failed on emulator" >&2
+    exit 1
+  fi
+elif ! try_apk "$APK" arm64; then
   echo "arm64 APK failed on emulator; building x86_64 fallback APK"
   "$ADB" logcat -d -v threadtime > "$OUT/logcat-arm64-failure.txt" 2>&1 || true
   yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
@@ -277,6 +290,7 @@ if ! try_apk "$APK" arm64; then
   fi
 fi
 
+if [ "$MODE" = "arm" ]; then
 sleep 0.2
 mark_step "01-first-open-immediate"
 "$ADB" exec-out screencap -p > "$OUT/01-first-open-immediate.png"
@@ -359,6 +373,7 @@ done
 sleep 3
 mark_step "12-reopen-after-suggestions-3s"
 "$ADB" exec-out screencap -p > "$OUT/12-reopen-after-suggestions-3s.png"
+fi
 
 # Swipe test: period hold-and-slide to "!", then quick slide left to "!", six times.
 mark_step "13-swipe-test-start"
@@ -368,8 +383,9 @@ if [ -z "$PID_BEFORE" ]; then
   save_failure "swipe-test-start"
   exit 1
 fi
+if [ "$MODE" = "arm" ]; then
 clear_text_box
-for i in 1 2 3 4 5 6; do
+for i in $(seq 1 20); do
   mark_step "13-period-hold-slide-$i"
   "$ADB" shell input swipe 1188 3028 900 2900 1500
   sleep 1
@@ -380,8 +396,10 @@ for i in 1 2 3 4 5 6; do
   check_alive "period-quick-slide-$i"
 done
 PERIOD_TEXT=$(read_text_box)
-if [ "$PERIOD_TEXT" != "!!!!!!!!!!!!" ]; then
-  echo "Period hold-and-slide plus quick slide expected 12 '!' but got: [$PERIOD_TEXT]" >&2
+PERIOD_TEXT=${PERIOD_TEXT% }
+EXPECTED_PERIOD_TEXT=$(printf '!%.0s' $(seq 1 40))
+if [ "$PERIOD_TEXT" != "$EXPECTED_PERIOD_TEXT" ]; then
+  echo "Period hold-and-slide plus quick slide expected 40 '!' but got: [$PERIOD_TEXT]" >&2
   save_failure "period-result"
   exit 1
 fi
@@ -390,18 +408,21 @@ clear_text_box
 mark_step "13-period-quick-slide-popup"
 "$ADB" shell input swipe 1188 3028 900 2900 400 &
 QS_PID=$!
-sleep 0.15
+sleep 0.3
 "$ADB" exec-out screencap -p > "$OUT/13-period-quick-slide-popup.png"
 wait "$QS_PID" || true
 sleep 1
 check_alive "period-quick-slide-popup"
 POPUP_TEXT=$(read_text_box)
+POPUP_TEXT=${POPUP_TEXT% }
 if [ "$POPUP_TEXT" != "!" ]; then
   echo "Period quick slide popup capture expected '!' but got: [$POPUP_TEXT]" >&2
   save_failure "period-quick-slide-popup"
   exit 1
 fi
+fi
 
+if [ "$MODE" = "x86_64" ]; then
 clear_text_box
 mark_step "14-letter-swipe-empty"
 "$ADB" shell input swipe 854 2691 1214 2522 300
@@ -431,12 +452,50 @@ if [ -z "$AFTER_WORD" ] || [ "$AFTER_WORD" = "$BEFORE_WORD" ] || ! printf '%s' "
   save_failure "letter-swipe-after-text"
   exit 1
 fi
+fi
+
+if [ "$MODE" = "arm" ]; then
+clear_text_box
+mark_step "15-comma-held"
+"$ADB" shell input swipe 360 3028 360 3028 1500 &
+HOLD_PID=$!
+sleep 0.8
+"$ADB" exec-out screencap -p > "$OUT/15-comma-held.png"
+wait "$HOLD_PID" || true
+sleep 1
+check_alive "comma-held"
+check_keyboard_visible "comma-held"
+COMMA_HELD_TEXT=$(read_text_box)
+COMMA_HELD_TEXT=${COMMA_HELD_TEXT% }
+if [ "$COMMA_HELD_TEXT" = "," ]; then
+  echo "Holding comma typed a comma instead of opening its popup" >&2
+  save_failure "comma-held"
+  exit 1
+fi
 
 clear_text_box
-quick_slide "15-comma-quick-slide" 360 3028 200 2859
+quick_slide "15-comma-quick-slide" 360 3028 200 2900
+check_keyboard_visible "comma-quick-slide"
 COMMA_TEXT=$(read_text_box)
 echo "Quick slide from comma produced: [$COMMA_TEXT]"
+COMMA_TEXT=${COMMA_TEXT% }
+if [ "$COMMA_TEXT" != "," ]; then
+  echo "Quick slide from comma expected one ',' but got: [$COMMA_TEXT]" >&2
+  save_failure "comma-quick-slide"
+  exit 1
+fi
 "$ADB" exec-out screencap -p > "$OUT/15-comma-quick-slide.png"
+
+clear_text_box
+quick_slide "15b-comma-drift" 360 3028 450 3028
+check_keyboard_visible "comma-drift"
+COMMA_DRIFT_TEXT=$(read_text_box)
+COMMA_DRIFT_TEXT=${COMMA_DRIFT_TEXT% }
+if [ "$COMMA_DRIFT_TEXT" != "," ]; then
+  echo "Comma drift expected one ',' but got: [$COMMA_DRIFT_TEXT]" >&2
+  save_failure "comma-drift"
+  exit 1
+fi
 
 quick_slide "16-number-quick-slide" 648 2353 500 2522
 quick_slide "17-space-quick-slide" 774 3028 600 3028
@@ -454,6 +513,7 @@ sleep 1
 
 quick_slide "22-emoji-quick-slide" 216 3028 350 2859
 quick_slide "23-123-quick-slide" 62 3028 200 2859
+fi
 
 mark_step "END"
 
@@ -465,6 +525,7 @@ if grep -q 'Failed to load element' "$OUT/logcat.txt"; then
 fi
 grep 'Time taken for suggestions update' "$OUT/logcat.txt" > "$OUT/time-taken.txt" || true
 
+if [ "$MODE" = "arm" ]; then
 state_between() {
   local start="$1"
   local end="$2"
@@ -512,5 +573,6 @@ check_different 05-shift-on.png 06-caps-lock.png
 check_different 06-caps-lock.png 07-symbols-page-1.png
 check_different 07-symbols-page-1.png 08-symbols-page-2.png
 check_different 08-symbols-page-2.png 09-period-held.png
+fi
 
 ls -lh "$OUT"

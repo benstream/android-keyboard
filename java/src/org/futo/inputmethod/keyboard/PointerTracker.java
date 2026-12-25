@@ -694,6 +694,10 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         }
     }
 
+    private static boolean isSwiftKeyComma(final Key key) {
+        return key != null && key.isSwiftKeyMain() && key.getCode() == Constants.CODE_COMMA;
+    }
+
     private static boolean shouldStartGestureFromKey(final Key key) {
         if (key == null || key.isModifier()) {
             return false;
@@ -877,10 +881,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         if (DEBUG_MODE) {
             Log.w(TAG, String.format("[%d] onMoveEvent:"
                     + " phantom sudden move event (distance=%d) is translated to "
-                    + "up[%d,%d,%s]/down[%d,%d,%s] events", mPointerId,
-                    getDistance(x, y, lastX, lastY),
-                    lastX, lastY, Constants.printableCode(oldKey.getCode()),
-                    x, y, Constants.printableCode(key.getCode())));
+                    + "up/down events", mPointerId,
+                    getDistance(x, y, lastX, lastY)));
         }
         onUpEventInternal(x, y, eventTime);
         onDownEventInternal(x, y, eventTime);
@@ -896,10 +898,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                     / keyDiagonal;
             Log.w(TAG, String.format("[%d] onMoveEvent:"
                     + " bogus down-move-up event (raidus=%.2f key diagonal) is "
-                    + " translated to up[%d,%d,%s]/down[%d,%d,%s] events",
-                    mPointerId, radiusRatio,
-                    lastX, lastY, Constants.printableCode(oldKey.getCode()),
-                    x, y, Constants.printableCode(key.getCode())));
+                    + " translated to up/down events",
+                    mPointerId, radiusRatio));
         }
         onUpEventInternal(x, y, eventTime);
         onDownEventInternal(x, y, eventTime);
@@ -1058,6 +1058,14 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             return;
         }
 
+        if (newKey != oldKey && isSwiftKeyComma(oldKey)) {
+            detectAndSendKey(oldKey, mKeyX, mKeyY, eventTime);
+            setReleasedKeyGraphics(oldKey, true /* withAnimation */);
+            sTimerProxy.cancelKeyTimersOf(this);
+            cancelTrackingForAction();
+            return;
+        }
+
         if (sGestureEnabler.shouldHandleGesture()) {
             // Register move event on gesture tracker.
             onGestureMoveEvent(x, y, eventTime, true /* isMajorEvent */, newKey);
@@ -1131,6 +1139,14 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                 dragFingerFromOldKeyToNewKey(newKey, x, y, eventTime, oldKey, x, y);
             }
             mKeyboardLayoutHasBeenChanged = false;
+        }
+
+        if (!isShowingMoreKeysPanel() && !mIsTrackingForActionDisabled
+                && mCurrentKey != null && mCurrentKey.isFastLongPress()
+                && !mCurrentKey.isOnKey(x, y)) {
+            mLastX = x;
+            mLastY = y;
+            onLongPressed();
         }
 
         mStartedOnFastLongPress = false;
