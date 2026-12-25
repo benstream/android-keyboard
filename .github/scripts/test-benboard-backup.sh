@@ -337,13 +337,12 @@ echo "backup file is listed in the import picker"
 screenshot "04b-import-picker"
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
-# Run an export in the release build so the app creates its external files
-# directory, then hand the original backup straight to ImportResourceActivity.
-tap_text "Export configuration" || fail "Export configuration not found for release export"
-tap_exact "Save" 20 || fail "Save button not found in release export picker"
-sleep 8
-"$ADB" push "$OUT/backup.zip" "/sdcard/Android/data/$PACKAGE/files/benboard-backup.backup" > "$OUT/push-import.log" 2>&1 || fail "could not push backup into app external files"
-"$ADB" shell am start -W -a android.intent.action.VIEW -d "file:///sdcard/Android/data/$PACKAGE/files/benboard-backup.backup" -n "$PACKAGE/org.futo.inputmethod.latin.uix.ImportResourceActivity" > "$OUT/start-import-activity.log" 2>&1 || true
+# DocumentsUI item taps are unreliable on the emulator, so hand the same
+# backup file to ImportResourceActivity through its MediaStore URI.
+MEDIA_ID=$("$ADB" shell content query --uri content://media/external/file --projection _id --where "_display_name='$BACKUP_NAME'" 2>/dev/null | tr -d '\r' | sed -n 's/.*_id=\([0-9]*\).*/\1/p' | head -n 1)
+[ -n "$MEDIA_ID" ] || fail "backup file not found in MediaStore"
+echo "backup file MediaStore id: $MEDIA_ID"
+"$ADB" shell am start -W -a android.intent.action.VIEW -d "content://media/external/file/$MEDIA_ID" --grant-read-uri-permission -n "$PACKAGE/org.futo.inputmethod.latin.uix.ImportResourceActivity" > "$OUT/start-import-activity.log" 2>&1 || true
 tap_exact "Import" 20 || fail "Import confirm button not found"
 sleep 10
 screenshot "05-imported"
