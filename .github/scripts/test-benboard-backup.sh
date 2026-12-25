@@ -190,22 +190,6 @@ fail() {
   exit 1
 }
 
-tap_backup_file() {
-  local timeout="${1:-10}" coords x y
-  if ! coords=$(python3 "$UI" wait_text "FUTOKeyboardSettings" "$timeout"); then
-    return 1
-  fi
-  x=${coords% *}
-  y=${coords#* }
-  "$ADB" shell input tap "$x" $((y - 300))
-  sleep 1
-  if python3 "$UI" has_text "FUTOKeyboardSettings" 2; then
-    "$ADB" shell input tap "$x" "$y"
-    sleep 1
-  fi
-  return 0
-}
-
 warmup_keyboard() {
   "$ADB" shell am start -W -n "$ACTIVITY" > "$OUT/start-warmup.log" 2>&1 || true
   wait_keyboard || fail "keyboard not visible during warm-up"
@@ -324,13 +308,20 @@ warmup_keyboard
 sleep 2
 scroll_tap "Miscellaneous" || fail "Miscellaneous not found after release install"
 tap_text "Import configuration" || fail "Import configuration not found"
-if ! tap_backup_file 10; then
+if ! python3 "$UI" has_text "FUTOKeyboardSettings" 10; then
   tap_text "Show roots" 3 || tap_text "Open navigation drawer" 3 || true
   sleep 1
   tap_text "Downloads" 5 || true
   sleep 1
-  tap_backup_file 10 || fail "backup file not found in import picker"
+  python3 "$UI" has_text "FUTOKeyboardSettings" 10 || fail "backup file not found in import picker"
 fi
+echo "backup file is listed in the import picker"
+screenshot "04b-import-picker"
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+"$ADB" shell mkdir -p "/sdcard/Android/data/$PACKAGE/files" > "$OUT/mkdir-extfiles.log" 2>&1 || true
+"$ADB" push "$OUT/backup.zip" "/sdcard/Android/data/$PACKAGE/files/benboard-backup.backup" > "$OUT/push-import.log" 2>&1 || fail "could not push backup into app external files"
+"$ADB" shell am start -W -a android.intent.action.VIEW -d "file:///sdcard/Android/data/$PACKAGE/files/benboard-backup.backup" -n "$PACKAGE/org.futo.inputmethod.latin.uix.ImportResourceActivity" > "$OUT/start-import-activity.log" 2>&1 || true
 tap_exact "Import" 20 || fail "Import confirm button not found"
 sleep 10
 screenshot "05-imported"

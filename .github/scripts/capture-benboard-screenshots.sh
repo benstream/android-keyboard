@@ -8,6 +8,7 @@ if [ -z "$SDK_ROOT" ]; then
 fi
 
 ADB="$SDK_ROOT/platform-tools/adb"
+export ADB
 EMULATOR="$SDK_ROOT/emulator/emulator"
 SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
 AVDMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/avdmanager"
