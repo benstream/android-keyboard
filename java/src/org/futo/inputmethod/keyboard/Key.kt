@@ -224,6 +224,9 @@ data class Key(
     /** Whether this key belongs to one of the SwiftKey symbols pages */
     val isSwiftKeySymbols: Boolean = false,
 
+    /** Whether this key belongs to the shifted SwiftKey symbols page */
+    val isSwiftKeySymbolsShifted: Boolean = false,
+
     /** Whether this key belongs to the SwiftKey main typing layout */
     val isSwiftKeyMain: Boolean = false,
 ) {
@@ -360,11 +363,11 @@ data class Key(
                 return (params.mLetterSize * (if (isSwiftKeyMain) 0.74f else 0.78f)).toInt()
             }
             if (code == Constants.CODE_SHIFT) {
-                return (params.mLabelSize * 1.3f).toInt()
+                return (params.mLabelSize * (if (isSwiftKeySymbols) 1.35f else 1.3f)).toInt()
             }
         }
         if (label == "{&=") {
-            return (params.mLetterSize * 0.7f).toInt()
+            return (params.mLetterSize * (if (isSwiftKeySymbols) 0.57f else 0.7f)).toInt()
         }
         if (isSwiftKeyMain) {
             if (label == ",") {
@@ -379,6 +382,9 @@ data class Key(
             if (label.length == 1 && label[0].isLetter()) {
                 return (params.mLetterSize * 0.855f).toInt()
             }
+        }
+        if (isSwiftKeySymbols && label == "abc") {
+            return (params.mLetterSize * (if (isSwiftKeySymbolsShifted) 0.71f else 0.55f)).toInt()
         }
         if (isSwiftKeySymbols && label.length == 1) {
             if (label[0].isDigit()) {

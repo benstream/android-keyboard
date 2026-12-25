@@ -25,7 +25,7 @@ rows:
       - { type: base, spec: "+" }
       - { type: delete, attributes: { width: Regular } }
   - bottom:
-      - { type: alphabet, attributes: { width: Custom1, showPopup: false } }
+      - { type: base, spec: "abc|!code/key_switch_alpha_symbol", attributes: { width: Custom1, style: Functional, anchored: true, showPopup: false } }
       - { type: base, spec: ",", attributes: { width: Custom2, style: Functional, showPopup: false } }
       - { type: base, spec: "!icon/space_key_for_number_layout|!code/key_space", attributes: { width: Grow, style: Spacebar, showPopup: false, longPressEnabled: true } }
       - { type: base, spec: ".", attributes: { width: Custom2, style: Functional, showPopup: false } }

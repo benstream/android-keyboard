@@ -410,6 +410,7 @@ class BasicThemeProvider(val context: Context, val colorScheme: KeyboardColorSch
             addIcon(KeyboardIconsSet.NAME_SHIFT_KEY_CAPS_LOCK, R.drawable.shiftcapslock_swiftkey, onKeyColor)
             addIcon(KeyboardIconsSet.NAME_DELETE_KEY, R.drawable.delete_swiftkey, onKeyColor)
             addIcon(KeyboardIconsSet.NAME_SPACE_KEY_FOR_NUMBER_LAYOUT, R.drawable.space_swiftkey, onKeyColor)
+            addIcon(KeyboardIconsSet.NAME_TAB_KEY, R.drawable.tab_swiftkey, onKeyColor)
             addIcon(KeyboardIconsSet.NAME_ENTER_KEY, R.drawable.enter_swiftkey, enterKeyForeground)
             addIcon("action_emoji", R.drawable.smile_swiftkey, onKeyColor)
             addIcon("action_voice_input", R.drawable.mic_swiftkey, onKeyColor)
