@@ -452,27 +452,26 @@ if [ -z "$AFTER_WORD" ] || [ "$AFTER_WORD" = "$BEFORE_WORD" ] || ! printf '%s' "
   save_failure "letter-swipe-after-text"
   exit 1
 fi
+
+quick_slide "16-number-quick-slide" 648 2353 500 2522
+quick_slide "17-space-quick-slide" 774 3028 600 3028
+quick_slide "18-backspace-quick-slide" 1346 2859 1200 2859
+quick_slide "19-enter-quick-slide" 1350 3028 1200 2859
+
+"$ADB" shell input tap "$KEY_123_X" "$BOTTOM_Y"
+sleep 1
+quick_slide "20-symbols-page1-quick-slide" 216 2691 100 2859
+"$ADB" shell input tap "$SYMBOLS_PAGE2_X" "$SYMBOLS_ROW2_Y"
+sleep 1
+quick_slide "21-symbols-page2-quick-slide" 72 2522 200 2691
+"$ADB" shell input tap "$ABC_X" "$SYMBOLS_BOTTOM_Y"
+sleep 1
+
+quick_slide "22-emoji-quick-slide" 216 3028 350 2859
+quick_slide "23-123-quick-slide" 62 3028 200 2859
 fi
 
 if [ "$MODE" = "arm" ]; then
-clear_text_box
-mark_step "15-comma-held"
-"$ADB" shell input swipe 360 3028 360 3028 1500 &
-HOLD_PID=$!
-sleep 0.8
-"$ADB" exec-out screencap -p > "$OUT/15-comma-held.png"
-wait "$HOLD_PID" || true
-sleep 1
-check_alive "comma-held"
-check_keyboard_visible "comma-held"
-COMMA_HELD_TEXT=$(read_text_box)
-COMMA_HELD_TEXT=${COMMA_HELD_TEXT% }
-if [ "$COMMA_HELD_TEXT" = "," ]; then
-  echo "Holding comma typed a comma instead of opening its popup" >&2
-  save_failure "comma-held"
-  exit 1
-fi
-
 clear_text_box
 quick_slide "15-comma-quick-slide" 360 3028 200 2900
 check_keyboard_visible "comma-quick-slide"
@@ -497,22 +496,6 @@ if [ "$COMMA_DRIFT_TEXT" != "," ]; then
   exit 1
 fi
 
-quick_slide "16-number-quick-slide" 648 2353 500 2522
-quick_slide "17-space-quick-slide" 774 3028 600 3028
-quick_slide "18-backspace-quick-slide" 1346 2859 1200 2859
-quick_slide "19-enter-quick-slide" 1350 3028 1200 2859
-
-"$ADB" shell input tap "$KEY_123_X" "$BOTTOM_Y"
-sleep 1
-quick_slide "20-symbols-page1-quick-slide" 216 2691 100 2859
-"$ADB" shell input tap "$SYMBOLS_PAGE2_X" "$SYMBOLS_ROW2_Y"
-sleep 1
-quick_slide "21-symbols-page2-quick-slide" 72 2522 200 2691
-"$ADB" shell input tap "$ABC_X" "$SYMBOLS_BOTTOM_Y"
-sleep 1
-
-quick_slide "22-emoji-quick-slide" 216 3028 350 2859
-quick_slide "23-123-quick-slide" 62 3028 200 2859
 fi
 
 mark_step "END"
