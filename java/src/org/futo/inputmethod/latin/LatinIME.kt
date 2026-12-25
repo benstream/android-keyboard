@@ -143,7 +143,6 @@ open class InputMethodServiceCompose : InputMethodService(), LifecycleOwner, Vie
 
     override fun onCreate() {
         super.onCreate()
-        Log.d("BENBOARD_CI", "kotlin-edit-20261225-0610")
 
         mLifecycleRegistry = LifecycleRegistry(this)
         mLifecycleRegistry.currentState = Lifecycle.State.INITIALIZED

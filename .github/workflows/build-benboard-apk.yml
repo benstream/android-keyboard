@@ -49,13 +49,14 @@ jobs:
           path: |
             ${{ env.ANDROID_SDK_DIR }}/ndk/28.2.13676358
             ${{ env.ANDROID_SDK_DIR }}/cmake/3.22.1
-            ${{ env.ANDROID_SDK_DIR }}/licenses
           key: android-sdk-${{ runner.os }}-ndk-28.2.13676358-cmake-3.22.1-v1
 
       - name: Install Android SDK packages
+        env:
+          SDK_CACHE_HIT: ${{ steps.android-sdk-cache.outputs.cache-hit }}
         run: |
-          if [ -d "$ANDROID_HOME/ndk/28.2.13676358" ] && [ -d "$ANDROID_HOME/cmake/3.22.1" ] && [ -d "$ANDROID_HOME/platforms/android-37.1" ] && [ -d "$ANDROID_HOME/build-tools/37.0.0" ]; then
-            echo "Android SDK packages already present"
+          if [ "$SDK_CACHE_HIT" = "true" ] && [ -d "$ANDROID_HOME/ndk/28.2.13676358" ] && [ -d "$ANDROID_HOME/cmake/3.22.1" ] && [ -d "$ANDROID_HOME/platforms/android-37.1" ] && [ -d "$ANDROID_HOME/build-tools/37.0.0" ]; then
+            echo "Android SDK packages restored from cache"
             exit 0
           fi
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
@@ -69,7 +70,6 @@ jobs:
           path: |
             ${{ env.ANDROID_SDK_DIR }}/ndk/28.2.13676358
             ${{ env.ANDROID_SDK_DIR }}/cmake/3.22.1
-            ${{ env.ANDROID_SDK_DIR }}/licenses
           key: ${{ steps.android-sdk-cache.outputs.cache-primary-key }}
 
       - name: Set up Gradle
@@ -84,15 +84,6 @@ jobs:
           VERSION_NAME: "1.0-benboard-${{ github.run_number }}"
           BRANCH_NAME: ${{ github.ref_name }}
         run: ./gradlew testSwiftkeyDebugUnitTest assembleSwiftkeyDebug --stacktrace ${{ inputs.clean_build == true && '--no-build-cache' || '' }}
-
-      - name: Report cache sizes
-        if: always()
-        run: |
-          echo "=== SDK ==="
-          du -sh "$ANDROID_HOME/ndk/28.2.13676358" "$ANDROID_HOME/cmake/3.22.1" 2>/dev/null || true
-          echo "=== Gradle ==="
-          du -sh ~/.gradle 2>/dev/null || true
-          du -sh ~/.gradle/caches/* 2>/dev/null | sort -h | tail -15 || true
 
       - name: Collect APK
         run: |
