@@ -7,6 +7,7 @@ import kotlinx.coroutines.launch
 import org.futo.voiceinput.shared.ggml.BailLanguageException
 import org.futo.voiceinput.shared.ggml.DecodingMode
 import org.futo.voiceinput.shared.ggml.InferenceCancelledException
+import org.futo.voiceinput.shared.ggml.InferencePass
 import org.futo.voiceinput.shared.types.InferenceState
 import org.futo.voiceinput.shared.types.Language
 import org.futo.voiceinput.shared.types.ModelInferenceCallback
@@ -52,7 +53,10 @@ class MultiModelRunner(
         samples: FloatArray,
         runConfiguration: MultiModelRunConfiguration,
         decodingConfiguration: DecodingConfiguration,
-        callback: ModelInferenceCallback
+        callback: ModelInferenceCallback,
+        decodingMode: DecodingMode = DecodingMode.BeamSearch5,
+        maxThreads: Int = 0,
+        pass: InferencePass = InferencePass()
     ): String = coroutineScope {
         callback.updateStatus(InferenceState.LoadingModel)
         val primaryModel = modelManager.obtainModel(runConfiguration.primaryModel)
@@ -73,8 +77,10 @@ class MultiModelRunner(
                 prompt = glossary,
                 languages = allowedLanguages,
                 bailLanguages = bailLanguages,
-                decodingMode = DecodingMode.BeamSearch5,
+                decodingMode = decodingMode,
                 suppressNonSpeechTokens = decodingConfiguration.suppressSymbols,
+                maxThreads = maxThreads,
+                pass = pass,
                 partialResultCallback = {
                     callback.partialResult(it)
                 }
@@ -91,8 +97,10 @@ class MultiModelRunner(
                 prompt = glossary,
                 languages = arrayOf(e.language),
                 bailLanguages = arrayOf(),
-                decodingMode = DecodingMode.BeamSearch5,
+                decodingMode = decodingMode,
                 suppressNonSpeechTokens = decodingConfiguration.suppressSymbols,
+                maxThreads = maxThreads,
+                pass = pass,
                 partialResultCallback = {
                     callback.partialResult(it)
                 }

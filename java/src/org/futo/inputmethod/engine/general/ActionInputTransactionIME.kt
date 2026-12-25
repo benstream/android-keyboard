@@ -15,20 +15,22 @@ import org.futo.inputmethod.latin.uix.getSetting
 import org.futo.inputmethod.latin.uix.utils.TextContext
 import org.futo.inputmethod.v2keyboard.KeyboardLayoutSetV2
 
-class ActionInputTransactionIME(val helper: IMEHelper) : IMEInterface, ActionInputTransaction {
+class ActionInputTransactionIME(val helper: IMEHelper, val live: Boolean = false) : IMEInterface, ActionInputTransaction {
     val useComposingMode = run {
         val inputType = helper.getCurrentEditorInfo()?.inputType ?: 0
         val inputClass = inputType and EditorInfo.TYPE_MASK_CLASS
         inputClass == EditorInfo.TYPE_CLASS_TEXT
     }
 
+    private val target = helper.getCurrentInputConnection()
+
     val ic = if(helper.context.getSetting(VoiceInputAlternativeIC) && SupportsNonComposing && useComposingMode) {
         InputConnectionInternalComposingWrapper(
             helper.context.getSetting(VoiceInputAlternativeICComposing),
             true,
-            helper.getCurrentInputConnection())
+            target)
     } else {
-        helper.getCurrentInputConnection()
+        target
     }
 
     override fun onCreate() {}
@@ -98,6 +100,7 @@ class ActionInputTransactionIME(val helper: IMEHelper) : IMEInterface, ActionInp
             text,
             1
         )
+        if (live) (ic as? InputConnectionInternalComposingWrapper)?.send()
         helper.endInputTransaction(this)
         (ic as? InputConnectionInternalComposingWrapper)?.send()
     }
@@ -106,6 +109,21 @@ class ActionInputTransactionIME(val helper: IMEHelper) : IMEInterface, ActionInp
         helper.requestCursorUpdate()
         commit(partialText)
         (ic as? InputConnectionInternalComposingWrapper)?.send()
+    }
+
+    /** False once the app has replaced the text box, or restarted its connection to it. */
+    fun isSameBox(): Boolean = helper.getCurrentInputConnection() === target
+
+    /**
+     * Ends the transaction and leaves the partial text as it is. Unlike [cancel] this writes
+     * nothing, so the cursor stays where the user put it and sent text doesn't come back.
+     */
+    fun keepPartial() {
+        if (isFinished) return
+        isFinished = true
+        ic?.finishComposingText()
+        (ic as? InputConnectionInternalComposingWrapper)?.send()
+        helper.endInputTransaction(this)
     }
 
     fun ensureFinished() {

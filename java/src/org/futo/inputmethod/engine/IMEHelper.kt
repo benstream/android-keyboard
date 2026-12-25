@@ -114,7 +114,7 @@ class IMEHelper(
     }
 
     fun isImeActive(ime: IMEInterface) =
-        latinIME.imeManager.getActiveIME(Settings.getInstance().current) == ime
+        latinIME.imeManager.isActive(ime)
 
     fun setPreedit(preEdit: FloatingPreEdit?) {
         latinIME.uixManager.setPreedit(preEdit)
