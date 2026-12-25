@@ -124,12 +124,19 @@ class GgufHeaderTest {
 
     @Test
     fun aCutOffHeaderIsNotRecognisedAndDoesNotCrash() {
+        // 24 bytes of header, 28 for the key, 4 for the type, 8 for the length, then "asr4all"
+        val complete = 71
         for (length in 0 until asr4All.size) {
             val bytes = asr4All.copyOf(length)
-            assertNull("length $length", architecture(bytes))
-            // Fewer than 4 bytes are not any known file kind
-            val expected = if (length < 4) FileKind.Invalid else FileKind.Transformer
-            assertEquals("length $length", expected, kind(bytes))
+            if (length < complete) {
+                assertNull("length $length", architecture(bytes))
+                // Fewer than 4 bytes are not any known file kind
+                val expected = if (length < 4) FileKind.Invalid else FileKind.Transformer
+                assertEquals("length $length", expected, kind(bytes))
+            } else {
+                assertEquals("length $length", "asr4all", architecture(bytes))
+                assertEquals("length $length", FileKind.Asr4All, kind(bytes))
+            }
         }
     }
 
