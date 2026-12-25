@@ -127,7 +127,9 @@ class GgufHeaderTest {
         for (length in 0 until asr4All.size) {
             val bytes = asr4All.copyOf(length)
             assertNull("length $length", architecture(bytes))
-            assertEquals("length $length", FileKind.Transformer, kind(bytes))
+            // Fewer than 4 bytes are not any known file kind
+            val expected = if (length < 4) FileKind.Invalid else FileKind.Transformer
+            assertEquals("length $length", expected, kind(bytes))
         }
     }
 
@@ -201,7 +203,8 @@ class GgufHeaderTest {
 
     @Test
     fun otherFileKindsAreUnchanged() {
-        val voiceInput = Builder().apply { u32(0x6c6d6767) }.build()
+        // determineFileKind reads the magic as a big-endian number, so these are the bytes of 0x6c6d6767
+        val voiceInput = Builder().apply { bytes(byteArrayOf(0x6c, 0x6d, 0x67, 0x67)) }.build()
         assertEquals(FileKind.VoiceInput, kind(voiceInput))
     }
 }
