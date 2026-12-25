@@ -353,11 +353,11 @@ data class Key(
 
     fun selectTextSize(params: KeyDrawParams): Int {
         if (code == Constants.CODE_SPACE && label.isNotEmpty()) {
-            return (params.mLabelSize * 0.74f).toInt()
+            return (params.mLabelSize * (if (isSwiftKeyMain) 0.60f else 0.74f)).toInt()
         }
         if (label == "123") {
             if (code == Constants.CODE_SWITCH_ALPHA_SYMBOL) {
-                return (params.mLetterSize * (if (isSwiftKeyMain) 0.84f else 0.78f)).toInt()
+                return (params.mLetterSize * (if (isSwiftKeyMain) 0.74f else 0.78f)).toInt()
             }
             if (code == Constants.CODE_SHIFT) {
                 return (params.mLabelSize * 1.3f).toInt()
@@ -371,10 +371,13 @@ data class Key(
                 return (params.mLetterSize * 0.81f).toInt()
             }
             if (label == ".") {
-                return (params.mLetterSize * 0.55f).toInt()
+                return (params.mLetterSize * 0.60f).toInt()
             }
             if (label.length == 1 && label[0].isDigit()) {
-                return (params.mLetterSize * 0.90f).toInt()
+                return (params.mLetterSize * 0.785f).toInt()
+            }
+            if (label.length == 1 && label[0].isLetter()) {
+                return (params.mLetterSize * 0.855f).toInt()
             }
         }
         if (isSwiftKeySymbols && label.length == 1) {

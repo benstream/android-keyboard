@@ -404,6 +404,17 @@ class BasicThemeProvider(val context: Context, val colorScheme: KeyboardColorSch
             addIcon("action_${i}", it.icon, onKeyColor)
         }
 
+        if(advanced.swiftKeyIcons) {
+            addIcon(KeyboardIconsSet.NAME_SHIFT_KEY, R.drawable.shift_swiftkey, onKeyColor)
+            addIcon(KeyboardIconsSet.NAME_SHIFT_KEY_SHIFTED, R.drawable.shiftshifted_swiftkey, onKeyColor)
+            addIcon(KeyboardIconsSet.NAME_SHIFT_KEY_CAPS_LOCK, R.drawable.shiftcapslock_swiftkey, onKeyColor)
+            addIcon(KeyboardIconsSet.NAME_DELETE_KEY, R.drawable.delete_swiftkey, onKeyColor)
+            addIcon(KeyboardIconsSet.NAME_SPACE_KEY_FOR_NUMBER_LAYOUT, R.drawable.space_swiftkey, onKeyColor)
+            addIcon(KeyboardIconsSet.NAME_ENTER_KEY, R.drawable.enter_swiftkey, enterKeyForeground)
+            addIcon("action_emoji", R.drawable.smile_swiftkey, onKeyColor)
+            addIcon("action_voice_input", R.drawable.mic_swiftkey, onKeyColor)
+        }
+
         if(!showKeyHints) {
             colors[R.styleable.Keyboard_Key_keyHintLetterColor] = transparent
             colors[R.styleable.Keyboard_Key_keyHintLabelColor] = transparent

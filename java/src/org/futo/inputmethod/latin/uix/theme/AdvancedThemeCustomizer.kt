@@ -191,9 +191,14 @@ class AdvancedThemeMatcher(
             }
 
             if (theme.hintWeight != null) {
+                val hintWeight = if (key.isSwiftKeyMain && key.code == Constants.CODE_PERIOD && !key.effectiveHintLabel.isNullOrEmpty()) {
+                    400f
+                } else {
+                    theme.hintWeight
+                }
                 hintTypeface = Typeface.create(
                     hintTypeface,
-                    theme.hintWeight.roundToInt(),
+                    hintWeight.roundToInt(),
                     false
                 )
             }

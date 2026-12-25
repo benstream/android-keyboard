@@ -7,6 +7,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.futo.inputmethod.keyboard.KeyConsts
 import org.futo.inputmethod.keyboard.internal.KeyboardLayoutElement
+import org.futo.inputmethod.keyboard.internal.KeyboardLayoutPage
 import org.futo.inputmethod.keyboard.internal.KeyboardParams
 import org.futo.inputmethod.latin.R
 import org.futo.inputmethod.latin.common.Constants
@@ -677,9 +678,19 @@ data class LayoutEngine(
             0
         }
 
+        val label = if (isSwiftKeyMain && data.code == Constants.CODE_SPACE && data.label.isNotEmpty()) {
+            when (params.mId.mElement.page) {
+                KeyboardLayoutPage.Shifted, KeyboardLayoutPage.ManuallyShifted -> "BenBoard"
+                KeyboardLayoutPage.ShiftLocked -> "BENBOARD"
+                else -> "benboard"
+            }
+        } else {
+            data.label
+        }
+
         return org.futo.inputmethod.keyboard.Key(
             code = data.code,
-            label = data.label,
+            label = label,
             width = width - horizontalGapPx.roundToInt(),
             height = height - verticalGapForKey.roundToInt(),
             iconId = data.icon,
