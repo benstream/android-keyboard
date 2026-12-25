@@ -196,6 +196,73 @@ try_apk() {
   return 1
 }
 
+read_text_box() {
+  local xml=""
+  for i in 1 2 3; do
+    "$ADB" shell uiautomator dump /sdcard/benboard-window.xml >/dev/null 2>&1 || true
+    xml=$("$ADB" shell cat /sdcard/benboard-window.xml 2>/dev/null | tr -d '\r')
+    if [ -n "$xml" ]; then
+      break
+    fi
+    sleep 0.5
+  done
+  printf '%s' "$xml" | python3 -c '
+import sys, xml.etree.ElementTree as ET
+try:
+    root = ET.fromstring(sys.stdin.read())
+except Exception:
+    print("")
+    sys.exit(0)
+for node in root.iter("node"):
+    if node.attrib.get("class") == "android.widget.EditText":
+        print(node.attrib.get("text", ""))
+        sys.exit(0)
+print("")
+'
+}
+clear_text_box() {
+  "$ADB" shell input keyevent KEYCODE_MOVE_END
+  for i in $(seq 1 24); do
+    "$ADB" shell input keyevent KEYCODE_DEL
+  done
+  sleep 0.5
+}
+save_failure() {
+  local label="$1"
+  "$ADB" logcat -d -v threadtime > "$OUT/failure-$label-logcat.txt" 2>&1 || true
+  "$ADB" exec-out screencap -p > "$OUT/failure-$label.png" 2>/dev/null || true
+  "$ADB" shell dumpsys input_method > "$OUT/failure-$label-input_method.txt" 2>&1 || true
+}
+check_alive() {
+  local label="$1"
+  local pid_now
+  pid_now=$("$ADB" shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r')
+  if [ -z "$pid_now" ] || [ "$pid_now" != "$PID_BEFORE" ]; then
+    echo "benboard process changed or died after $label: before=$PID_BEFORE now=$pid_now" >&2
+    save_failure "$label"
+    exit 1
+  fi
+  local fatal
+  fatal=$("$ADB" logcat -d -v threadtime --pid="$PID_BEFORE" 2>/dev/null | grep -E "FATAL EXCEPTION|Fatal signal" || true)
+  if [ -n "$fatal" ]; then
+    echo "benboard fatal log after $label:" >&2
+    echo "$fatal" >&2
+    save_failure "$label"
+    exit 1
+  fi
+}
+quick_slide() {
+  local label="$1"
+  local x1="$2"
+  local y1="$3"
+  local x2="$4"
+  local y2="$5"
+  mark_step "$label"
+  "$ADB" shell input swipe "$x1" "$y1" "$x2" "$y2" 120
+  sleep 1
+  check_alive "$label"
+}
+
 APK="dist/benboard.apk"
 if ! try_apk "$APK" arm64; then
   echo "arm64 APK failed on emulator; building x86_64 fallback APK"
@@ -292,6 +359,102 @@ done
 sleep 3
 mark_step "12-reopen-after-suggestions-3s"
 "$ADB" exec-out screencap -p > "$OUT/12-reopen-after-suggestions-3s.png"
+
+# Swipe test: period hold-and-slide to "!", then quick slide left to "!", six times.
+mark_step "13-swipe-test-start"
+PID_BEFORE=$("$ADB" shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r')
+if [ -z "$PID_BEFORE" ]; then
+  echo "benboard process not running before swipe test" >&2
+  save_failure "swipe-test-start"
+  exit 1
+fi
+clear_text_box
+for i in 1 2 3 4 5 6; do
+  mark_step "13-period-hold-slide-$i"
+  "$ADB" shell input swipe 1188 3028 900 2900 1500
+  sleep 1
+  check_alive "period-hold-slide-$i"
+  mark_step "13-period-quick-slide-$i"
+  "$ADB" shell input swipe 1188 3028 900 2900 120
+  sleep 1
+  check_alive "period-quick-slide-$i"
+done
+PERIOD_TEXT=$(read_text_box)
+if [ "$PERIOD_TEXT" != "!!!!!!!!!!!!" ]; then
+  echo "Period hold-and-slide plus quick slide expected 12 '!' but got: [$PERIOD_TEXT]" >&2
+  save_failure "period-result"
+  exit 1
+fi
+
+clear_text_box
+mark_step "13-period-quick-slide-popup"
+"$ADB" shell input swipe 1188 3028 900 2900 250 &
+QS_PID=$!
+sleep 0.1
+"$ADB" exec-out screencap -p > "$OUT/13-period-quick-slide-popup.png"
+wait "$QS_PID" || true
+sleep 1
+check_alive "period-quick-slide-popup"
+POPUP_TEXT=$(read_text_box)
+if [ "$POPUP_TEXT" != "!" ]; then
+  echo "Period quick slide popup capture expected '!' but got: [$POPUP_TEXT]" >&2
+  save_failure "period-quick-slide-popup"
+  exit 1
+fi
+
+clear_text_box
+mark_step "14-letter-swipe-empty"
+"$ADB" shell input swipe 854 2691 1214 2522 300
+sleep 2
+check_alive "letter-swipe-empty"
+EMPTY_WORD=$(read_text_box)
+if ! printf '%s' "$EMPTY_WORD" | grep -q '[A-Za-z]'; then
+  echo "Letter swipe in empty box did not insert a word: [$EMPTY_WORD]" >&2
+  save_failure "letter-swipe-empty"
+  exit 1
+fi
+"$ADB" exec-out screencap -p > "$OUT/14-letter-swipe-word.png"
+"$ADB" shell input tap 854 2691
+"$ADB" shell input tap 350 2522
+"$ADB" shell input tap 1286 2691
+"$ADB" shell input tap 1286 2691
+"$ADB" shell input tap 1214 2522
+sleep 1
+BEFORE_WORD=$(read_text_box)
+mark_step "14-letter-swipe-after-text"
+"$ADB" shell input swipe 854 2691 1214 2522 300
+sleep 2
+check_alive "letter-swipe-after-text"
+AFTER_WORD=$(read_text_box)
+if [ -z "$AFTER_WORD" ] || [ "$AFTER_WORD" = "$BEFORE_WORD" ] || ! printf '%s' "$AFTER_WORD" | grep -q '[A-Za-z]'; then
+  echo "Letter swipe after text did not insert a word: before=[$BEFORE_WORD] after=[$AFTER_WORD]" >&2
+  save_failure "letter-swipe-after-text"
+  exit 1
+fi
+
+clear_text_box
+quick_slide "15-comma-quick-slide" 360 3028 200 2859
+COMMA_TEXT=$(read_text_box)
+echo "Quick slide from comma produced: [$COMMA_TEXT]"
+"$ADB" exec-out screencap -p > "$OUT/15-comma-quick-slide.png"
+
+quick_slide "16-number-quick-slide" 648 2353 500 2522
+quick_slide "17-space-quick-slide" 774 3028 600 3028
+quick_slide "18-backspace-quick-slide" 1346 2859 1200 2859
+quick_slide "19-enter-quick-slide" 1350 3028 1200 2859
+
+"$ADB" shell input tap "$KEY_123_X" "$BOTTOM_Y"
+sleep 1
+quick_slide "20-symbols-page1-quick-slide" 216 2691 100 2859
+"$ADB" shell input tap "$SYMBOLS_PAGE2_X" "$SYMBOLS_ROW2_Y"
+sleep 1
+quick_slide "21-symbols-page2-quick-slide" 72 2522 200 2691
+"$ADB" shell input tap "$ABC_X" "$SYMBOLS_BOTTOM_Y"
+sleep 1
+
+quick_slide "22-emoji-quick-slide" 216 3028 350 2859
+quick_slide "23-123-quick-slide" 62 3028 200 2859
+
 mark_step "END"
 
 save_logs

@@ -63,7 +63,6 @@ jobs:
     if: github.event_name == 'push'
     needs: build
     runs-on: ubuntu-latest
-    continue-on-error: true
     timeout-minutes: 25
     permissions:
       contents: read
@@ -90,7 +89,6 @@ jobs:
           path: dist
 
       - name: Install emulator packages
-        continue-on-error: true
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
@@ -98,7 +96,6 @@ jobs:
 
       - name: Capture screenshots
         id: capture
-        continue-on-error: true
         env:
           VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: "1.0-benboard-${{ github.run_number }}"
