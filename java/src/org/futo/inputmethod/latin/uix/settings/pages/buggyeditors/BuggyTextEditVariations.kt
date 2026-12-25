@@ -76,7 +76,7 @@ class WrappedIC(val ic: InputConnection) : InputConnection {
         return result
     }
 
-    override fun sendKeyEvent(event: KeyEvent?) = log("sendKeyEvent($event)") { ic.sendKeyEvent(event) }
+    override fun sendKeyEvent(event: KeyEvent?) = log("sendKeyEvent(action=${event?.action})") { ic.sendKeyEvent(event) }
     override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? = log("getTextBeforeCursor($n, $flags)") { ic.getTextBeforeCursor(n, flags) }
     override fun getTextAfterCursor(n: Int, flags: Int): CharSequence? = log("getTextAfterCursor($n, $flags)") { ic.getTextAfterCursor(n, flags) }
     override fun getSelectedText(flags: Int): CharSequence? = log("getSelectedText($flags)") { ic.getSelectedText(flags) }

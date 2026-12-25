@@ -2246,8 +2246,8 @@ public final class InputLogic {
                     mConnection.getTextBeforeCursor(deleteLength, 0).subSequence(0, cancelLength);
             if (!TextUtils.equals(committedWord, wordBeforeCursor)) {
                 throw new RuntimeException("revertCommit check failed: we thought we were "
-                        + "reverting \"" + committedWord
-                        + "\", but before the cursor we found \"" + wordBeforeCursor + "\"");
+                        + "reverting a word of length " + committedWord.length()
+                        + ", but before the cursor we found a word of length " + wordBeforeCursor.length());
             }
         }
         mConnection.deleteTextBeforeCursor(deleteLength);

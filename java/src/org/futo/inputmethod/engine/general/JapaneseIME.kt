@@ -1115,7 +1115,7 @@ class JapaneseIME(val helper: IMEHelper) : IMEInterface {
 
                         else -> {
                             if(!maybeHandleAction(event.mKeyCode)) {
-                                if(BuildConfig.DEBUG) Log.e(TAG, "Unknown keycode for that event (${event.mCodePoint} ${event.mKeyCode})")
+                                if(BuildConfig.DEBUG) Log.e(TAG, "Unknown keycode for event type ${event.eventType}")
                             }
                             null
                         }
@@ -1156,7 +1156,7 @@ class JapaneseIME(val helper: IMEHelper) : IMEInterface {
             }
 
             else -> {
-                if(BuildConfig.DEBUG) Log.e(TAG, "Unhandled event type ${event.eventType}: $event")
+                if(BuildConfig.DEBUG) Log.e(TAG, "Unhandled event type ${event.eventType}")
             }
         }
     }
