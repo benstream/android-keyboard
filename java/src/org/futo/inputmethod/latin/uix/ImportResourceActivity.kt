@@ -998,7 +998,7 @@ class ImportResourceActivity : ComponentActivity() {
     private fun applyAsr4AllSetting(fileKind: FileKindAndInfo, locale: String) {
         val uri = this.uri ?: return
         lifecycleScope.launch {
-            val accepted = withContext(Dispatchers.IO) {
+            val error = withContext(Dispatchers.IO) {
                 val outputFileName = "${fileKind.kind.name.lowercase()}_${locale.replace("#", "H")}${fileKind.kind.extension()}"
                 val outputFile = File(applicationContext.getExternalFilesDir(null), outputFileName)
                 val partialFile = File(outputFile.parentFile, "$outputFileName.part")
@@ -1009,27 +1009,27 @@ class ImportResourceActivity : ComponentActivity() {
                     }
                     if (!Asr4AllModelFile.isAccepted(size, sha256)) {
                         partialFile.delete()
-                        false
+                        R.string.asr4all_import_wrong_file
                     } else {
                         if (outputFile.exists()) outputFile.delete()
                         if (partialFile.renameTo(outputFile)) {
                             applicationContext.setSetting(fileKind.kind.preferenceKeyFor(locale), outputFileName)
-                            true
+                            null
                         } else {
                             partialFile.delete()
-                            false
+                            R.string.asr4all_import_failed
                         }
                     }
                 } catch (e: Exception) {
                     partialFile.delete()
-                    false
+                    R.string.asr4all_import_failed
                 }
             }
-            if (accepted) {
+            if (error == null) {
                 GlobalIMEMessage.tryEmit(IMEMessage.ReloadResources)
                 finish()
             } else {
-                importError.value = getString(R.string.asr4all_import_wrong_file)
+                importError.value = getString(error)
             }
         }
     }
