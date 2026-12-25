@@ -339,7 +339,8 @@ screenshot "04b-import-picker"
 sleep 1
 # DocumentsUI item taps are unreliable on the emulator, so hand the same
 # backup file to ImportResourceActivity through its MediaStore URI.
-MEDIA_ID=$("$ADB" shell content query --uri content://media/external/file --projection _id --where "_display_name='$BACKUP_NAME'" 2>/dev/null | tr -d '\r' | sed -n 's/.*_id=\([0-9]*\).*/\1/p' | head -n 1)
+"$ADB" shell content query --uri content://media/external/file --projection _id:_display_name --where "_display_name LIKE 'FUTOKeyboardSettings%'" > "$OUT/media-query.txt" 2>&1 || true
+MEDIA_ID=$(tr -d '\r' < "$OUT/media-query.txt" | grep -F "$BACKUP_NAME" | sed -n 's/.*_id=\([0-9]*\).*/\1/p' | head -n 1)
 [ -n "$MEDIA_ID" ] || fail "backup file not found in MediaStore"
 echo "backup file MediaStore id: $MEDIA_ID"
 "$ADB" shell am start -W -a android.intent.action.VIEW -d "content://media/external/file/$MEDIA_ID" --grant-read-uri-permission -n "$PACKAGE/org.futo.inputmethod.latin.uix.ImportResourceActivity" > "$OUT/start-import-activity.log" 2>&1 || true
