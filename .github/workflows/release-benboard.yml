@@ -96,10 +96,10 @@ jobs:
 
       - name: Build signed release APK and run unit tests
         env:
-          VERSION_CODE: ${{ github.run_number + 1000 }}
           VERSION_NAME: ${{ steps.tag.outputs.version_name }}
           BRANCH_NAME: ${{ github.ref_name }}
         run: |
+          export VERSION_CODE=$(( GITHUB_RUN_NUMBER + 1000 ))
           ./gradlew testSwiftkeyDebugUnitTest assembleSwiftkeyRelease --stacktrace
           mkdir -p dist
           APK=$(ls build/outputs/apk/swiftkey/release/*.apk | head -n 1)
