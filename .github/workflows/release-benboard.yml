@@ -117,7 +117,7 @@ jobs:
           APKSIGNER="$ANDROID_HOME/build-tools/37.0.0/apksigner"
           AAPT2="$ANDROID_HOME/build-tools/37.0.0/aapt2"
           "$APKSIGNER" verify --print-certs "$APK" | tee apksigner.txt
-          CERT=$("$APKSIGNER" verify --print-certs "$APK" | awk -F': ' '/certificate SHA-256 digest/ {print $2; exit}' | tr -d ':' | tr 'A-F' 'a-f')
+          CERT=$("$APKSIGNER" verify --print-certs "$APK" | awk -F': ' '/certificate SHA-256 digest/ {print $NF; exit}' | tr -d ':' | tr 'A-F' 'a-f')
           EXPECTED="bacf57a543ce48ceb695d9cefc9de4e2e3740149cfa1690c9b51a36e75efae7f"
           SHARED_DEBUG="28bbfe4a7b97e74681dc55c2fbb6ccb8d6c74963733f6af6ae74d8c3a6e879fd"
           echo "release cert: $CERT"

@@ -340,7 +340,7 @@ jobs:
           APKSIGNER="$ANDROID_HOME/build-tools/37.0.0/apksigner"
           AAPT2="$ANDROID_HOME/build-tools/37.0.0/aapt2"
           "$APKSIGNER" verify --print-certs "$APK" | tee apksigner.txt
-          CERT=$("$APKSIGNER" verify --print-certs "$APK" | awk -F': ' '/certificate SHA-256 digest/ {print $2; exit}' | tr -d ':' | tr 'A-F' 'a-f')
+          CERT=$("$APKSIGNER" verify --print-certs "$APK" | awk -F': ' '/certificate SHA-256 digest/ {print $NF; exit}' | tr -d ':' | tr 'A-F' 'a-f')
           STOREPASS=android keytool -list -v -keystore java/shared.keystore -storepass:env STOREPASS > shared-keystore.txt 2>&1
           DEBUG_CERT=$(awk -F': ' '/SHA256:/ {print $2; exit}' shared-keystore.txt | tr -d ':' | tr 'A-F' 'a-f')
           echo "release cert: $CERT"
