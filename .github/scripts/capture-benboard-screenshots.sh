@@ -592,19 +592,19 @@ if [ -z "$AFTER_WORD" ] || [ "$AFTER_WORD" = "$BEFORE_WORD" ] || ! printf '%s' "
 fi
 
 quick_slide_visible "16-number-quick-slide" 648 2353 500 2522
-quick_slide_visible "17-space-quick-slide" 774 3028 600 3028
-quick_slide_visible "18-backspace-quick-slide" 1280 2859 1200 2859
+quick_slide_visible "17-space-quick-slide" 774 3028 600 3028 notext
+quick_slide_visible "18-backspace-quick-slide" 1280 2859 1200 2859 notext
 quick_slide_visible "19-enter-quick-slide" 1280 2970 1000 2900 notext
 
 tap_and_require_log "symbols-page-1-open" "$KEY_123_X" "$BOTTOM_Y" 'kind=Symbols, page=Base'
-quick_slide_visible "20-symbols-page1-quick-slide" 216 2691 100 2859
+quick_slide_visible "20-symbols-page1-quick-slide" 216 2691 100 2859 notext
 tap_and_require_log "symbols-page-2-open" "$SYMBOLS_PAGE2_X" "$SYMBOLS_ROW2_Y" 'kind=Symbols, page=ManuallyShifted'
-quick_slide_visible "21-symbols-page2-quick-slide" 140 2522 200 2691
+quick_slide_visible "21-symbols-page2-quick-slide" 140 2522 200 2691 notext
 "$ADB" shell input tap "$ABC_X" "$SYMBOLS_BOTTOM_Y"
 sleep 1
 
 quick_slide_visible "22-emoji-quick-slide" 216 2970 500 2900 notext
-quick_slide_visible "23-123-quick-slide" 140 2970 500 2900
+quick_slide_visible "23-123-quick-slide" 140 2970 500 2900 notext
 fi
 
 if [ "$MODE" = "arm" ]; then
