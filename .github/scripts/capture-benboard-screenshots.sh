@@ -267,10 +267,15 @@ sleep 0.5
 "$ADB" shell input tap 1286 2691
 "$ADB" shell input tap 1214 2522
 sleep 5
+mark_step "10-hello-typed"
+"$ADB" exec-out screencap -p > "$OUT/10-hello-typed.png"
 "$ADB" shell input keyevent KEYCODE_MOVE_END
-for i in 1 2 3 4 5; do
+for i in 1 2 3 4 5 6; do
   "$ADB" shell input keyevent KEYCODE_DEL
 done
+sleep 3
+mark_step "11-hello-deleted-3s"
+"$ADB" exec-out screencap -p > "$OUT/11-hello-deleted-3s.png"
 sleep 0.5
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 0.5
@@ -285,8 +290,8 @@ for i in $(seq 1 30); do
   sleep 1
 done
 sleep 3
-mark_step "10-reopen-after-suggestions-3s"
-"$ADB" exec-out screencap -p > "$OUT/10-reopen-after-suggestions-3s.png"
+mark_step "12-reopen-after-suggestions-3s"
+"$ADB" exec-out screencap -p > "$OUT/12-reopen-after-suggestions-3s.png"
 mark_step "END"
 
 save_logs
