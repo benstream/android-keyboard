@@ -195,6 +195,13 @@ scroll_tap() {
   return 1
 }
 
+scroll_top() {
+  for i in 1 2 3 4; do
+    "$ADB" shell input swipe 720 1000 720 2600 200
+    sleep 0.3
+  done
+}
+
 enable_ime() {
   for i in $(seq 1 30); do
     if "$ADB" shell ime list -a -s 2>/dev/null | tr -d '\r' | grep -qx "$IME_ID"; then
@@ -646,23 +653,24 @@ if [ "$RELEASE_VARIANT" = "0" ]; then
   "$ADB" shell input swipe 720 2400 720 1400 300
   sleep 1
   "$ADB" exec-out screencap -p > "$OUT/13b-settings-home.png"
-  "$ADB" shell input swipe 720 1400 720 2400 300
-  sleep 1
+  scroll_top
 
-  if tap_text "Payment" 10; then
+  if scroll_tap "Payment" 10; then
     sleep 1
     "$ADB" exec-out screencap -p > "$OUT/16-payment.png"
     "$ADB" shell input keyevent KEYCODE_BACK
     sleep 1
   fi
 
-  if tap_text "Voice Input" 10; then
+  scroll_top
+  if scroll_tap "Voice Input" 10; then
     sleep 1
     "$ADB" exec-out screencap -p > "$OUT/17-voice-settings.png"
     "$ADB" shell input keyevent KEYCODE_BACK
     sleep 1
   fi
 
+  scroll_top
   if scroll_tap "Credits" 10; then
     sleep 1
     "$ADB" exec-out screencap -p > "$OUT/18-credits-top.png"
@@ -676,6 +684,7 @@ if [ "$RELEASE_VARIANT" = "0" ]; then
     sleep 1
   fi
 
+  scroll_top
   if scroll_tap "Help & Feedback" 10; then
     sleep 1
     "$ADB" exec-out screencap -p > "$OUT/19-help.png"
@@ -683,10 +692,7 @@ if [ "$RELEASE_VARIANT" = "0" ]; then
     sleep 1
   fi
 
-  for i in 1 2 3; do
-    "$ADB" shell input swipe 720 1000 720 2600 200
-    sleep 0.5
-  done
+  scroll_top
 fi
 
 # Turn off "Auto-stop on silence" so the voice window stays open long enough
