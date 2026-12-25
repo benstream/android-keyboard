@@ -111,7 +111,7 @@ The GitHub Actions workflow runs both and uploads the APK as the `benboard` arti
 
 Release APKs are built and signed by the [Release benboard APK](.github/workflows/release-benboard.yml) workflow, which creates a **draft** GitHub release with `benboard.apk` and its SHA-256. The release key is kept in the GitHub environment `release` (the repository owner approves each run) and is not in this repository.
 
-For the first release, push a tag starting with `benboard-v`, for example `benboard-v1.0`. The workflow's "Run workflow" button appears once the workflow is on the default branch (`master`); it can also start a release by hand with a `benboard-v*` tag. Drafts are never published automatically.
+Releases are started by pushing a tag starting with `benboard-v`, for example `benboard-v1.0`. The workflow also has a "Run workflow" button once it is on the default branch (`master`), but the `release` environment only allows `benboard-v*` tags, so start releases by pushing a tag (or dispatching the workflow on a tag ref). Drafts are never published automatically.
 
 ## APK signing
 

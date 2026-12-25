@@ -190,10 +190,19 @@ fail() {
   exit 1
 }
 
+warmup_keyboard() {
+  "$ADB" shell am start -W -n "$ACTIVITY" > "$OUT/start-warmup.log" 2>&1 || true
+  wait_keyboard || fail "keyboard not visible during warm-up"
+  sleep 1
+  "$ADB" shell input keyevent KEYCODE_BACK
+  sleep 1
+}
+
 # 1. Install the old-key debug build (same shared.keystore as build 40).
 "$ADB" uninstall "$PACKAGE" >/dev/null 2>&1 || true
 "$ADB" install -r "$DEBUG_APK" > "$OUT/install-debug.log" 2>&1 || fail "debug APK install failed"
 enable_ime
+warmup_keyboard
 
 # 2. Add a personal word: Text Prediction -> Personal dictionary -> Add.
 "$ADB" shell am start -S -W -n "$SETTINGS" > "$OUT/start-settings-debug.log" 2>&1 || true
@@ -228,7 +237,7 @@ echo "quick prediction insert checked after toggle: $CHECKED"
 [ "$CHECKED" = "true" ] || fail "setting did not turn on"
 
 # 4. Add a clipboard item: type text in the test box, select it, copy.
-"$ADB" shell am start -W -n "$ACTIVITY" > "$OUT/start-textedit.log" 2>&1 || true
+"$ADB" shell am start -W --activity-clear-top -n "$ACTIVITY" > "$OUT/start-textedit.log" 2>&1 || true
 wait_keyboard || fail "keyboard not visible for clipboard test"
 "$ADB" shell input text "$CLIP"
 sleep 1
@@ -292,6 +301,7 @@ fi
 # 7. Install the release variant (signed with the temporary CI key).
 "$ADB" install -r "$RELEASE_APK" > "$OUT/install-release.log" 2>&1 || fail "release APK install failed"
 enable_ime
+warmup_keyboard
 
 # 8. Import the backup.
 "$ADB" shell am start -S -W -n "$SETTINGS" > "$OUT/start-settings-import.log" 2>&1 || true
@@ -328,7 +338,7 @@ echo "quick prediction insert checked after import: $CHECKED"
 [ "$CHECKED" = "true" ] || fail "setting not restored"
 screenshot "06-setting-restored"
 
-"$ADB" shell am start -W -n "$ACTIVITY" > "$OUT/start-textedit-verify.log" 2>&1 || true
+"$ADB" shell am start -W --activity-clear-top -n "$ACTIVITY" > "$OUT/start-textedit-verify.log" 2>&1 || true
 wait_keyboard || fail "keyboard not visible for clipboard verification"
 "$ADB" shell input tap 30 2054
 sleep 1

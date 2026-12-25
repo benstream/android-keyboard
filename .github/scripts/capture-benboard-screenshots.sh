@@ -307,7 +307,7 @@ mark_step "13-settings"
 sleep 1
 
 "$ADB" shell pm grant "$PACKAGE" android.permission.RECORD_AUDIO >/dev/null 2>&1 || true
-"$ADB" shell am start -W -n "$ACTIVITY" > "$OUT/start-voice.log" 2>&1 || true
+"$ADB" shell am start -W --activity-clear-top -n "$ACTIVITY" > "$OUT/start-voice.log" 2>&1 || true
 for i in $(seq 1 30); do
   IME_DUMP=$("$ADB" shell dumpsys input_method 2>/dev/null || true)
   if echo "$IME_DUMP" | grep -Eq 'mInputShown=true|mIsInputViewShown=true' && echo "$IME_DUMP" | grep -q "$PACKAGE"; then
@@ -316,8 +316,8 @@ for i in $(seq 1 30); do
   sleep 1
 done
 sleep 1
-"$ADB" shell input swipe 318 3028 318 2800 1500
-sleep 2
+"$ADB" shell input swipe 318 3028 318 2800 1200
+sleep 0.2
 mark_step "14-voice-window"
 "$ADB" exec-out screencap -p > "$OUT/14-voice-window.png"
 "$ADB" shell input keyevent KEYCODE_BACK
