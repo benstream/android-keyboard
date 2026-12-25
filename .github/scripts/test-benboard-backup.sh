@@ -390,9 +390,14 @@ if [ -z "$IME_TOP" ]; then IME_TOP=2157; fi
 "$ADB" shell input tap 50 $((IME_TOP + 60))
 sleep 1
 screenshot "08-action-bar"
-tap_text "Clipboard Manager" 10 || fail "Clipboard Manager action not found"
+"$ADB" shell input tap 1029 $((IME_TOP - 67))
 sleep 1
-python3 "$UI" has "$CLIP" 10 || fail "clipboard item not restored"
+screenshot "08b-clipboard-manager"
+ACTION_TOP=$(ime_top)
+if [ -z "$ACTION_TOP" ]; then ACTION_TOP=$((IME_TOP - 133)); fi
+"$ADB" shell input tap 245 $((ACTION_TOP + 133 + 147))
+sleep 2
 screenshot "09-clipboard-restored"
+python3 "$UI" has "$CLIP" 10 || fail "clipboard item not restored"
 
 echo "backup restore verified: setting, personal word and clipboard item all came back"
