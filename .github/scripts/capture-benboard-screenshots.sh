@@ -792,7 +792,8 @@ if [ "$RELEASE_VARIANT" = "0" ]; then
   "$ADB" exec-out screencap -p > "$OUT/23-keyboard-entry.png"
   "$ADB" shell input keyevent KEYCODE_HOME
   sleep 1
-  "$ADB" shell cmd notification post -i android.resource://$PACKAGE/drawable/ic_benboard_notification -t "benboard" benboard-logo-test "Notification icon check" > "$OUT/notification-post.log" 2>&1 || true
+  ICON_DATA="data:image/png;base64,$(base64 < "$(dirname "$0")/benboard_notification_icon.png" | tr -d '\n')"
+  "$ADB" shell "cmd notification post -i '$ICON_DATA' -t 'benboard' benboard-logo-test 'Notification icon check'" > "$OUT/notification-post.log" 2>&1 || true
   sleep 1
   "$ADB" shell cmd statusbar expand-notifications
   sleep 2
