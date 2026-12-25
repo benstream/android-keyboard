@@ -195,6 +195,22 @@ scroll_tap() {
   screenshot "fail-scroll-$(echo "$text" | tr ' /' '__')"
   return 1
 }
+scroll_find() {
+  local text="$1"
+  for i in $(seq 1 8); do
+    if python3 "$UI" has "$text" 2; then
+      return 0
+    fi
+    "$ADB" shell input swipe 720 2400 720 900 300
+    sleep 1
+  done
+  echo "UI text not found after scrolling: $text" >&2
+  screenshot "fail-scroll-$(echo "$text" | tr ' /' '__')"
+  return 1
+}
+ime_top() {
+  "$ADB" shell dumpsys window windows 2>/dev/null | tr -d '\r' | grep -o 'ITYPE_IME, mFrame=\[[0-9]*,[0-9]*\]' | head -n 1 | sed -n 's/.*,\([0-9]*\)\]/\1/p'
+}
 
 fail() {
   echo "$1" >&2
@@ -361,7 +377,7 @@ screenshot "07-word-restored"
 sleep 1
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
-scroll_tap "Quick prediction insert" || fail "Quick prediction insert not found after import"
+scroll_find "Quick prediction insert" || fail "Quick prediction insert not found after import"
 CHECKED=$(python3 "$UI" checked "Quick prediction insert" 10) || CHECKED="unknown"
 echo "quick prediction insert checked after import: $CHECKED"
 [ "$CHECKED" = "true" ] || fail "setting not restored"
@@ -369,7 +385,9 @@ screenshot "06-setting-restored"
 
 "$ADB" shell am start -W --activity-clear-top -n "$ACTIVITY" > "$OUT/start-textedit-verify.log" 2>&1 || true
 wait_keyboard || fail "keyboard not visible for clipboard verification"
-"$ADB" shell input tap 30 2054
+IME_TOP=$(ime_top)
+if [ -z "$IME_TOP" ]; then IME_TOP=2157; fi
+"$ADB" shell input tap 50 $((IME_TOP + 60))
 sleep 1
 screenshot "08-action-bar"
 tap_text "Clipboard Manager" 10 || fail "Clipboard Manager action not found"
