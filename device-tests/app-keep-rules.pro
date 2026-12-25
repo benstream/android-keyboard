@@ -12,6 +12,7 @@
 -keep class org.futo.inputmethod.latin.uix.ResourceHelper {
     org.futo.inputmethod.latin.uix.ResourceHelper INSTANCE;
     org.futo.voiceinput.shared.types.ModelLoader tryFindingVoiceInputModelForLocale(android.content.Context, java.util.Locale);
+    void deleteResourceForLanguage(android.content.Context, org.futo.inputmethod.latin.uix.FileKind, java.util.Locale);
 }
 -keep class org.futo.inputmethod.latin.uix.SettingsKt {
     java.lang.Object setSetting(android.content.Context, androidx.datastore.preferences.core.Preferences$Key, java.lang.Object, kotlin.coroutines.Continuation);

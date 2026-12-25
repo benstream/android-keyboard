@@ -16,9 +16,11 @@ import org.futo.voiceinput.shared.engine.SpeechListener
 import org.futo.voiceinput.shared.engine.SpeechSession
 import org.futo.voiceinput.shared.engine.createSpeechEngine
 import org.futo.voiceinput.shared.types.Language
+import org.futo.voiceinput.shared.types.ModelLoader
 import org.futo.voiceinput.shared.whisper.ModelManager
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -79,23 +81,44 @@ class Asr4AllTest {
         assertTrue("asr4all heard: $text", TestSpeech.shareOfWordsIn(text) >= 0.7)
     }
 
-    /** Leaves the model imported, so the screenshots taken after the tests show it. */
-    @Test
-    fun importedAsr4AllModelIsUsedForEnglish() {
-        val imported = File(context.getExternalFilesDir(null), "asr4all_en.gguf")
+    private val imported = File(context.getExternalFilesDir(null), "asr4all_en.gguf")
+
+    private fun importModel() {
         TestSpeech.copyAsr4AllModelTo(imported)
         // LatinIME.onCreate does this in the app; without it getSetting never sees the new value
         DataStoreHelper.init(context)
         runBlocking { context.setSetting(FileKind.Asr4All.preferenceKeyFor("en"), imported.name) }
+    }
 
-        var model = ResourceHelper.tryFindingVoiceInputModelForLocale(context, Locale.US)
+    /** getSetting sees a new value a moment after setSetting returns. */
+    private fun englishModelOnceAsr4AllIs(used: Boolean): ModelLoader? {
         val deadline = System.currentTimeMillis() + 5000
-        while (model !is Asr4AllModel && System.currentTimeMillis() < deadline) {
+        while (true) {
+            val model = ResourceHelper.tryFindingVoiceInputModelForLocale(context, Locale.US)
+            if ((model is Asr4AllModel) == used || System.currentTimeMillis() > deadline) return model
             Thread.sleep(100)
-            model = ResourceHelper.tryFindingVoiceInputModelForLocale(context, Locale.US)
         }
+    }
+
+    /** Leaves the model imported, so the screenshots taken after the tests show it. */
+    @Test
+    fun importedAsr4AllModelIsUsedForEnglish() {
+        importModel()
+        val model = englishModelOnceAsr4AllIs(used = true)
         assertTrue("English model is $model", model is Asr4AllModel)
         assertEquals(imported.absolutePath, (model as Asr4AllModel).file.absolutePath)
+    }
+
+    /** Leaves the model imported too. */
+    @Test
+    fun removingTheModelGoesBackToWhisper() {
+        importModel()
+        englishModelOnceAsr4AllIs(used = true)
+        ResourceHelper.deleteResourceForLanguage(context, FileKind.Asr4All, Locale.US)
+        val model = englishModelOnceAsr4AllIs(used = false)
+        assertTrue("English model is $model", model != null && model !is Asr4AllModel)
+        assertFalse(imported.exists())
+        importModel()
     }
 
     @Test

@@ -631,15 +631,17 @@ object ResourceHelper {
     }
 
     fun deleteResourceForLanguage(context: Context, kind: FileKind, locale: Locale) {
-        val setting = kind.preferenceKeyFor(locale.toString())
+        // The file may be stored for the whole language, such as "en" while the locale is "en_US"
+        val key = findKeyForLocaleAndKind(context, locale, kind) ?: locale.toString()
+        val setting = kind.preferenceKeyFor(key)
         val value = runBlocking { context.getSetting(setting, "") }
         if(value.isNotBlank()) {
             val file = File(context.getExternalFilesDir(null), value)
             file.delete()
         }
 
-        runBlocking { context.setSetting(kind.preferenceKeyFor(locale.toString()), "") }
-        runBlocking { context.setSetting(kind.namePreferenceKeyFor(locale.toString()), "") }
+        runBlocking { context.setSetting(setting, "") }
+        runBlocking { context.setSetting(kind.namePreferenceKeyFor(key), "") }
 
         GlobalIMEMessage.tryEmit(IMEMessage.ReloadResources)
     }
