@@ -23,20 +23,21 @@ export ANDROID_USER_HOME="$HOME/.android"
 export ANDROID_AVD_HOME="$HOME/.android/avd"
 mkdir -p "$ANDROID_AVD_HOME"
 
-# Coordinates for 1440x3120 at density 560 with gesture navigation.
-# These y values sit inside the same key rows for gesture nav bar heights
-# between 24 dp and 48 dp, covering both the phone measurements and the emulator.
+# Coordinates for 1440x3120 at density 560 on the emulator.
 SHIFT_X=84
-SHIFT_Y=2730
-BOTTOM_Y=2900
-SYMBOLS_ROW2_Y=2730
-SYMBOLS_BOTTOM_Y=2900
+SHIFT_Y=2859
+BOTTOM_Y=3028
+SYMBOLS_ROW2_Y=2859
+SYMBOLS_BOTTOM_Y=3028
 KEY_123_X=62
 PERIOD_X=1142
 SYMBOLS_PAGE2_X=62
 ABC_X=84
 
 EMULATOR_PID=""
+mark_step() {
+  "$ADB" shell log -t BENBOARD_STEP "$1" >/dev/null 2>&1 || true
+}
 save_logs() {
   "$ADB" logcat -d -v threadtime > "$OUT/logcat.txt" 2>&1 || true
   "$ADB" shell dumpsys input_method > "$OUT/input_method.txt" 2>&1 || true
@@ -210,34 +211,42 @@ if ! try_apk "$APK" arm64; then
 fi
 
 sleep 0.2
+mark_step "01-first-open-immediate"
 "$ADB" exec-out screencap -p > "$OUT/01-first-open-immediate.png"
 sleep 5
+mark_step "02-first-open-5s"
 "$ADB" exec-out screencap -p > "$OUT/02-first-open-5s.png"
 
 # The empty box starts with automatic shift, so name that state first.
+mark_step "03-first-open-auto-shift"
 "$ADB" exec-out screencap -p > "$OUT/03-first-open-auto-shift.png"
 
 # Tap Shift once to turn automatic shift off.
 "$ADB" shell input tap "$SHIFT_X" "$SHIFT_Y"
 sleep 1
+mark_step "04-shift-off"
 "$ADB" exec-out screencap -p > "$OUT/04-shift-off.png"
 
 # Tap Shift again to turn it on manually.
 "$ADB" shell input tap "$SHIFT_X" "$SHIFT_Y"
 sleep 1
+mark_step "05-shift-on"
 "$ADB" exec-out screencap -p > "$OUT/05-shift-on.png"
 
 # Long-pressing Shift triggers its first more-key, Caps Lock.
 "$ADB" shell input swipe "$SHIFT_X" "$SHIFT_Y" "$SHIFT_X" "$SHIFT_Y" 2000
 sleep 1
+mark_step "06-caps-lock"
 "$ADB" exec-out screencap -p > "$OUT/06-caps-lock.png"
 
 "$ADB" shell input tap "$KEY_123_X" "$BOTTOM_Y"
 sleep 1
+mark_step "07-symbols-page-1"
 "$ADB" exec-out screencap -p > "$OUT/07-symbols-page-1.png"
 
 "$ADB" shell input tap "$SYMBOLS_PAGE2_X" "$SYMBOLS_ROW2_Y"
 sleep 1
+mark_step "08-symbols-page-2"
 "$ADB" exec-out screencap -p > "$OUT/08-symbols-page-2.png"
 
 "$ADB" shell input tap "$ABC_X" "$SYMBOLS_BOTTOM_Y"
@@ -246,9 +255,70 @@ sleep 1
 "$ADB" shell input swipe "$PERIOD_X" "$BOTTOM_Y" "$PERIOD_X" "$BOTTOM_Y" 1500 &
 SWIPE_PID=$!
 sleep 0.8
+mark_step "09-period-held"
 "$ADB" exec-out screencap -p > "$OUT/09-period-held.png"
 wait "$SWIPE_PID" || true
 sleep 0.5
+
+# Warm up suggestions by typing a word, then clear the box, close it, reopen it, and wait 3s.
+"$ADB" shell input tap 854 2691
+"$ADB" shell input tap 350 2522
+"$ADB" shell input tap 1286 2691
+"$ADB" shell input tap 1286 2691
+"$ADB" shell input tap 1214 2522
+sleep 5
+"$ADB" shell input keyevent KEYCODE_MOVE_END
+for i in 1 2 3 4 5; do
+  "$ADB" shell input keyevent KEYCODE_DEL
+done
+sleep 0.5
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 0.5
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+"$ADB" shell am start -W -n "$ACTIVITY" > "$OUT/start-reopen.log" 2>&1 || true
+for i in $(seq 1 30); do
+  IME_DUMP=$("$ADB" shell dumpsys input_method 2>/dev/null || true)
+  if echo "$IME_DUMP" | grep -Eq 'mInputShown=true|mIsInputViewShown=true' && echo "$IME_DUMP" | grep -q "$PACKAGE"; then
+    break
+  fi
+  sleep 1
+done
+sleep 3
+mark_step "10-reopen-after-suggestions-3s"
+"$ADB" exec-out screencap -p > "$OUT/10-reopen-after-suggestions-3s.png"
+mark_step "END"
+
+save_logs
+grep 'Time taken for suggestions update' "$OUT/logcat.txt" > "$OUT/time-taken.txt" || true
+
+state_between() {
+  local start="$1"
+  local end="$2"
+  awk -v s="BENBOARD_STEP: $start" -v e="BENBOARD_STEP: $end" '
+    index($0, s) {flag=1; next}
+    index($0, e) {flag=0}
+    flag && /KeyboardState/ {print}
+  ' "$OUT/logcat.txt"
+}
+require_state() {
+  local start="$1"
+  local end="$2"
+  local pattern="$3"
+  local state
+  state=$(state_between "$start" "$end")
+  if ! echo "$state" | grep -q "$pattern"; then
+    echo "Expected KeyboardState '$pattern' between $start and $end" >&2
+    echo "$state" >&2
+    exit 1
+  fi
+}
+require_state "03-first-open-auto-shift" "04-shift-off" "page=Base"
+require_state "04-shift-off" "05-shift-on" "page=ManuallyShifted"
+require_state "05-shift-on" "06-caps-lock" "code=capslock"
+require_state "06-caps-lock" "07-symbols-page-1" "kind=Symbols, page=Base"
+require_state "07-symbols-page-1" "08-symbols-page-2" "kind=Symbols, page=ManuallyShifted"
+require_state "08-symbols-page-2" "09-period-held" "kind=Alphabet0"
 
 check_different() {
   local a="$1"
@@ -270,5 +340,4 @@ check_different 06-caps-lock.png 07-symbols-page-1.png
 check_different 07-symbols-page-1.png 08-symbols-page-2.png
 check_different 08-symbols-page-2.png 09-period-held.png
 
-save_logs
 ls -lh "$OUT"
