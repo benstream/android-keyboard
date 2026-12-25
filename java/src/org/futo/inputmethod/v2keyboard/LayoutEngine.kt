@@ -145,6 +145,7 @@ data class LayoutEngine(
 
 
     private val isSwiftKeySymbols = keyboard.id.startsWith("swiftkey_symbols")
+    private val isSwiftKeySymbolsShifted = keyboard.id == "swiftkey_symbols_shift"
     private val isSwiftKeyMain = keyboard.id == SWIFTKEY_LAYOUT_ID
     private val roundRowHeights = isSwiftKeyMain || isSwiftKeySymbols
     private fun roundedRowHeight(row: LayoutRow): Int =
@@ -739,6 +740,7 @@ data class LayoutEngine(
                 it.firstNotNullOfOrNull { it.code }
             },
             isSwiftKeySymbols = isSwiftKeySymbols,
+            isSwiftKeySymbolsShifted = isSwiftKeySymbolsShifted,
             isSwiftKeyMain = isSwiftKeyMain
         )
     }
