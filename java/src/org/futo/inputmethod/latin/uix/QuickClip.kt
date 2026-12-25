@@ -268,6 +268,8 @@ object QuickClip {
             }
         }
 
+        if (texts.isEmpty() && item.uri == null) return null
+
         return QuickClipState(
             texts = texts.sortedBy {
                 it.occurrenceIndex
