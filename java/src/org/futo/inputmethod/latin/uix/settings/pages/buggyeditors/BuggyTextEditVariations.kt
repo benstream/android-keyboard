@@ -63,7 +63,15 @@ class WrappedIC(val ic: InputConnection) : InputConnection {
         Log.i("WrappedIC", "< [$id] $name")
         val result = fn()
         if(result != "" && result != null && result != Unit) {
-            Log.i("WrappedIC", "< [$id] -> $result")
+            val shown: Any = when (result) {
+                is CharSequence -> "len=${result.length}"
+                is ExtractedText -> "textLen=${result.text?.length}"
+                is SurroundingText -> "textLen=${result.text.length}"
+                is CompletionInfo -> "textLen=${result.text?.length}"
+                is CorrectionInfo -> "oldLen=${result.oldText?.length}, newLen=${result.newText?.length}"
+                else -> result as Any
+            }
+            Log.i("WrappedIC", "< [$id] -> $shown")
         }
         return result
     }
@@ -76,12 +84,12 @@ class WrappedIC(val ic: InputConnection) : InputConnection {
     override fun getExtractedText(request: ExtractedTextRequest?, flags: Int): ExtractedText? = log("getExtractedText(${request.niceString()}, $flags)") { ic.getExtractedText(request, flags) }
     override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean = log("deleteSurroundingText($beforeLength, $afterLength)") { ic.deleteSurroundingText(beforeLength, afterLength) }
     override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean = log("deleteSurroundingTextInCodePoints($beforeLength, $afterLength)") { ic.deleteSurroundingTextInCodePoints(beforeLength, afterLength) }
-    override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean = log("setComposingText($text, $newCursorPosition)") { ic.setComposingText(text, newCursorPosition) }
+    override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean = log("setComposingText(len=${text?.length}, $newCursorPosition)") { ic.setComposingText(text, newCursorPosition) }
     override fun setComposingRegion(start: Int, end: Int): Boolean = log("setComposingRegion($start, $end)") { ic.setComposingRegion(start, end) }
     override fun finishComposingText(): Boolean = log("finishComposingText()") { ic.finishComposingText() }
-    override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean = log("commitText($text, $newCursorPosition)") { ic.commitText(text, newCursorPosition) }
-    override fun commitCompletion(text: CompletionInfo?): Boolean = log("commitCompletion($text)") { ic.commitCompletion(text) }
-    override fun commitCorrection(correctionInfo: CorrectionInfo?): Boolean = log("commitCorrection($correctionInfo)") { ic.commitCorrection(correctionInfo) }
+    override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean = log("commitText(len=${text?.length}, $newCursorPosition)") { ic.commitText(text, newCursorPosition) }
+    override fun commitCompletion(text: CompletionInfo?): Boolean = log("commitCompletion(textLen=${text?.text?.length})") { ic.commitCompletion(text) }
+    override fun commitCorrection(correctionInfo: CorrectionInfo?): Boolean = log("commitCorrection(oldLen=${correctionInfo?.oldText?.length}, newLen=${correctionInfo?.newText?.length})") { ic.commitCorrection(correctionInfo) }
     override fun setSelection(start: Int, end: Int): Boolean = log("setSelection($start, $end)") { ic.setSelection(start, end) }
     override fun performEditorAction(editorAction: Int): Boolean = log("performEditorAction($editorAction)") { ic.performEditorAction(editorAction) }
     override fun performContextMenuAction(id: Int): Boolean = log("performContextMenuAction($id)") { ic.performContextMenuAction(id) }
@@ -103,7 +111,7 @@ class WrappedIC(val ic: InputConnection) : InputConnection {
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     override fun previewHandwritingGesture(gesture: PreviewableHandwritingGesture, cancellationSignal: CancellationSignal?): Boolean = log("previewHandwritingGesture($gesture, $cancellationSignal)") { ic.previewHandwritingGesture(gesture, cancellationSignal) }
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-    override fun replaceText(start: Int, end: Int, text: CharSequence, newCursorPosition: Int, textAttribute: TextAttribute?): Boolean = log("replaceText($start, $end, $text, $newCursorPosition, $textAttribute)") { ic.replaceText(start, end, text, newCursorPosition, textAttribute) }
+    override fun replaceText(start: Int, end: Int, text: CharSequence, newCursorPosition: Int, textAttribute: TextAttribute?): Boolean = log("replaceText($start, $end, len=${text.length}, $newCursorPosition, $textAttribute)") { ic.replaceText(start, end, text, newCursorPosition, textAttribute) }
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     override fun requestCursorUpdates(cursorUpdateMode: Int, cursorUpdateFilter: Int): Boolean = log("requestCursorUpdates($cursorUpdateMode, $cursorUpdateFilter)") { ic.requestCursorUpdates(cursorUpdateMode, cursorUpdateFilter) }
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
@@ -111,7 +119,7 @@ class WrappedIC(val ic: InputConnection) : InputConnection {
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     override fun setComposingRegion(start: Int, end: Int, textAttribute: TextAttribute?): Boolean = log("setComposingRegion($start, $end, $textAttribute)") { ic.setComposingRegion(start, end, textAttribute) }
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    override fun setComposingText(text: CharSequence, newCursorPosition: Int, textAttribute: TextAttribute?): Boolean = log("setComposingText($text, $newCursorPosition, $textAttribute)") { ic.setComposingText(text, newCursorPosition, textAttribute) }
+    override fun setComposingText(text: CharSequence, newCursorPosition: Int, textAttribute: TextAttribute?): Boolean = log("setComposingText(len=${text.length}, $newCursorPosition, $textAttribute)") { ic.setComposingText(text, newCursorPosition, textAttribute) }
     @RequiresApi(Build.VERSION_CODES.S)
     override fun setImeConsumesInput(imeConsumesInput: Boolean): Boolean = log("setImeConsumesInput($imeConsumesInput)") { ic.setImeConsumesInput(imeConsumesInput) }
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -119,7 +127,7 @@ class WrappedIC(val ic: InputConnection) : InputConnection {
     @RequiresApi(Build.VERSION_CODES.N_MR1)
     override fun commitContent(inputContentInfo: InputContentInfo, flags: Int, opts: Bundle?): Boolean = log("commitContent($inputContentInfo, $flags, $opts)") { ic.commitContent(inputContentInfo, flags, opts) }
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    override fun commitText(text: CharSequence, newCursorPosition: Int, textAttribute: TextAttribute?): Boolean = log("commitText($text, $newCursorPosition, $textAttribute)") { ic.commitText(text, newCursorPosition, textAttribute) }
+    override fun commitText(text: CharSequence, newCursorPosition: Int, textAttribute: TextAttribute?): Boolean = log("commitText(len=${text.length}, $newCursorPosition, $textAttribute)") { ic.commitText(text, newCursorPosition, textAttribute) }
 
     override fun equals(other: Any?): Boolean = ic.equals(other)
     override fun hashCode(): Int = ic.hashCode()

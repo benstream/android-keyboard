@@ -151,7 +151,7 @@ open class BuggyBaseInputConnection : InputConnection {
      * cleared.
      */
     override fun commitText(text: CharSequence, newCursorPosition: Int): Boolean {
-        if (DEBUG) Log.v(TAG, "commitText(" + text + ", " + newCursorPosition + ")")
+        if (DEBUG) Log.v(TAG, "commitText(len=" + text.length + ", " + newCursorPosition + ")")
         replaceText(text, newCursorPosition, false)
         onInvalidate("commitText")
         sendCurrentText()
@@ -554,7 +554,7 @@ open class BuggyBaseInputConnection : InputConnection {
      * composing text. The new text is marked as in a composing state with the composing style.
      */
     override fun setComposingText(text: CharSequence, newCursorPosition: Int): Boolean {
-        if (DEBUG) Log.v(TAG, "setComposingText(" + text + ", " + newCursorPosition + ")")
+        if (DEBUG) Log.v(TAG, "setComposingText(len=" + text.length + ", " + newCursorPosition + ")")
         replaceText(text, newCursorPosition, true)
         onInvalidate("setComposingText")
         return true
@@ -726,7 +726,7 @@ open class BuggyBaseInputConnection : InputConnection {
         if (DEBUG) {
             Log.v(
                 TAG,
-                "replaceText " + start + ", " + end + ", " + text + ", " + newCursorPosition
+                "replaceText " + start + ", " + end + ", len=" + text.length + ", " + newCursorPosition
             )
         }
 
@@ -824,9 +824,9 @@ open class BuggyBaseInputConnection : InputConnection {
                         + a
                         + " to "
                         + b
-                        + " with \""
-                        + text
-                        + "\", composing="
+                        + " with len="
+                        + text.length
+                        + ", composing="
                         + composing
                         + ", newCursorPosition="
                         + newCursorPosition

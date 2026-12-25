@@ -795,7 +795,7 @@ class JapaneseIME(val helper: IMEHelper) : IMEInterface {
             if (output.result.cursorOffset == -outputText.codePointCount(0, outputText.length)) {
                 position = MozcUtil.CURSOR_POSITION_HEAD
             } else {
-                if(BuildConfig.DEBUG) Log.e(TAG, "Unsupported position: " + output.result.toString())
+                if(BuildConfig.DEBUG) Log.e(TAG, "Unsupported position: resultLen=" + output.result.value.length)
             }
         }
         if (!inputConnection.commitText(outputText, position)) {
@@ -842,7 +842,7 @@ class JapaneseIME(val helper: IMEHelper) : IMEInterface {
                 if (output.hasResult()) output.result.value else null,
                 if (output.hasPreedit()) output.preedit else null,
             )
-            if(BuildConfig.DEBUG) Log.d(TAG, "onRender selectionTracker ${if (output.hasDeletionRange()) output.deletionRange else null}, ${if (output.hasResult()) output.result.value else null}, ${if (output.hasPreedit()) output.preedit else null}")
+            if(BuildConfig.DEBUG) Log.d(TAG, "onRender selectionTracker ${if (output.hasDeletionRange()) output.deletionRange else null}, ${if (output.hasResult()) output.result.value.length else null}, ${if (output.hasPreedit()) output.preedit.segmentCount else null}")
         } finally {
             inputConnection.endBatchEdit()
         }

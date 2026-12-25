@@ -504,10 +504,10 @@ class SwipeDecoderDictionary(val context: Context, val locale: Locale) : Diction
                 Log.d("SwipeDecoderDictionary", "json = $ser")
             }
 
-            Log.d("SwipeDecoderDictionary", "Context = $wordsContext")
+            Log.d("SwipeDecoderDictionary", "Context = ${wordsContext.size} words, lengths=${wordsContext.map { it.length }}")
             Log.d("SwipeDecoderDictionary", "curr scale is  ${appliedLayoutInfo.sx} ${appliedLayoutInfo.sy}")
             Log.d("SwipeDecoderDictionary", "curr offset is ${appliedLayoutInfo.ox} ${appliedLayoutInfo.oy}")
-            Log.d("SwipeDecoderDictionary", "outputs = ${results.joinToString { "Word(\"${it.word}\", score=${it.score}, lm=${it.lmScore}, ctc=${it.ctcScore})" }}")
+            Log.d("SwipeDecoderDictionary", "outputs = ${results.size} results: ${results.joinToString { "len=${it.word.length}, score=${it.score}, lm=${it.lmScore}, ctc=${it.ctcScore}" }}")
         }
 
         val list = ArrayList<SuggestedWords.SuggestedWordInfo>(results.size)
