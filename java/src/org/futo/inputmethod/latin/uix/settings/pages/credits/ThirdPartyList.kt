@@ -35,6 +35,20 @@ val ThirdPartyList: List<ThirdPartyItem> = listOf(
         License.MIT
     ),
     TP(
+        "transcribe.cpp",
+        "asr4all speech recognition by transcribe.cpp",
+        "https://gitlab.futo.org/keyboard/transcribe.cpp",
+        "Copyright (c) 2026 The transcribe.cpp authors",
+        License.MIT
+    ),
+    TP(
+        "ggml",
+        "ggml, used by transcribe.cpp",
+        "https://github.com/ggml-org/ggml",
+        "Copyright (c) 2023-2026 The ggml authors",
+        License.MIT
+    ),
+    TP(
         "mozc",
         "Japanese input powered by mozc",
         "https://github.com/google/mozc",

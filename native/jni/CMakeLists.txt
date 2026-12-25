@@ -87,4 +87,8 @@ if(NOT EXT_BUILD)
             jni_latinime_common_static
             log
             dl)
+
+    if(ANDROID_ABI MATCHES "^(arm64-v8a|x86_64)$")
+        add_subdirectory(src/asr4all)
+    endif()
 endif()

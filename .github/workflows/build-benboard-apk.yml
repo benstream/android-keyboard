@@ -47,6 +47,9 @@ jobs:
           cp build/outputs/apk/swiftkey/debug/*.apk dist/benboard.apk
           ls -lh dist/benboard.apk
 
+      - name: Check libasr4all.so
+        run: bash .github/scripts/check-asr4all-library.sh dist/benboard.apk
+
       - name: Upload benboard APK
         uses: actions/upload-artifact@v4
         with:
