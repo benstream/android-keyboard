@@ -410,6 +410,28 @@ android {
     }
 }
 
+def swipeModelFixCommand = 'git -C java/assets/futo-swipe lfs pull --include="*.pte"'
+
+tasks.register('checkSwipeModels') {
+    doLast {
+        def modelFiles = fileTree(file('java/assets/futo-swipe')) { include '**/*.pte' }.files
+        if (modelFiles.isEmpty()) {
+            throw new GradleException("No swipe model .pte files found in java/assets/futo-swipe. Run: ${swipeModelFixCommand}")
+        }
+        modelFiles.each { modelFile ->
+            def bytes = modelFile.bytes
+            def header = new String(bytes, 0, Math.min(bytes.length, 128), 'UTF-8')
+            if (header.contains('git-lfs.github.com/spec/v1')) {
+                throw new GradleException("Swipe model ${modelFile} is a Git LFS pointer, not the real model. Run: ${swipeModelFixCommand}")
+            }
+        }
+    }
+}
+
+tasks.matching { it.name ==~ /assemble.*(Debug|Release)/ }.configureEach {
+    dependsOn 'checkSwipeModels'
+}
+
 dependencies {
     implementation 'androidx.core:core-ktx:1.19.1'
     implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.11.1'

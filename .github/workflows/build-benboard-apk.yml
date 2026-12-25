@@ -5,12 +5,25 @@ on:
   pull_request:
     branches: [master]
   workflow_dispatch:
+    inputs:
+      clean_build:
+        description: "Build without restoring caches (clean build)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')) || github.event_name == 'pull_request' }}
+
+env:
+  ANDROID_SDK_DIR: /usr/local/lib/android/sdk
+
 jobs:
   build:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -19,33 +32,85 @@ jobs:
           submodules: recursive
           fetch-depth: 1
 
+      - name: Fetch swipe models
+        run: git -C java/assets/futo-swipe lfs pull --include="*.pte"
+
       - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
 
+      - name: Restore Android SDK cache
+        id: android-sdk-cache
+        if: ${{ inputs.clean_build != true }}
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ env.ANDROID_SDK_DIR }}/ndk/28.2.13676358
+            ${{ env.ANDROID_SDK_DIR }}/cmake/3.22.1
+          key: android-sdk-${{ runner.os }}-ndk-28.2.13676358-cmake-3.22.1-v1
+
       - name: Install Android SDK packages
+        env:
+          SDK_CACHE_HIT: ${{ steps.android-sdk-cache.outputs.cache-hit }}
         run: |
+          if [ "$SDK_CACHE_HIT" = "true" ] && [ -d "$ANDROID_HOME/ndk/28.2.13676358" ] && [ -d "$ANDROID_HOME/cmake/3.22.1" ] && [ -d "$ANDROID_HOME/platforms/android-37.1" ] && [ -d "$ANDROID_HOME/build-tools/37.0.0" ]; then
+            echo "Android SDK packages restored from cache"
+            exit 0
+          fi
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" "platforms;android-37.1" "build-tools;37.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
 
+      - name: Save Android SDK cache
+        if: ${{ inputs.clean_build != true && github.event_name != 'pull_request' && steps.android-sdk-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ env.ANDROID_SDK_DIR }}/ndk/28.2.13676358
+            ${{ env.ANDROID_SDK_DIR }}/cmake/3.22.1
+          key: ${{ steps.android-sdk-cache.outputs.cache-primary-key }}
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+          cache-disabled: ${{ inputs.clean_build == true }}
 
       - name: Build benboard debug APK
         env:
           VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: "1.0-benboard-${{ github.run_number }}"
           BRANCH_NAME: ${{ github.ref_name }}
-        run: ./gradlew testSwiftkeyDebugUnitTest assembleSwiftkeyDebug --stacktrace
+        run: ./gradlew testSwiftkeyDebugUnitTest assembleSwiftkeyDebug --stacktrace ${{ inputs.clean_build == true && '--no-build-cache' || '' }}
 
       - name: Collect APK
         run: |
           mkdir -p dist
           cp build/outputs/apk/swiftkey/debug/*.apk dist/benboard.apk
           ls -lh dist/benboard.apk
+
+      - name: Verify ARM APK swipe assets
+        run: |
+          python3 - <<'PY'
+          import zipfile
+
+          expected = {
+              "assets/futo-swipe/honorable_sturgeon/model_fp32.pte": 2649856,
+              "assets/futo-swipe/magic_macaw/model_fp32.pte": 1247468,
+              "assets/futo-swipe/chosen_planarian/context_lm.pte": 6247616,
+          }
+          with zipfile.ZipFile("dist/benboard.apk") as apk:
+              names = set(apk.namelist())
+              for path, size in expected.items():
+                  info = apk.getinfo(path)
+                  if info.file_size != size:
+                      raise SystemExit(f"{path} is {info.file_size} bytes, expected {size}")
+              if "lib/arm64-v8a/libswipe_jni.so" not in names:
+                  raise SystemExit("lib/arm64-v8a/libswipe_jni.so missing from ARM APK")
+          print("ARM APK contains full-size swipe models and arm64 libswipe_jni.so")
+          PY
 
       - name: Upload benboard APK
         uses: actions/upload-artifact@v4
@@ -63,7 +128,6 @@ jobs:
     if: github.event_name == 'push'
     needs: build
     runs-on: ubuntu-latest
-    continue-on-error: true
     timeout-minutes: 25
     permissions:
       contents: read
@@ -74,6 +138,9 @@ jobs:
           submodules: recursive
           fetch-depth: 1
 
+      - name: Fetch swipe models
+        run: git -C java/assets/futo-swipe lfs pull --include="*.pte"
+
       - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
@@ -82,6 +149,8 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-disabled: true
 
       - name: Download benboard APK
         uses: actions/download-artifact@v4
@@ -90,7 +159,6 @@ jobs:
           path: dist
 
       - name: Install emulator packages
-        continue-on-error: true
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
@@ -98,7 +166,6 @@ jobs:
 
       - name: Capture screenshots
         id: capture
-        continue-on-error: true
         env:
           VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: "1.0-benboard-${{ github.run_number }}"
@@ -119,3 +186,75 @@ jobs:
           echo "### benboard screenshots" >> "$GITHUB_STEP_SUMMARY"
           echo "Capture outcome: ${{ steps.capture.outcome }}" >> "$GITHUB_STEP_SUMMARY"
           echo "Download the **benboard-screenshots** artifact for the PNGs and logcat." >> "$GITHUB_STEP_SUMMARY"
+
+  swipe-x86_64:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Fetch swipe models
+        run: git -C java/assets/futo-swipe lfs pull --include="*.pte"
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Android SDK and emulator packages
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-37.1" "build-tools;37.0.0" "ndk;28.2.13676358" "cmake;3.22.1" "platform-tools" "emulator" "system-images;android-30;google_apis;x86_64"
+
+      - name: Build x86_64 test APK
+        env:
+          BENBOARD_ABI: x86_64
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: "1.0-benboard-${{ github.run_number }}"
+          BRANCH_NAME: ${{ github.ref_name }}
+        run: ./gradlew assembleSwiftkeyDebug --stacktrace
+
+      - name: Collect x86_64 test APK
+        run: |
+          mkdir -p dist
+          cp build/outputs/apk/swiftkey/debug/*.apk dist/benboard-x86_64.apk
+          ls -lh dist/benboard-x86_64.apk
+
+      - name: Run x86_64 swipe tests
+        id: swipe
+        env:
+          BENBOARD_APK: dist/benboard-x86_64.apk
+          BENBOARD_OUT: screenshots-x86_64
+          BENBOARD_SWIPE_MODE: x86_64
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: "1.0-benboard-${{ github.run_number }}"
+          BRANCH_NAME: ${{ github.ref_name }}
+        run: bash .github/scripts/capture-benboard-screenshots.sh
+
+      - name: Upload x86_64 swipe results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benboard-swipe-x86_64
+          path: screenshots-x86_64/
+          if-no-files-found: warn
+
+      - name: Write x86_64 swipe summary
+        if: always()
+        run: |
+          echo "### benboard x86_64 swipe tests" >> "$GITHUB_STEP_SUMMARY"
+          echo "Swipe outcome: ${{ steps.swipe.outcome }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Download the **benboard-swipe-x86_64** artifact for the PNGs and logcat." >> "$GITHUB_STEP_SUMMARY"

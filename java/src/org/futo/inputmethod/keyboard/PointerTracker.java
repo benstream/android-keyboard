@@ -685,13 +685,25 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         // A gesture should start only from a non-modifier key. Note that the gesture detection is
         // disabled when the key is repeating.
         mIsDetectingGesture = (mKeyboard != null) && mKeyboard.mId.isAlphabetKeyboard()
-                && key != null && !key.isModifier();
+                && shouldStartGestureFromKey(key);
         if (mIsDetectingGesture) {
             mBatchInputArbiter.addDownEventPoint(x, y, eventTime,
                     sTypingTimeRecorder.getLastLetterTypingTime(), getActivePointerTrackerCount());
             mGestureStrokeDrawingPoints.onDownEvent(
                     x, y, mBatchInputArbiter.getElapsedTimeSinceFirstDown(eventTime));
         }
+    }
+
+    private static boolean isSwiftKeyComma(final Key key) {
+        return key != null && key.isSwiftKeyMain() && key.getCode() == Constants.CODE_COMMA;
+    }
+
+    private static boolean shouldStartGestureFromKey(final Key key) {
+        if (key == null || key.isModifier()) {
+            return false;
+        }
+        return !(key.isSwiftKeyMain()
+                && (key.getCode() == Constants.CODE_PERIOD || key.getCode() == Constants.CODE_COMMA));
     }
 
     /* package */ boolean isShowingMoreKeysPanel() {
@@ -1046,6 +1058,14 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             return;
         }
 
+        if (newKey != oldKey && isSwiftKeyComma(oldKey)) {
+            detectAndSendKey(oldKey, mKeyX, mKeyY, eventTime);
+            setReleasedKeyGraphics(oldKey, true /* withAnimation */);
+            sTimerProxy.cancelKeyTimersOf(this);
+            cancelTrackingForAction();
+            return;
+        }
+
         if (sGestureEnabler.shouldHandleGesture()) {
             // Register move event on gesture tracker.
             onGestureMoveEvent(x, y, eventTime, true /* isMajorEvent */, newKey);
@@ -1119,6 +1139,14 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                 dragFingerFromOldKeyToNewKey(newKey, x, y, eventTime, oldKey, x, y);
             }
             mKeyboardLayoutHasBeenChanged = false;
+        }
+
+        if (!isShowingMoreKeysPanel() && !mIsTrackingForActionDisabled
+                && mCurrentKey != null && mCurrentKey.isFastLongPress()
+                && !mCurrentKey.isOnKey(x, y)) {
+            mLastX = x;
+            mLastY = y;
+            onLongPressed();
         }
 
         mStartedOnFastLongPress = false;
@@ -1346,7 +1374,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         if (mIsInDraggingFinger && key.getMoreKeys() == null) return;
 
         int delay = getLongPressTimeout(key.getCode());
-        if(key.isFastLongPress()) delay /= 2;
+        if(key.isFastLongPress() && !(key.isSwiftKeyMain() && key.getCode() == Constants.CODE_PERIOD)) delay /= 2;
         if (delay <= 0) return;
         sTimerProxy.startLongPressTimerOf(this, delay);
     }
