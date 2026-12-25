@@ -51,17 +51,18 @@ private val darkScheme = baseScheme.copy(
             keyRoundness = 0.82f,
             keyBorders = true,
             textSizeMultiplier = 0.90f,
-            hintSizeMultiplier = 1.23f,
+            hintSizeMultiplier = 1.07f,
             textWeight = 400f,
-            hintWeight = 400f,
-            spaceLabelWeight = 600f,
-            keyIconSizeMultiplier = 1.555f,
-            hintIconSizeMultiplier = 0.82f,
+            hintWeight = 300f,
+            spaceLabelWeight = 500f,
+            keyIconSizeMultiplier = 1.945f,
+            hintIconSizeMultiplier = 0.957f,
             suggestionBarHeightDp = 38.0f,
             showSuggestionIndicators = false,
             centerHints = true,
             enterKeyUsesKeyColor = true,
-            capsLockUsesKeyColor = true
+            capsLockUsesKeyColor = true,
+            swiftKeyIcons = true
         )
     )
 )

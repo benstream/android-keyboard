@@ -58,3 +58,64 @@ jobs:
         run: |
           echo "### benboard APK" >> "$GITHUB_STEP_SUMMARY"
           echo "Download the **benboard** artifact from this run and install \`benboard.apk\`." >> "$GITHUB_STEP_SUMMARY"
+
+  screenshots:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Download benboard APK
+        uses: actions/download-artifact@v4
+        with:
+          name: benboard
+          path: dist
+
+      - name: Install emulator packages
+        continue-on-error: true
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platform-tools" "emulator" "system-images;android-30;google_apis;x86_64"
+
+      - name: Capture screenshots
+        id: capture
+        continue-on-error: true
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: "1.0-benboard-${{ github.run_number }}"
+          BRANCH_NAME: ${{ github.ref_name }}
+        run: bash .github/scripts/capture-benboard-screenshots.sh
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benboard-screenshots
+          path: screenshots/
+          if-no-files-found: warn
+
+      - name: Write screenshot summary
+        if: always()
+        run: |
+          echo "### benboard screenshots" >> "$GITHUB_STEP_SUMMARY"
+          echo "Capture outcome: ${{ steps.capture.outcome }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Download the **benboard-screenshots** artifact for the PNGs and logcat." >> "$GITHUB_STEP_SUMMARY"

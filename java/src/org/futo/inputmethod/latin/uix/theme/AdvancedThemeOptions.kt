@@ -51,4 +51,6 @@ data class AdvancedThemeOptions(
     val enterKeyUsesKeyColor: Boolean = false,
 
     val capsLockUsesKeyColor: Boolean = false,
+
+    val swiftKeyIcons: Boolean = false,
 )

@@ -482,6 +482,18 @@ public class KeyboardView extends View {
                 labelBaseline = centerY + labelCharHeight / 2.0f + keyHeight * 0.2f;
             }
 
+            if (key.isSwiftKeyMain()) {
+                if (key.getCode() == Constants.CODE_SPACE && !label.isEmpty()) {
+                    labelBaseline = keyHeight * 0.762f;
+                } else if (".".equals(label)) {
+                    labelBaseline = keyHeight * 0.789f;
+                } else if (",".equals(label)) {
+                    labelBaseline = keyHeight * 0.807f;
+                } else if (label.length() == 1 && Character.isLetter(label.charAt(0))) {
+                    labelBaseline = keyHeight * 0.8435f;
+                }
+            }
+
             // Horizontal label text alignment
             if (key.isAlignLabelOffCenter()) {
                 // The label is placed off center of the key. Used mainly on "phone number" layout.
@@ -576,6 +588,9 @@ public class KeyboardView extends View {
                     hintX = centerX;
                 }
                 paint.setTextAlign(Align.CENTER);
+            }
+            if (key.isSwiftKeyMain()) {
+                hintBaseline = keyHeight * (key.getCode() == Constants.CODE_PERIOD ? 0.3325f : 0.3265f);
             }
             final float adjustmentY = params.mHintLabelVerticalAdjustment * labelCharHeight;
             canvas.drawText(
