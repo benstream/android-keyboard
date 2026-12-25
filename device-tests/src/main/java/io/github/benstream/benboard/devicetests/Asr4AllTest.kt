@@ -4,6 +4,10 @@ import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
+import org.futo.inputmethod.latin.uix.FileKind
+import org.futo.inputmethod.latin.uix.ResourceHelper
+import org.futo.inputmethod.latin.uix.preferenceKeyFor
+import org.futo.inputmethod.latin.uix.setSetting
 import org.futo.voiceinput.shared.asr4all.Asr4AllModel
 import org.futo.voiceinput.shared.engine.SpeechConfig
 import org.futo.voiceinput.shared.engine.SpeechEngine
@@ -13,6 +17,7 @@ import org.futo.voiceinput.shared.engine.createSpeechEngine
 import org.futo.voiceinput.shared.types.Language
 import org.futo.voiceinput.shared.whisper.ModelManager
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -21,6 +26,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.Locale
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
@@ -70,6 +76,18 @@ class Asr4AllTest {
     private fun assertHeard(text: String) {
         Log.i("DeviceTests", "asr4all heard: $text")
         assertTrue("asr4all heard: $text", TestSpeech.shareOfWordsIn(text) >= 0.7)
+    }
+
+    /** Leaves the model imported, so the screenshots taken after the tests show it. */
+    @Test
+    fun importedAsr4AllModelIsUsedForEnglish() {
+        val imported = File(context.getExternalFilesDir(null), "asr4all_en.gguf")
+        TestSpeech.copyAsr4AllModelTo(imported)
+        runBlocking { context.setSetting(FileKind.Asr4All.preferenceKeyFor("en"), imported.name) }
+
+        val model = ResourceHelper.tryFindingVoiceInputModelForLocale(context, Locale.US)
+        assertTrue("English model is $model", model is Asr4AllModel)
+        assertEquals(imported.absolutePath, (model as Asr4AllModel).file.absolutePath)
     }
 
     @Test

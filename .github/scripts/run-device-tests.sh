@@ -53,5 +53,5 @@ RUNNER=$("$ADB" shell pm list instrumentation | tr -d '\r' | sed -n 's/^instrume
 "$ADB" logcat -d -s DeviceTests:I | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
 grep -q '^OK (' "$OUT/result.txt"
 if [ -n "$SCREENS" ] && [ -n "$MODEL" ]; then
-  bash "$(dirname "$0")/capture-asr4all-screens.sh" "$MODEL" "$SCREENS"
+  bash "$(dirname "$0")/capture-asr4all-screens.sh" "$SCREENS"
 fi

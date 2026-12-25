@@ -37,6 +37,14 @@ android {
     }
 }
 
+// The app's release build shrinks but keeps every name (-dontobfuscate in proguard-rules.pro), so the
+// test APK's references still match. This check only looks for a mapping file and refuses to build.
+tasks.configureEach { task ->
+    if (task.name.startsWith("checkTestedAppObfuscation")) {
+        task.enabled = false
+    }
+}
+
 dependencies {
     // Already in the app, so they must not be in the test APK too
     compileOnly project(':voiceinput-shared')
