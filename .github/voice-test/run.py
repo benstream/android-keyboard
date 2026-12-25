@@ -1,6 +1,5 @@
 """Dictates generated speech into text boxes on a virtual phone and checks what arrives in them."""
 import base64
-import difflib
 import json
 import os
 import re
@@ -76,7 +75,14 @@ def heard(value, spoken=SPOKEN):
     a, b = words(spoken), words(value)
     if not a:
         return 0
-    return sum(m.size for m in difflib.SequenceMatcher(None, a, b, False).get_matching_blocks()) / len(a)
+    # The longest common subsequence. difflib can match the wrong copy of a sentence that is said more than once.
+    best = [0] * (len(b) + 1)
+    for x in a:
+        row = [0]
+        for i, y in enumerate(b):
+            row.append(best[i] + 1 if x == y else max(best[i + 1], row[i]))
+        best = row
+    return best[-1] / len(a)
 
 
 def nodes():
