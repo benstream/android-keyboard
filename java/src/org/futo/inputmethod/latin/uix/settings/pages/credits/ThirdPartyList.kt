@@ -45,7 +45,9 @@ val ThirdPartyList: List<ThirdPartyItem> = listOf(
         "ggml",
         "ggml, used by transcribe.cpp",
         "https://github.com/ggml-org/ggml",
-        "Copyright (c) 2023-2026 The ggml authors",
+        """Copyright (c) 2023-2026 The ggml authors
+Copyright 2024 Mozilla Foundation
+Copyright (c) 2023 Jeffrey Quesnelle and Bowen Peng""",
         License.MIT
     ),
     TP(
