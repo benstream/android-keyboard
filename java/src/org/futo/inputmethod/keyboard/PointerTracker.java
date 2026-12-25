@@ -694,6 +694,10 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         }
     }
 
+    private static boolean isSwiftKeyComma(final Key key) {
+        return key != null && key.isSwiftKeyMain() && key.getCode() == Constants.CODE_COMMA;
+    }
+
     private static boolean shouldStartGestureFromKey(final Key key) {
         if (key == null || key.isModifier()) {
             return false;
@@ -1058,6 +1062,14 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             return;
         }
 
+        if (newKey != oldKey && isSwiftKeyComma(oldKey)) {
+            detectAndSendKey(oldKey, mKeyX, mKeyY, eventTime);
+            setReleasedKeyGraphics(oldKey, true /* withAnimation */);
+            sTimerProxy.cancelKeyTimersOf(this);
+            cancelTrackingForAction();
+            return;
+        }
+
         if (sGestureEnabler.shouldHandleGesture()) {
             // Register move event on gesture tracker.
             onGestureMoveEvent(x, y, eventTime, true /* isMajorEvent */, newKey);
@@ -1131,6 +1143,14 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                 dragFingerFromOldKeyToNewKey(newKey, x, y, eventTime, oldKey, x, y);
             }
             mKeyboardLayoutHasBeenChanged = false;
+        }
+
+        if (!isShowingMoreKeysPanel() && !mIsTrackingForActionDisabled
+                && mCurrentKey != null && mCurrentKey.isFastLongPress()
+                && !mCurrentKey.isOnKey(x, y)) {
+            mLastX = x;
+            mLastY = y;
+            onLongPressed();
         }
 
         mStartedOnFastLongPress = false;

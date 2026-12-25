@@ -221,10 +221,7 @@ print("")
 '
 }
 clear_text_box() {
-  "$ADB" shell input keyevent KEYCODE_MOVE_END
-  for i in $(seq 1 24); do
-    "$ADB" shell input keyevent KEYCODE_DEL
-  done
+  "$ADB" shell input keyevent KEYCODE_MOVE_END $(printf 'KEYCODE_DEL %.0s' $(seq 1 50))
   sleep 0.5
 }
 save_failure() {
@@ -369,7 +366,7 @@ if [ -z "$PID_BEFORE" ]; then
   exit 1
 fi
 clear_text_box
-for i in 1 2 3 4 5 6; do
+for i in $(seq 1 20); do
   mark_step "13-period-hold-slide-$i"
   "$ADB" shell input swipe 1188 3028 900 2900 1500
   sleep 1
@@ -380,8 +377,10 @@ for i in 1 2 3 4 5 6; do
   check_alive "period-quick-slide-$i"
 done
 PERIOD_TEXT=$(read_text_box)
-if [ "$PERIOD_TEXT" != "!!!!!!!!!!!!" ]; then
-  echo "Period hold-and-slide plus quick slide expected 12 '!' but got: [$PERIOD_TEXT]" >&2
+PERIOD_TEXT=${PERIOD_TEXT% }
+EXPECTED_PERIOD_TEXT=$(printf '!%.0s' $(seq 1 40))
+if [ "$PERIOD_TEXT" != "$EXPECTED_PERIOD_TEXT" ]; then
+  echo "Period hold-and-slide plus quick slide expected 40 '!' but got: [$PERIOD_TEXT]" >&2
   save_failure "period-result"
   exit 1
 fi
@@ -396,6 +395,7 @@ wait "$QS_PID" || true
 sleep 1
 check_alive "period-quick-slide-popup"
 POPUP_TEXT=$(read_text_box)
+POPUP_TEXT=${POPUP_TEXT% }
 if [ "$POPUP_TEXT" != "!" ]; then
   echo "Period quick slide popup capture expected '!' but got: [$POPUP_TEXT]" >&2
   save_failure "period-quick-slide-popup"
@@ -436,7 +436,23 @@ clear_text_box
 quick_slide "15-comma-quick-slide" 360 3028 200 2859
 COMMA_TEXT=$(read_text_box)
 echo "Quick slide from comma produced: [$COMMA_TEXT]"
+COMMA_TEXT=${COMMA_TEXT% }
+if [ "$COMMA_TEXT" != "," ]; then
+  echo "Quick slide from comma expected one ',' but got: [$COMMA_TEXT]" >&2
+  save_failure "comma-quick-slide"
+  exit 1
+fi
 "$ADB" exec-out screencap -p > "$OUT/15-comma-quick-slide.png"
+
+clear_text_box
+quick_slide "15b-comma-drift" 360 3028 450 3028
+COMMA_DRIFT_TEXT=$(read_text_box)
+COMMA_DRIFT_TEXT=${COMMA_DRIFT_TEXT% }
+if [ "$COMMA_DRIFT_TEXT" != "," ]; then
+  echo "Comma drift expected one ',' but got: [$COMMA_DRIFT_TEXT]" >&2
+  save_failure "comma-drift"
+  exit 1
+fi
 
 quick_slide "16-number-quick-slide" 648 2353 500 2522
 quick_slide "17-space-quick-slide" 774 3028 600 3028
