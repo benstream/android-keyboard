@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Build
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -23,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -49,13 +53,13 @@ fun SetupContainer(inner: @Composable () -> Unit) {
                 .fillMaxWidth()
                 .weight(0.75f)
         ) {
-            Icon(
-                painter = painterResource(id = R.drawable.ic_launcher_foreground),
+            Image(
+                painter = painterResource(id = R.drawable.benboard_logo_stacked),
                 contentDescription = null,
                 modifier = Modifier
                     .matchParentSize()
-                    .align(Alignment.Center),
-                tint = MaterialTheme.colorScheme.onBackground
+                    .padding(24.dp),
+                contentScale = ContentScale.Fit
             )
         }
 
@@ -122,6 +126,12 @@ fun SetupEnableIME() {
                     .fillMaxWidth()
                     .padding(16.dp)
             ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_benboard_flat),
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.setup_open_input_settings))
             }
         }
@@ -163,6 +173,12 @@ fun SetupChangeDefaultIME(doublePackage: Boolean = true) {
                     .fillMaxWidth()
                     .padding(16.dp)
             ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_benboard_flat),
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.setup_switch_input_methods))
             }
         }

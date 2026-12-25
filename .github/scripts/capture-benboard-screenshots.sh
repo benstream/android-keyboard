@@ -787,6 +787,17 @@ if [ "$RELEASE_VARIANT" = "0" ]; then
   "$ADB" shell input swipe 720 3000 720 800 300
   sleep 2
   "$ADB" exec-out screencap -p > "$OUT/21-launcher.png"
+  "$ADB" shell am start -W -a android.settings.INPUT_METHOD_SETTINGS > "$OUT/start-ime-settings.log" 2>&1 || true
+  sleep 2
+  "$ADB" exec-out screencap -p > "$OUT/23-keyboard-entry.png"
+  "$ADB" shell input keyevent KEYCODE_HOME
+  sleep 1
+  "$ADB" shell cmd notification post -i @$PACKAGE:drawable/ic_benboard_notification -t "benboard" benboard-logo-test "Notification icon check" > "$OUT/notification-post.log" 2>&1 || true
+  sleep 1
+  "$ADB" shell cmd statusbar expand-notifications
+  sleep 2
+  "$ADB" exec-out screencap -p > "$OUT/22-notification.png"
+  "$ADB" shell cmd statusbar collapse
 fi
 
 mark_step "END"
