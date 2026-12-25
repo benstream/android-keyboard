@@ -9,9 +9,26 @@ import android.provider.UserDictionary
 import android.database.Cursor
 import android.util.Log
 import org.futo.inputmethod.latin.Subtypes
+import org.futo.inputmethod.latin.uix.IMPORTED_WORD_FREQUENCY
+import org.futo.inputmethod.latin.uix.UserDictionaryImportState
 import java.util.Locale
 
 data class Word(val word: String, val frequency: Int, val locale: String?, val shortcut: String?)
+
+fun selectObserverWords(words: List<Word>): List<Word> {
+    val eligible = words.filter { it.word.length < 64 && it.frequency != IMPORTED_WORD_FREQUENCY }
+    val sorted = eligible.sortedByDescending { it.frequency }
+    var approxNumTokens = 0
+    var cutoffIndex = -1
+    for (index in sorted.indices) {
+        approxNumTokens += (4 + sorted[index].word.length) / 4
+        if (approxNumTokens > 200) {
+            cutoffIndex = index
+            break
+        }
+    }
+    return if (cutoffIndex != -1) sorted.subList(0, cutoffIndex) else sorted
+}
 
 class UserDictionaryObserver(context: Context) {
     private val contentResolver = context.applicationContext.contentResolver
@@ -19,10 +36,12 @@ class UserDictionaryObserver(context: Context) {
     private val handler = Handler(Looper.getMainLooper())
     private var words = mutableListOf<Word>()
 
+    private val updateRunnable = Runnable { runScheduledUpdate() }
+
     private val contentObserver = object : ContentObserver(handler) {
         override fun onChange(selfChange: Boolean) {
             super.onChange(selfChange)
-            updateWords()
+            scheduleUpdate()
         }
     }
 
@@ -31,6 +50,19 @@ class UserDictionaryObserver(context: Context) {
             contentResolver.registerContentObserver(uri, true, contentObserver)
         } catch(_: Exception) { }
         updateWords()
+    }
+
+    private fun scheduleUpdate() {
+        handler.removeCallbacks(updateRunnable)
+        handler.postDelayed(updateRunnable, UPDATE_DEBOUNCE_MS)
+    }
+
+    private fun runScheduledUpdate() {
+        if (UserDictionaryImportState.isImporting) {
+            handler.postDelayed(updateRunnable, UPDATE_DEBOUNCE_MS)
+        } else {
+            updateWords()
+        }
     }
 
     fun getWords(locales: List<Locale>): List<Word> = words.filter {
@@ -50,7 +82,7 @@ class UserDictionaryObserver(context: Context) {
             UserDictionary.Words.SHORTCUT)
         val cursor: Cursor? = contentResolver.query(uri, projection, null, null, null)
 
-        words.clear()
+        val collected = mutableListOf<Word>()
 
         cursor?.use {
             val wordColumn = it.getColumnIndex(UserDictionary.Words.WORD)
@@ -64,34 +96,26 @@ class UserDictionaryObserver(context: Context) {
                 val locale = it.getString(localeColumn)
                 val shortcut = it.getString(shortcutColumn)
 
-                if(word.length < 64) {
-                    words.add(Word(word, frequency, locale, shortcut))
-                }
+                collected.add(Word(word, frequency, locale, shortcut))
             }
         }
 
-        words.sortByDescending { it.frequency }
-
-
-        var approxNumTokens = 0
-        var cutoffIndex = -1
-        for(index in 0 until words.size) {
-            approxNumTokens += (4+words[index].word.length) / 4
-            if(approxNumTokens > 200) {
-                cutoffIndex = index
-                break
-            }
+        val eligibleCount = collected.count { it.word.length < 64 && it.frequency != IMPORTED_WORD_FREQUENCY }
+        val selected = selectObserverWords(collected)
+        if (selected.size < eligibleCount) {
+            Log.w("UserDictionaryObserver", "User Dictionary is being trimmed to ${selected.size} / $eligibleCount due to reaching num token limit")
         }
-
-        if(cutoffIndex != -1) {
-            Log.w("UserDictionaryObserver", "User Dictionary is being trimmed to $cutoffIndex / ${words.size} due to reaching num token limit")
-            words = words.subList(0, cutoffIndex)
-        }
+        words = selected.toMutableList()
     }
 
     fun unregister() {
+        handler.removeCallbacks(updateRunnable)
         try {
             contentResolver.unregisterContentObserver(contentObserver)
         } catch(_: Exception) { }
+    }
+
+    companion object {
+        private const val UPDATE_DEBOUNCE_MS = 400L
     }
 }

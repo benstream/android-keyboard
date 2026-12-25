@@ -58,6 +58,14 @@ Phone-test fixes for version 1:
 - Added **pinned clip reordering**: pinned clips show up and down buttons in the clipboard manager when "Keep pinned clips on top" is enabled. Copying a pinned clip again keeps its position.
 - Updated the clipboard manager's disabled message to show the retention time in hours instead of days.
 
+### Version 3 (2026-12-25)
+
+- Added **SwiftKey word import**: Settings → Text Prediction → Personal dictionary → **Import SwiftKey words** lets you pick `vocabulary.txt` from SwiftKey's OneDrive backup, shows how many words were found, how many are already in the dictionary and how many lines were skipped, and asks before adding anything. Words are added to the personal dictionary for the current keyboard language, so they are suggested, left alone by autocorrect and available to swipe typing. Imported words are marked so they do not fill the transformer model's personal-dictionary glossary, and words you added yourself are kept. The import runs off the main thread with progress and needs no internet access or Microsoft sign-in.
+- Added **Undo import** on the result screen and **Remove imported SwiftKey words** on the Personal dictionary screen. Undo removes only words added by the importer (matched by their import frequency marker), never words added by hand.
+- The importer reads plain text word lists in UTF-8 (with or without BOM), UTF-16 LE/BE (with or without BOM) or Windows-1252, with LF, CRLF or CR line endings. It keeps capitals, apostrophes, hyphens and `#hashtags`, skips blank lines, `# ` comments, numbers, phrases with spaces, overlong entries and non-words, and only strips a trailing, leading or comma-separated count when nearly every line in the file has one in the same position. It rejects SwiftKey's binary `dynamic.lm` typing model with a message pointing to `vocabulary.txt`.
+- Getting the file out of OneDrive: on a computer or in a browser, sign in to OneDrive with the Microsoft account SwiftKey uses, open **Apps → SwiftKey** (some accounts show **Apps → SwiftKey Keyboard → Dictionary**), download `vocabulary.txt`, copy it to the phone, then pick it in benboard. `dynamic.lm` is not needed and cannot be imported.
+- Added unit tests for the word-list parser, duplicate handling, skipped entries, import planning, the import marker and the transformer glossary filter.
+
 ## Licence and notices
 
 **Modified software notice.** benboard is a modified copy of FUTO Keyboard. The original FUTO Keyboard is Copyright FUTO Holdings, Inc. and is licensed under the [FUTO Source First License 1.1-kb](LICENSE.md). This fork is distributed free of charge for non-commercial use, keeps FUTO's copyright, licence and attribution notices, and leaves FUTO's payment functionality in place. The original [NOTICE](NOTICE) file is retained.
