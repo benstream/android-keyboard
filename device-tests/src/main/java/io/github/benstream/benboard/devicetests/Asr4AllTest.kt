@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
+import org.futo.inputmethod.latin.uix.DataStoreHelper
 import org.futo.inputmethod.latin.uix.FileKind
 import org.futo.inputmethod.latin.uix.ResourceHelper
 import org.futo.inputmethod.latin.uix.preferenceKeyFor
@@ -83,6 +84,8 @@ class Asr4AllTest {
     fun importedAsr4AllModelIsUsedForEnglish() {
         val imported = File(context.getExternalFilesDir(null), "asr4all_en.gguf")
         TestSpeech.copyAsr4AllModelTo(imported)
+        // LatinIME.onCreate does this in the app; without it getSetting never sees the new value
+        DataStoreHelper.init(context)
         runBlocking { context.setSetting(FileKind.Asr4All.preferenceKeyFor("en"), imported.name) }
 
         var model = ResourceHelper.tryFindingVoiceInputModelForLocale(context, Locale.US)
