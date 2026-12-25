@@ -49,6 +49,7 @@ dependencies {
     // Already in the app, so they must not be in the test APK too
     compileOnly project(':voiceinput-shared')
     compileOnly 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
+    compileOnly 'androidx.datastore:datastore-preferences:1.3.0'
 
     implementation 'androidx.test:runner:1.5.2'
     implementation 'androidx.test.ext:junit:1.1.5'
