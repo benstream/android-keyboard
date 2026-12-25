@@ -100,7 +100,7 @@ class SwiftKeyWordImportTest {
 
     @Test
     fun skipsBlankNumbersPhrasesAndJunk() {
-        val text = "\n   \n12345\n!!!\nhttps://example.com\na@b.com\nexample.com\nNew York\n" +
+        val text = "\n   \n12345\n!!!\nhttps://example.com\na@b.com\n@Meta\n.com\nNew York\n" +
             "a".repeat(49) + "\n" + "b".repeat(48) + "\n"
         val result = parseText(text)
         assertEquals(listOf("b".repeat(48)), result.words)
@@ -108,7 +108,14 @@ class SwiftKeyWordImportTest {
         assertEquals(1, result.skippedNumberOnly)
         assertEquals(1, result.skippedPhrase)
         assertEquals(1, result.skippedTooLong)
-        assertEquals(4, result.skippedNotWord)
+        assertEquals(5, result.skippedNotWord)
+    }
+
+    @Test
+    fun dotsInsideWordsAreKept() {
+        val result = parseText("Google.com\nexample.com\n.com\ngoogle.\n@Meta\n")
+        assertEquals(listOf("Google.com", "example.com"), result.words)
+        assertEquals(3, result.skippedNotWord)
     }
 
     @Test
@@ -241,13 +248,17 @@ class SwiftKeyWordImportTest {
         assertTrue(isUsableWord("#MondayMotivation"))
         assertTrue(isUsableWord("AT&T"))
         assertTrue(isUsableWord("C++"))
+        assertTrue(isUsableWord("Google.com"))
+        assertTrue(isUsableWord("example.com"))
         assertTrue(isUsableWord("a".repeat(48)))
         assertFalse(isUsableWord(""))
         assertFalse(isUsableWord("123"))
         assertFalse(isUsableWord("!!!"))
         assertFalse(isUsableWord("https://example.com"))
         assertFalse(isUsableWord("a@b.com"))
-        assertFalse(isUsableWord("example.com"))
+        assertFalse(isUsableWord("@Meta"))
+        assertFalse(isUsableWord(".com"))
+        assertFalse(isUsableWord("google."))
         assertFalse(isUsableWord("a".repeat(49)))
     }
 

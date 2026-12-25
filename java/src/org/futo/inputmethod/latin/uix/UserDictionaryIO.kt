@@ -47,18 +47,17 @@ class UserDictionaryIO(val context: Context) {
             contentResolver.delete(uri, null, null)
         }
 
-        val existing = get().map { wordLocaleKey(it.word, it.locale) }.toMutableSet()
-        from.forEach {
-            val key = wordLocaleKey(it.word, it.locale)
-            if (existing.add(key)) {
-                UserDictionary.Words.addWord(
-                    context,
-                    it.word,
-                    it.frequency,
-                    it.shortcut,
-                    it.locale?.let { locale -> localeFromString(locale) }
-                )
-            }
+        val currWords = get().toSet()
+        from.filter {
+            !currWords.contains(it)
+        }.forEach {
+            UserDictionary.Words.addWord(
+                context,
+                it.word,
+                it.frequency,
+                it.shortcut,
+                it.locale?.let { localeFromString(it) }
+            )
         }
     }
 

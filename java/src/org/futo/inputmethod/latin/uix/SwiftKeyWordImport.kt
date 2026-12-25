@@ -100,9 +100,6 @@ fun normalizeWordForCompare(word: String): String = Normalizer.normalize(word, N
 fun normalizeLocale(locale: String?): String? =
     locale?.trim()?.takeIf { it.isNotEmpty() }?.replace('-', '_')?.lowercase(Locale.ROOT)
 
-fun wordLocaleKey(word: String, locale: String?): Pair<String, String?> =
-    normalizeWordForCompare(word) to normalizeLocale(locale)
-
 fun localesOverlap(existing: String?, target: String?): Boolean {
     val e = normalizeLocale(existing)
     val t = normalizeLocale(target)
@@ -127,6 +124,7 @@ fun isUsableWord(word: String): Boolean {
             Character.isDigit(cp) -> Unit
             cp == '\''.code || cp == '’'.code || cp == '-'.code ||
                 cp == '&'.code || cp == '+'.code || cp == '#'.code -> Unit
+            cp == '.'.code && i > 0 && i + 1 < word.length -> Unit
             else -> return false
         }
         i += Character.charCount(cp)
