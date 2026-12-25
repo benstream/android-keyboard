@@ -484,7 +484,7 @@ public class KeyboardView extends View {
 
             if (key.isSwiftKeyMain()) {
                 if (key.getCode() == Constants.CODE_SPACE && !label.isEmpty()) {
-                    labelBaseline = keyHeight * 0.762f;
+                    labelBaseline = centerY + labelCharHeight / 2.0f;
                 } else if (".".equals(label)) {
                     labelBaseline = keyHeight * 0.789f;
                 } else if (",".equals(label)) {
