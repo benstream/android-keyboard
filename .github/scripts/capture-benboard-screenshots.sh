@@ -265,8 +265,9 @@ quick_slide() {
   local y1="$3"
   local x2="$4"
   local y2="$5"
+  local duration="${6:-120}"
   mark_step "$label"
-  "$ADB" shell input swipe "$x1" "$y1" "$x2" "$y2" 120
+  "$ADB" shell input swipe "$x1" "$y1" "$x2" "$y2" "$duration"
   sleep 1
   check_alive "$label"
 }
@@ -490,7 +491,7 @@ fi
 "$ADB" exec-out screencap -p > "$OUT/15-comma-quick-slide.png"
 
 clear_text_box
-quick_slide "15b-comma-drift" 360 3028 450 3028
+quick_slide "15b-comma-drift" 360 3028 450 3028 60
 check_keyboard_visible "comma-drift"
 COMMA_DRIFT_TEXT=$(read_text_box)
 COMMA_DRIFT_TEXT=${COMMA_DRIFT_TEXT% }
