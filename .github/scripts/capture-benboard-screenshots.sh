@@ -456,6 +456,24 @@ fi
 
 if [ "$MODE" = "arm" ]; then
 clear_text_box
+mark_step "15-comma-held"
+"$ADB" shell input swipe 360 3028 360 3028 1500 &
+HOLD_PID=$!
+sleep 0.8
+"$ADB" exec-out screencap -p > "$OUT/15-comma-held.png"
+wait "$HOLD_PID" || true
+sleep 1
+check_alive "comma-held"
+check_keyboard_visible "comma-held"
+COMMA_HELD_TEXT=$(read_text_box)
+COMMA_HELD_TEXT=${COMMA_HELD_TEXT% }
+if [ "$COMMA_HELD_TEXT" = "," ]; then
+  echo "Holding comma typed a comma instead of opening its popup" >&2
+  save_failure "comma-held"
+  exit 1
+fi
+
+clear_text_box
 quick_slide "15-comma-quick-slide" 360 3028 200 2900
 check_keyboard_visible "comma-quick-slide"
 COMMA_TEXT=$(read_text_box)
