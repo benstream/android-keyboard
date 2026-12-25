@@ -7,20 +7,23 @@
 
 ## What it looks like
 
-benboard is a dark keyboard: a near-black background, rounded dark-grey keys with small gaps, white letters and icons, and small grey symbols above the letters (for example `%` above Q and `*` above F). It has a number row at the top, a suggestion bar with three word predictions above the keys, and a bottom row with `123`, emoji, comma, a space bar labelled "benboard", period, and Enter. Swipe typing, offline word predictions, and voice typing work the same way as in FUTO Keyboard.
+benboard is a dark keyboard: a near-black background, rounded dark-grey keys with small gaps, white letters and icons, and small grey symbols above the letters (for example `%` above Q and `*` above F). It has a number row at the top, a suggestion bar with three word predictions above the keys, and a bottom row with `123`, emoji, comma, a space bar labelled "benboard", period, and Enter. Swipe typing and offline word predictions work the same way as in FUTO Keyboard; voice typing adds live dictation (see below).
 
 ## What's in this release
 
-This is the first release of benboard, covering versions 1, 1.1, 2, and 3.
+This is the first release of benboard. It includes:
 
-### Look and layout (versions 1 and 1.1)
+### Look and layout
 
 - Built-in **SwiftKey** layout and **SwiftKey Dark** theme, selected by default for English on a fresh install.
 - SwiftKey hint map, number row, bottom-row order, "benboard" spacebar label, centred hints, key gaps, rounded dark keys, suggestion bar, SwiftKey-style symbols pages, and SwiftKey-style key pop-ups.
 - Caps Lock styling, Enter key, caret and icon sizing, and period pop-up fixes from phone testing.
+- Short long-press time by default (167 ms), so symbols and pop-ups open quickly. You can change it in Settings → Keyboard & Typing → Long-Press Keys & Spacebar → Long Press Duration (the slider goes from 100 to 700 ms; tap the number to type a value from 25 to 1200 ms).
 
-### Features added on top of FUTO Keyboard (versions 2 and 3)
+### Features added on top of FUTO Keyboard
 
+- **Live dictation**: hold the comma key (the microphone hint above it) to start voice typing. The keyboard stays open and your words appear in the text box as you speak. A small **Listening** sign with a **Stop** button appears in the suggestion bar; tap **Stop** or hold the comma key again to stop. The words already written stay in the message. Live dictation keeps listening through pauses until you stop it, and as a safety stop it ends by itself after 30 seconds without speech, typing or new words, keeping the last words.
+- **Two voice typing modes**: by default words appear while you speak. If you switch off **Show words while you speak** in Settings → Voice Input (the switch right below External engine), benboard uses the regular voice window instead, which waits until you stop talking and then types everything at once. Number, password and visible-password boxes always use the voice window.
 - **Quick prediction insert** (off by default): pressing space while a prediction is shown inserts the top prediction instead of a space.
 - **Incognito Mode** action: stops learning from typed words, stops saving new clipboard clips and screenshots, stops adding to recent emojis, and shows an Incognito badge.
 - **Clipboard shortcuts**: type a single-word shortcut to offer a clip in the suggestion bar.
@@ -64,6 +67,10 @@ There are no automatic updates. Come back to the [Releases page](https://github.
 ## Voice typing and models
 
 Voice typing works offline with the built-in English model. Larger voice models are available from FUTO at https://keyboard.futo.tech/voice-input-models; download one and import it from Settings → Languages & Models → Import resource file (or pick it for your language under Voice Input).
+
+By default, holding the comma key (the microphone hint above it) starts live dictation: the keyboard stays open and words appear in the text box as you speak. Tap **Stop** in the suggestion bar or hold the comma key again to stop; live dictation also stops by itself after 30 seconds without speech, typing or new words, keeping the last words. To use the regular voice window instead (it waits until you stop talking and then types everything at once), switch off **Show words while you speak** in Settings → Voice Input (the switch right below External engine). Number, password and visible-password boxes always use the voice window.
+
+The long-press time is short by default (167 ms) and can be changed in Settings → Keyboard & Typing → Long-Press Keys & Spacebar → Long Press Duration.
 
 ## Importing your SwiftKey words
 

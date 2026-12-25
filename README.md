@@ -22,7 +22,7 @@ benboard uses the application ID `io.github.benstream.benboard`, so it installs 
 
 On first launch for an English locale, benboard selects the **SwiftKey** layout and the **SwiftKey Dark** theme automatically. Both are built into the app; no layout or theme files need to be imported. FUTO's other layouts and themes are still available in Settings → Languages & Models and Settings → Themes.
 
-benboard is a dark keyboard: a near-black background, rounded dark-grey keys with small gaps, white letters and icons, and small grey symbols above the letters (for example `%` above Q and `*` above F). It has a number row at the top, a suggestion bar with three word predictions above the keys, and a bottom row with `123`, emoji, comma, a space bar labelled "benboard", period, and Enter. Swipe typing, offline word predictions, and voice typing work the same way as in FUTO Keyboard.
+benboard is a dark keyboard: a near-black background, rounded dark-grey keys with small gaps, white letters and icons, and small grey symbols above the letters (for example `%` above Q and `*` above F). It has a number row at the top, a suggestion bar with three word predictions above the keys, and a bottom row with `123`, emoji, comma, a space bar labelled "benboard", period, and Enter. Swipe typing and offline word predictions work the same way as in FUTO Keyboard. Voice typing adds live dictation: hold the comma key (the microphone hint above it) and words appear in the text box as you speak; tap **Stop** in the suggestion bar or hold the comma key again to stop. With **Show words while you speak** switched off in Settings → Voice Input, voice typing uses the regular voice window instead.
 
 There are no automatic updates: come back to the [Releases page](https://github.com/benstream/benboard/releases) to download newer versions, which install as updates over earlier releases. Voice typing works offline with the built-in English model; larger voice models are available from FUTO at [keyboard.futo.tech/voice-input-models](https://keyboard.futo.tech/voice-input-models) and can be imported from Settings → Languages & Models → Import resource file. To import words learned in SwiftKey, open Settings → Text Prediction → Personal dictionary → Import SwiftKey words and pick `vocabulary.txt` from SwiftKey's OneDrive backup.
 
@@ -80,9 +80,10 @@ Phone-test fixes for version 1:
 
 ### Version 4 (2026-12-25)
 
-- Added **live dictation**: tapping the microphone keeps the normal keyboard on screen and writes the words into the text box while you speak. A small **Listening** sign with a **Stop** button appears in the suggestion bar, and tapping the microphone again also stops. The words already written stay in the message.
+- Added **live dictation**: holding the comma key (the microphone hint above it) keeps the normal keyboard on screen and writes the words into the text box while you speak. A small **Listening** sign with a **Stop** button appears in the suggestion bar; tap **Stop** or hold the comma key again to stop. The words already written stay in the message.
 - Live dictation keeps listening through pauses until you stop it. As a safety stop it ends by itself after 30 seconds without speech, typing or new words, and keeps the last words. The old voice window keeps its own settings.
-- Added the **Show words while you speak** switch in Settings → Voice Input (on by default). With it off, the microphone opens the voice window as before. Number, password and visible-password boxes always use the voice window.
+- Voice typing has two modes. By default words appear while you speak. With **Show words while you speak** switched off in Settings → Voice Input (the switch right below External engine), benboard uses the regular voice window, which waits until you stop talking and then types everything at once. Number, password and visible-password boxes always use the voice window.
+- The long-press time is short by default (167 ms) and can be changed in Settings → Keyboard & Typing → Long-Press Keys & Spacebar → Long Press Duration (the slider goes from 100 to 700 ms; tap the number to type a value from 25 to 1200 ms).
 - Works with any imported voice model, including the bundled one, and needs no new permissions or internet access.
 
 ## Licence and notices
