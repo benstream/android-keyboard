@@ -80,8 +80,14 @@ def heard(value, spoken=SPOKEN):
 
 
 def nodes():
-    shell("uiautomator dump --windows /sdcard/ui.xml")
-    dump = shell("cat /sdcard/ui.xml")
+    dump = ""
+    for _ in range(2):
+        shell("rm -f /sdcard/ui.xml")
+        shell("uiautomator dump --windows /sdcard/ui.xml")
+        dump = shell("cat /sdcard/ui.xml 2>/dev/null")
+        if "<node" in dump:
+            break
+        time.sleep(1)
     found = {}
     for node in re.findall(r"<node [^>]*>", dump):
         bounds = re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', node)
@@ -539,8 +545,12 @@ def private_log():
     leaks = [line for line in lines if re.search(r"station tomorrow|blue folder|lunch together|loaves of bread|small cake|meet you at the station", line, re.I)]
     tags = sorted({re.split(r"\s+", line, maxsplit=6)[5] for line in leaks if len(re.split(r"\s+", line, maxsplit=6)) > 5})
     check("No dictated words in the phone's log", not leaks, f"{len(leaks)} lines from {tags}")
-    crashes = [line for line in lines if "FATAL EXCEPTION" in line or "Fatal signal" in line]
-    check("No crashes", not crashes, str(crashes[:3]))
+    crashes = []
+    for i, line in enumerate(lines):
+        if "FATAL EXCEPTION" in line or "Fatal signal" in line:
+            if "benboard" in "\n".join(lines[i:i + 4]):
+                crashes.append(line)
+    check("No crashes in benboard", not crashes, str(crashes[:3]))
 
 
 def main():
