@@ -1,5 +1,7 @@
 package org.futo.voiceinput.shared.asr4all
 
+import org.futo.inputmethod.latin.uix.FileKind
+import org.futo.inputmethod.latin.uix.preferenceKeyFor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -46,9 +48,6 @@ class Asr4AllModelFileTest {
 
     @Test
     fun asr4AllSettingIsSeparateFromTheWhisperModelSetting() {
-        assertNotEquals(
-            org.futo.inputmethod.latin.uix.FileKind.Asr4All.preferenceKeyFor("en"),
-            org.futo.inputmethod.latin.uix.FileKind.VoiceInput.preferenceKeyFor("en")
-        )
+        assertNotEquals(FileKind.Asr4All.preferenceKeyFor("en"), FileKind.VoiceInput.preferenceKeyFor("en"))
     }
 }
