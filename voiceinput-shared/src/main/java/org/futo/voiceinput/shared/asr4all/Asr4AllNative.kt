@@ -26,14 +26,19 @@ internal object Asr4AllNative {
     external fun openStream(model: Long, threads: Int, commitFrames: Int, rightContextFrames: Int, dictionary: ByteArray): Long
     external fun closeStream(stream: Long)
 
-    /** With [decodeTail], [text] also includes the newest audio, which may still change. */
-    external fun feed(stream: Long, samples: FloatArray, decodeTail: Boolean): Int
+    /** Does not change [text]. */
+    external fun feed(stream: Long, samples: FloatArray): Int
+
+    /** Updates [text] with the newest audio. The words at its end may still change. */
+    external fun preview(stream: Long): Int
+
+    /** Updates [text] with all audio. Nothing can be fed after this. */
     external fun finish(stream: Long): Int
 
     /** Makes the call that is running, and every later one, fail quickly. */
     external fun cancel(stream: Long)
 
-    /** How much of the audio [text] covers. */
+    /** [text] has every word in this many samples from the start, and no later ones. */
     external fun coveredSamples(stream: Long): Long
     external fun text(stream: Long): ByteArray
 }

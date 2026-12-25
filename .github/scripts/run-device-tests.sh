@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # Runs the tests in device-tests/ inside the benboard app on an emulator, with speech made by espeak-ng.
-# Usage: run-device-tests.sh <benboard.apk> <device-tests.apk> <folder for logs>
+# Usage: run-device-tests.sh <benboard.apk> <device-tests.apk> <folder for logs> [asr4all model]
+# With a model it only runs Asr4AllTest, which needs an x86_64 build. Without one it runs the others.
 set -euo pipefail
 
 APK="$1"
 TEST_APK="$2"
 OUT="$3"
+MODEL="${4:-}"
+ASR4ALL_TEST=io.github.benstream.benboard.devicetests.Asr4AllTest
 SDK="${ANDROID_HOME:?}"
 ADB="$SDK/platform-tools/adb"
 IMAGE="system-images;android-30;google_apis;x86_64"
@@ -37,8 +40,13 @@ timeout 300 "$ADB" wait-for-device shell 'until [ "$(getprop sys.boot_completed)
 "$ADB" install -r "$TEST_APK"
 "$ADB" shell mkdir -p "$FOLDER"
 "$ADB" push "$OUT/speech.raw" "$OUT/speech.txt" "$FOLDER/"
+TESTS=(-e notClass "$ASR4ALL_TEST")
+if [ -n "$MODEL" ]; then
+  "$ADB" push "$MODEL" "$FOLDER/asr4all.gguf"
+  TESTS=(-e class "$ASR4ALL_TEST")
+fi
 
 RUNNER=$("$ADB" shell pm list instrumentation | tr -d '\r' | sed -n 's/^instrumentation:\(.*devicetests[^ ]*\) .*/\1/p')
-"$ADB" shell am instrument -w "$RUNNER" | tee "$OUT/result.txt"
+"$ADB" shell am instrument -w "${TESTS[@]}" "$RUNNER" | tee "$OUT/result.txt"
 "$ADB" logcat -d -s DeviceTests:I | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
 grep -q '^OK (' "$OUT/result.txt"

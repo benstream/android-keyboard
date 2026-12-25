@@ -2,12 +2,19 @@ package io.github.benstream.benboard.devicetests
 
 import android.os.ParcelFileDescriptor
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /** The sound file and its words, both made by run-device-tests.sh. */
 object TestSpeech {
     private const val FOLDER = "/data/local/tmp/benboard-tests"
+
+    /** The asr4all model, which only the asr4all job in the build workflow downloads. */
+    fun copyAsr4AllModelTo(file: File) = open("asr4all.gguf").use { input ->
+        file.outputStream().use { input.copyTo(it) }
+    }
 
     /** 16 kHz mono */
     fun samples(): FloatArray {
@@ -24,8 +31,10 @@ object TestSpeech {
     private fun words(text: String) = text.lowercase().split(Regex("[^a-z']+")).filter { it.isNotEmpty() }
 
     /** Read as the shell user, because the app may not open files that adb pushed. */
-    private fun read(name: String): ByteArray {
+    private fun open(name: String): InputStream {
         val output = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("cat $FOLDER/$name")
-        return ParcelFileDescriptor.AutoCloseInputStream(output).use { it.readBytes() }
+        return ParcelFileDescriptor.AutoCloseInputStream(output)
     }
+
+    private fun read(name: String): ByteArray = open(name).use { it.readBytes() }
 }

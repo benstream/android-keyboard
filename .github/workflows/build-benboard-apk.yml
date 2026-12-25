@@ -117,6 +117,66 @@ jobs:
           name: device-test-logs
           path: device-test-logs/
 
+  asr4all:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Android SDK packages
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-37.1" "build-tools;37.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+
+      - name: Build x86_64 APKs
+        env:
+          BENBOARD_ABI: x86_64
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: "1.0-benboard-${{ github.run_number }}"
+          BRANCH_NAME: ${{ github.ref_name }}
+        run: ./gradlew :assembleSwiftkeyDebug :device-tests:assembleSwiftkeyDebug --stacktrace
+
+      # The model has its own licence, so it must never be in the APK, an artifact or this repository
+      - name: Restore asr4all model
+        id: model
+        uses: actions/cache@v4
+        with:
+          path: model
+          key: asr4all-m-5791f76d
+
+      - name: Download asr4all model
+        if: steps.model.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p model
+          curl -fsSL --retry 3 -o model/asr4all.gguf https://dl.voiceinput.futo.org/VoiceInput/asr4all-m-gptq-Q8_0.gguf
+
+      - name: Check asr4all model
+        run: echo "5791f76d0f010885f36aa4b93e1d560fef0c8416004c97a843e9c5d640a036d0  model/asr4all.gguf" | sha256sum -c
+
+      - name: Run asr4all tests
+        run: bash .github/scripts/run-device-tests.sh build/outputs/apk/swiftkey/debug/*.apk device-tests/build/outputs/apk/swiftkey/debug/*.apk asr4all-test-logs model/asr4all.gguf
+
+      - name: Upload asr4all test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: asr4all-test-logs
+          path: asr4all-test-logs/
+
   screenshots:
     if: github.event_name == 'push'
     needs: build
