@@ -395,7 +395,7 @@ sleep 1
 screenshot "08b-clipboard-manager"
 ACTION_TOP=$(ime_top)
 if [ -z "$ACTION_TOP" ]; then ACTION_TOP=$((IME_TOP - 133)); fi
-"$ADB" shell input tap 245 $((ACTION_TOP + 133 + 147))
+"$ADB" shell input tap 1066 $((ACTION_TOP + 133 + 147))
 sleep 2
 screenshot "09-clipboard-restored"
 python3 "$UI" has "$CLIP" 10 || fail "clipboard item not restored"
