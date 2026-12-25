@@ -15,7 +15,7 @@ This is the first public release of benboard, an Android keyboard with a dark, S
 - **SwiftKey word import** from `vocabulary.txt` in SwiftKey's OneDrive backup, with undo.
 - **Quick prediction insert.** An optional setting that lets the space bar accept the top prediction.
 
-The [README](https://github.com/benstream/benboard#readme) shows what it looks like and how to use each feature. The [changelog](https://github.com/benstream/benboard/blob/master/CHANGELOG.md) has the full details.
+The [README](https://github.com/benstream/benboard#readme) shows what it looks like and how to use it. The [changelog](https://github.com/benstream/benboard/blob/master/CHANGELOG.md) has the full details.
 
 ## Install
 

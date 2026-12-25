@@ -105,6 +105,7 @@ To take the imported words out again, go back to **Personal dictionary** and cho
 | To do this | Go here |
 | --- | --- |
 | Turn incognito mode on or off | Tap the arrow at the left of the suggestion bar, then **Incognito Mode** |
+| Give a saved clip a shortcut | Tap the same arrow, open **Clipboard Manager**, and tap the pencil on the clip |
 | Change how long you hold a key for its symbol | **Settings > Keyboard & Typing > Long-Press Keys & Spacebar > Long Press Duration** |
 | Accept predictions with the space bar | **Settings > Text Prediction > Quick prediction insert** |
 | Back up or restore your settings | **Settings > Miscellaneous** |
