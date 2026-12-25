@@ -85,7 +85,12 @@ class Asr4AllTest {
         TestSpeech.copyAsr4AllModelTo(imported)
         runBlocking { context.setSetting(FileKind.Asr4All.preferenceKeyFor("en"), imported.name) }
 
-        val model = ResourceHelper.tryFindingVoiceInputModelForLocale(context, Locale.US)
+        var model = ResourceHelper.tryFindingVoiceInputModelForLocale(context, Locale.US)
+        val deadline = System.currentTimeMillis() + 5000
+        while (model !is Asr4AllModel && System.currentTimeMillis() < deadline) {
+            Thread.sleep(100)
+            model = ResourceHelper.tryFindingVoiceInputModelForLocale(context, Locale.US)
+        }
         assertTrue("English model is $model", model is Asr4AllModel)
         assertEquals(imported.absolutePath, (model as Asr4AllModel).file.absolutePath)
     }

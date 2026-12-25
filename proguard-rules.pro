@@ -67,3 +67,7 @@
 
 # Keep swipe
 -keep class org.futo.ml.inference.** { *; }
+
+# R8 merges kotlin.comparisons.ComparisonsKt into androidx.tracing.Trace, and the device-test APK
+# ships its own androidx.tracing.Trace, which hides the merged methods at runtime
+-keep class kotlin.comparisons.ComparisonsKt* { *; }
