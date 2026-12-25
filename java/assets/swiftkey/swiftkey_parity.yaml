@@ -58,5 +58,5 @@ rows:
       - { type: action, attributes: { width: Regular, style: Functional, showPopup: false } }
       - { type: base, spec: ",", moreKeys: ["!icon/action_voice_input|!code/action_voice_input"], attributes: { width: Regular, style: Functional, showPopup: false, moreKeyMode: OnlyExplicit } }
       - { type: base, spec: "benboard|!code/key_space", attributes: { width: Grow, style: Spacebar, showPopup: false, longPressEnabled: true, moreKeyMode: OnlyExplicit } }
-      - { type: base, spec: ".", hint: ",!?", moreKeys: ["?", ",", "!"], attributes: { width: Regular, style: Functional, showPopup: false, moreKeyMode: OnlyExplicit, fastMoreKeys: true } }
+      - { type: base, spec: ".", hint: ",!?", moreKeys: [".", "?", ",", "!"], attributes: { width: Regular, style: Functional, showPopup: false, moreKeyMode: OnlyExplicit, fastMoreKeys: true } }
       - { type: enter }
