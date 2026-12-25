@@ -26,12 +26,16 @@ class SelectionTracker(
     private var shownText = ""
     private var coveredSample = 0L
     private var textIsReadable = false
+    private var textBeforeSpan = ""
+    private var spanStartsBox = false
 
-    fun startSpan(selStart: Int, selEnd: Int, sample: Long) {
+    /** [textBefore] is up to [CONTEXT_LENGTH] characters before the cursor, or null if it can't be read. */
+    fun startSpan(selStart: Int, selEnd: Int, sample: Long, textBefore: CharSequence? = null) {
         pending.clear()
         shownText = ""
         coveredSample = sample
         setSpanStart(selStart, selEnd)
+        setTextBeforeSpan(textBefore)
     }
 
     /** [text] is everything shown in this span so far, exactly as sent to the text box. */
@@ -49,6 +53,7 @@ class SelectionTracker(
         if (shownText.isEmpty()) {
             pending.clear()
             setSpanStart(selStart, selEnd)
+            setTextBeforeSpan(readTextBeforeCursor(CONTEXT_LENGTH))
             return CursorCheck.Ours
         }
 
@@ -58,7 +63,9 @@ class SelectionTracker(
             return CursorCheck.Ours
         }
 
-        if (selStart == selEnd && cursorFollowsShownText(readTextBeforeCursor) == true) {
+        val follows = cursorFollowsShownText(readTextBeforeCursor)
+        val firstKnownPosition = follows == null && spanStart < 0
+        if (selStart == selEnd && (follows == true || firstKnownPosition)) {
             pending.clear()
             pending.addLast(Selection(selStart, selEnd))
             spanStart = selStart - shownText.length
@@ -96,18 +103,32 @@ class SelectionTracker(
         if (spanStart >= 0) pending.addLast(Selection(selStart, selEnd))
     }
 
-    /** Null means the text box gives no usable answer. Spaces and symbols are ignored, as some apps change them. */
+    private fun setTextBeforeSpan(text: CharSequence?) {
+        textBeforeSpan = text?.takeLast(CONTEXT_LENGTH)?.lettersAndDigits().orEmpty()
+        spanStartsBox = text != null && text.length < CONTEXT_LENGTH
+    }
+
+    /**
+     * Null means the text box gives no usable answer. Spaces and symbols are ignored, as some apps
+     * change them. A short text is compared together with what was in front of it, because the same
+     * word can also be somewhere else in the box.
+     */
     private fun cursorFollowsShownText(readTextBeforeCursor: (Int) -> CharSequence?): Boolean? {
-        val expected = shownText.takeLast(TAIL_LENGTH).filter { it.isLetterOrDigit() }
-        if (expected.isEmpty()) return null
-        val actual = readTextBeforeCursor(TAIL_LENGTH + TAIL_MARGIN) ?: return null
-        val matches = actual.filter { it.isLetterOrDigit() }.endsWith(expected)
+        val shown = shownText.takeLast(TAIL_LENGTH).lettersAndDigits()
+        if (shown.isEmpty()) return null
+        val isWholeText = shownText.length <= TAIL_LENGTH
+        val expected = if (isWholeText) textBeforeSpan + shown else shown
+        val actual = readTextBeforeCursor(CONTEXT_LENGTH + TAIL_LENGTH + TAIL_MARGIN)?.lettersAndDigits() ?: return null
+        val matches = if (isWholeText && spanStartsBox) actual == expected else actual.endsWith(expected)
         if (matches) textIsReadable = true
         return if (matches || textIsReadable) matches else null
     }
 
-    private companion object {
-        const val TAIL_LENGTH = 48
-        const val TAIL_MARGIN = 16
+    private fun CharSequence.lettersAndDigits(): String = filter { it.isLetterOrDigit() }.toString()
+
+    companion object {
+        const val CONTEXT_LENGTH = 8
+        private const val TAIL_LENGTH = 48
+        private const val TAIL_MARGIN = 16
     }
 }

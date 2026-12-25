@@ -54,6 +54,14 @@
     <string name="action_system_voice_input_title">Voice Input (System)</string>
     <string name="action_voice_input_no_model_for_language_x_installed">No voice input model installed for <xliff:g name="language" example="español">%s</xliff:g>, tap to check options?</string>
     <string name="action_voice_input_open_settings_button_to_grant_microphone_permission">Please go to Permissions, and enable Microphone permission to use voice input</string>
+    <!-- Shown in the suggestion bar while spoken words are written straight into the text box -->
+    <string name="live_voice_listening">Listening</string>
+    <!-- Shown for a moment after the microphone is off, until the last words are written -->
+    <string name="live_voice_finishing">Finishing</string>
+    <string name="live_voice_microphone_blocked">Microphone is blocked</string>
+    <!-- Button that turns the microphone off -->
+    <string name="live_voice_stop">Stop</string>
+    <string name="live_voice_model_error">The voice input model could not be loaded</string>
 
     <!-- For clipboard manager action -->
     <string name="action_clipboard_manager_title">Clipboard Manager</string>

@@ -219,6 +219,45 @@ class SelectionTrackerTest {
     }
 
     @Test
+    fun tapAfterTheSameWordElsewhereIsNoticed() {
+        before = "how "
+        tracker.startSpan(4, 4, 0L, before)
+        show("to", 100L, prefix = "how ")
+        assertEquals(Ours, report(6))
+        before = "how to do it, go to"
+        assertEquals(Moved(100L), report(19))
+    }
+
+    @Test
+    fun tapAfterTheSameWordIsNoticedWhenTheDictationStartsTheBox() {
+        tracker.startSpan(0, 0, 0L, "")
+        show("to", 100L)
+        assertEquals(Ours, report(2))
+        before = "to do it, go to"
+        assertEquals(Moved(100L), report(15))
+    }
+
+    @Test
+    fun wordsAfterOtherTextAreOursWhileTheCursorStaysThere() {
+        before = "Go, "
+        tracker.startSpan(4, 4, 0L, before)
+        show("to", 100L, prefix = "Go, ")
+        assertEquals(Ours, report(6))
+        show("to the shop", 200L, prefix = "Go, ")
+        assertEquals(Ours, beforeUpdate())
+        assertEquals(Ours, report(15))
+    }
+
+    @Test
+    fun firstPositionFromAnAppThatGivesNoTextOrStartIsOurs() {
+        before = null
+        tracker.startSpan(-1, -1, 0L)
+        show("alpha", 100L)
+        assertEquals(Ours, report(25))
+        assertEquals(Moved(100L), report(3))
+    }
+
+    @Test
     fun appThatChangesSpacesOrSymbolsIsStillOurs() {
         tracker.startSpan(0, 0, 0L)
         show("alpha, bravo", 100L)
