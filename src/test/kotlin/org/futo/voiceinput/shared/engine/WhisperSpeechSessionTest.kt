@@ -16,6 +16,7 @@ import org.junit.Test
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 class WhisperSpeechSessionTest {
     private sealed class Event {
@@ -24,7 +25,8 @@ class WhisperSpeechSessionTest {
         data class Error(val error: Throwable) : Event()
     }
 
-    private class Pass(val samples: Int, val live: Boolean, private val handle: InferencePass) {
+    private class Pass(val samples: Int, val kind: PassKind, private val handle: InferencePass) {
+        val live get() = kind != PassKind.Last
         val result = CompletableDeferred<String>()
         val isCancelled get() = handle.isCancelled
     }
@@ -42,10 +44,10 @@ class WhisperSpeechSessionTest {
     }
 
     /** Each pass waits for the test to complete it. Like the native code, it can end late after a cancel. */
-    private val runner = WhisperPassRunner { samples, live, handle ->
+    private val runner = WhisperPassRunner { samples, kind, handle ->
         mostRunning.accumulateAndGet(running.incrementAndGet()) { a, b -> maxOf(a, b) }
         try {
-            val pass = Pass(samples.size, live, handle)
+            val pass = Pass(samples.size, kind, handle)
             passes.add(pass)
             pass.result.await().also { if (handle.isCancelled) throw InferenceCancelledException() }
         } finally {
@@ -53,8 +55,28 @@ class WhisperSpeechSessionTest {
         }
     }
 
-    private fun session(live: Boolean = true, tooHot: () -> Boolean = { false }) =
-        WhisperSpeechSession(scope, runner, listener, live, tooHot)
+    private val time = AtomicLong()
+
+    private fun session(live: Boolean = true, wholePassLimitMs: Long = 60_000L, tooHot: () -> Boolean = { false }) =
+        WhisperSpeechSession(scope, runner, listener, live, tooHot, time::get, wholePassLimitMs)
+
+    /** Speaks 4.6 seconds with a pause, of which the first 2.2 are locked after [lockMs]. */
+    private fun lockedSession(lockMs: Long, wholePassLimitMs: Long = 60_000L, tooHot: () -> Boolean = { false }): SpeechSession {
+        val session = session(wholePassLimitMs = wholePassLimitMs, tooHot = tooHot)
+        session.feed(speech(20) + silence(6) + speech(20))
+        nextPass().let {
+            assertEquals(PassKind.Lock, it.kind)
+            time.addAndGet(lockMs)
+            it.result.complete("Alpha bravo.")
+        }
+        nextEvent()
+        nextPass().let {
+            assertEquals(PassKind.Preview, it.kind)
+            it.result.complete("charlie")
+        }
+        assertEquals(Event.Update("Alpha bravo. charlie", 46 * 1600L), nextEvent())
+        return session
+    }
 
     private fun speech(frames: Int) = FloatArray(frames * 1600) { i ->
         listOf(0.1f, 0.02f, 0.12f, 0.06f)[(i / 1600) % 4]
@@ -140,6 +162,75 @@ class WhisperSpeechSessionTest {
             it.result.complete("Charlie")
         }
         assertEquals(Event.Update("Alpha bravo. Charlie", 46 * 1600L), nextEvent())
+    }
+
+    @Test
+    fun aQuickLastPassGoesOverTheWholeRecording() {
+        lockedSession(lockMs = 400L).finish()
+        nextPass().let {
+            assertEquals(PassKind.Last, it.kind)
+            assertEquals(46 * 1600, it.samples)
+            it.result.complete("Alpha, bravo, charlie.")
+        }
+        assertEquals(Event.Final("Alpha, bravo, charlie."), nextEvent())
+        assertNoPass()
+    }
+
+    @Test
+    fun aSlowLastPassOnlyGoesOverTheAudioAfterTheLockedText() {
+        lockedSession(lockMs = 500L).finish()
+        nextPass().let {
+            assertEquals(PassKind.Last, it.kind)
+            assertEquals(24 * 1600, it.samples)
+            it.result.complete("Charlie delta.")
+        }
+        assertEquals(Event.Final("Alpha bravo. Charlie delta."), nextEvent())
+        assertNoPass()
+    }
+
+    @Test
+    fun aHotPhoneOnlyGoesOverTheAudioAfterTheLockedText() {
+        var hot = false
+        val session = lockedSession(lockMs = 0L, tooHot = { hot })
+        hot = true
+        session.finish()
+        assertEquals(24 * 1600, nextPass().samples)
+    }
+
+    @Test
+    fun aWholePassThatTakesTooLongIsReplacedByOneAfterTheLockedText() {
+        lockedSession(lockMs = 0L, wholePassLimitMs = 50L).finish()
+        val whole = nextPass()
+        assertEquals(46 * 1600, whole.samples)
+        assertNoPass()
+        assertTrue(whole.isCancelled)
+        whole.result.complete("too late")
+        nextPass().let {
+            assertEquals(24 * 1600, it.samples)
+            assertTrue(!it.isCancelled)
+            it.result.complete("Charlie.")
+        }
+        assertEquals(Event.Final("Alpha bravo. Charlie."), nextEvent())
+        assertNoEvent()
+    }
+
+    @Test
+    fun anEmptyLastPassKeepsTheWordsShown() {
+        lockedSession(lockMs = 500L).finish()
+        nextPass().result.complete("")
+        assertEquals(Event.Final("Alpha bravo. charlie"), nextEvent())
+    }
+
+    @Test
+    fun aCancelDuringTheWholePassStartsNoOther() {
+        val session = lockedSession(lockMs = 0L)
+        session.finish()
+        val whole = nextPass()
+        session.cancel()
+        assertTrue(whole.isCancelled)
+        whole.result.complete("Alpha")
+        assertNoPass()
+        assertNoEvent()
     }
 
     @Test
