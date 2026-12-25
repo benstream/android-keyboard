@@ -28,6 +28,8 @@ import org.futo.inputmethod.latin.uix.settings.useDataStore
 import org.futo.inputmethod.latin.uix.settings.useDataStoreValue
 import org.futo.inputmethod.latin.uix.settings.userSettingNavigationItem
 import org.futo.inputmethod.latin.uix.settings.userSettingToggleDataStore
+import org.futo.inputmethod.updates.openURI
+import org.futo.voiceinput.shared.asr4all.Asr4AllModelFile
 
 private val visibilityCheckNotSystemVoiceInput = @Composable {
     useDataStoreValue(USE_SYSTEM_VOICE_INPUT) == false
@@ -184,6 +186,15 @@ val VoiceInputMenu = UserSettingsMenu(
             subtitle = R.string.voice_input_settings_change_models_subtitle,
             style = NavigationItemStyle.Misc,
             navigateTo = "languages"
+        ).copy(visibilityCheck = visibilityCheckNotSystemVoiceInput),
+
+        userSettingNavigationItem(
+            title = R.string.asr4all_download_title,
+            subtitle = R.string.asr4all_download_subtitle,
+            style = NavigationItemStyle.Misc,
+            navigate = { nav ->
+                nav.context.openURI(Asr4AllModelFile.DOWNLOAD_URL, true)
+            }
         ).copy(visibilityCheck = visibilityCheckNotSystemVoiceInput),
         //}
     )

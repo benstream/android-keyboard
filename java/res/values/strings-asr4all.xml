@@ -2,6 +2,8 @@
 <resources>
     <string name="file_kind_asr4all_model">asr4all speech model</string>
     <string name="asr4all_m_name">asr4all-m (English)</string>
+    <string name="asr4all_download_title">Download asr4all-m (English, live text)</string>
+    <string name="asr4all_download_subtitle">Opens in your browser. Then import the file under Languages.</string>
     <string name="language_settings_resource_asr4all_selected">Would you like to revert the asr4all speech model, or replace it with another file?</string>
     <string name="language_settings_resource_asr4all_selected_no_default_warning">Without an asr4all model, voice typing uses the built-in Whisper model.</string>
     <string name="language_settings_resource_asr4all_selected_unset">You have not imported an asr4all speech model. Voice typing uses the built-in Whisper model.</string>

@@ -51,6 +51,13 @@ Copyright (c) 2023 Jeffrey Quesnelle and Bowen Peng""",
         License.MIT
     ),
     TP(
+        "asr4all-m",
+        "asr4all-m speech model weights, downloaded separately by the user",
+        "https://huggingface.co/futo-org/asr4all-m",
+        "Copyright (c) FUTO Holdings, Inc.",
+        License.FutoModelWeights
+    ),
+    TP(
         "mozc",
         "Japanese input powered by mozc",
         "https://github.com/google/mozc",

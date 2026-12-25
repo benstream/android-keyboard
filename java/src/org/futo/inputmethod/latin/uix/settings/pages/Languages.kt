@@ -85,7 +85,8 @@ data class LanguageItem(
     val languageName: String,
     val options: LanguageOptions,
     val layouts: List<Pair<InputMethodSubtype, String>>,
-    val inMultilingualBucket: Boolean
+    val inMultilingualBucket: Boolean,
+    val isEnglish: Boolean = false
 )
 
 @Composable
@@ -252,6 +253,13 @@ fun LanguageSurface(
                     selection = item.options.voiceInputModel
                         ?: stringResource(R.string.language_settings_resource_none)
                 ) { onConfigurableSelected(FileKind.VoiceInput) }
+                if (item.isEnglish) {
+                    LanguageConfigurable(
+                        kind = FileKind.Asr4All,
+                        selection = item.options.asr4AllModel
+                            ?: stringResource(R.string.language_settings_resource_none)
+                    ) { onConfigurableSelected(FileKind.Asr4All) }
+                }
                 LanguageConfigurable(
                     kind = FileKind.Dictionary,
                     selection = item.options.dictionary
@@ -357,7 +365,8 @@ fun LanguageSurfacePreview() {
 data class LanguageOptions(
     val voiceInputModel: String?,
     val dictionary: String?,
-    val transformerModel: String?
+    val transformerModel: String?,
+    val asr4AllModel: String? = null
 )
 
 @Composable
@@ -689,10 +698,17 @@ fun LanguagesScreen(navController: NavHostController = rememberNavController()) 
                     }
                 }
 
+            val asr4AllModelName = if (locale.language == "en") {
+                runBlocking { ResourceHelper.findFileForKind(context, locale, FileKind.Asr4All) }?.let {
+                    resources.getString(R.string.asr4all_m_name)
+                }
+            } else null
+
             val options = LanguageOptions(
                 voiceInputModel = voiceInputModelName,
                 dictionary = dictionaryName,
-                transformerModel = transformerName
+                transformerModel = transformerName,
+                asr4AllModel = asr4AllModelName
             )
 
 
@@ -708,7 +724,8 @@ fun LanguagesScreen(navController: NavHostController = rememberNavController()) 
                     },
                     inMultilingualBucket = multilingualBucket.value.contains(
                         localeString
-                    )
+                    ),
+                    isEnglish = locale.language == "en"
                 ),
                 onLanguageRemoved = {
                     languageDeleteInfo.value = locale
