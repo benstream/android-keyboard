@@ -674,11 +674,18 @@ if [ "$RELEASE_VARIANT" = "0" ]; then
   if scroll_tap "Credits" 10; then
     sleep 1
     "$ADB" exec-out screencap -p > "$OUT/18-credits-top.png"
-    "$ADB" shell input swipe 720 2400 720 1000 300
-    sleep 1
+    for i in 1 2 3 4 5 6 7 8; do
+      "$ADB" shell input swipe 720 2400 720 900 200
+      sleep 0.4
+    done
     "$ADB" exec-out screencap -p > "$OUT/18b-credits-more.png"
-    "$ADB" shell input swipe 720 2400 720 1000 300
-    sleep 1
+    for i in $(seq 1 60); do
+      if python3 "$UI" has_text "benboard on GitHub" 1; then
+        break
+      fi
+      "$ADB" shell input swipe 720 2400 720 900 200
+      sleep 0.4
+    done
     "$ADB" exec-out screencap -p > "$OUT/18c-credits-bottom.png"
     "$ADB" shell input keyevent KEYCODE_BACK
     sleep 1
@@ -775,6 +782,11 @@ if [ "$RELEASE_VARIANT" = "0" ]; then
   "$ADB" shell ime set "$IME_ID" >/dev/null 2>&1 || true
   "$ADB" shell settings put secure enabled_input_methods "$IME_ID" >/dev/null 2>&1 || true
   "$ADB" shell settings put secure default_input_method "$IME_ID" >/dev/null 2>&1 || true
+  "$ADB" shell input keyevent KEYCODE_HOME
+  sleep 1
+  "$ADB" shell input swipe 720 3000 720 800 300
+  sleep 2
+  "$ADB" exec-out screencap -p > "$OUT/21-launcher.png"
 fi
 
 mark_step "END"

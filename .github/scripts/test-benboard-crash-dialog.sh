@@ -194,7 +194,7 @@ if ! tap_text "Close" 10; then
 fi
 sleep 2
 
-"$ADB" shell am start -S -W -n "$ACTIVITY" > "$OUT/start-keyboard-after-crash.log" 2>&1 || true
+"$ADB" shell am start -W --activity-clear-top -n "$ACTIVITY" > "$OUT/start-keyboard-after-crash.log" 2>&1 || true
 if ! wait_keyboard; then
   fail "keyboard did not open after closing the crash dialog"
 fi
