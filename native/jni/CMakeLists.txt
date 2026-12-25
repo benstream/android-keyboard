@@ -26,8 +26,8 @@ if(EXT_BUILD)
     set(CMAKE_CXX_FLAGS_DEBUG "-O0 -ggdb")
     find_package(JNI REQUIRED)
 else()
-    set(CMAKE_C_FLAGS_DEBUG   "-O1 -ggdb")
-    set(CMAKE_CXX_FLAGS_DEBUG "-O1 -ggdb")
+    set(CMAKE_C_FLAGS_DEBUG   "-O3 -ggdb")
+    set(CMAKE_CXX_FLAGS_DEBUG "-O3 -ggdb")
 endif()
 
 add_compile_options(
