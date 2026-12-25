@@ -873,7 +873,7 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
                 }
                 return suggestionResults;
             } else {
-                Log.d(TAG, "was null or empty: " + dictionarySuggestions);
+                Log.d(TAG, "was null or empty: " + (dictionarySuggestions == null ? "null" : dictionarySuggestions.size() + " items"));
             }
         }
 

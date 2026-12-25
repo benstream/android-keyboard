@@ -16,7 +16,8 @@ PACKAGE="io.github.benstream.benboard"
 IME_ID="$PACKAGE/org.futo.inputmethod.latin.LatinIME"
 ACTIVITY="$PACKAGE/org.futo.inputmethod.latin.uix.TextEditPopupActivity"
 
-OUT="screenshots"
+OUT="${BENBOARD_OUT:-screenshots}"
+MODE="${BENBOARD_SWIPE_MODE:-arm}"
 mkdir -p "$OUT"
 
 export ANDROID_USER_HOME="$HOME/.android"
@@ -196,8 +197,91 @@ try_apk() {
   return 1
 }
 
-APK="dist/benboard.apk"
-if ! try_apk "$APK" arm64; then
+read_text_box() {
+  local xml=""
+  for i in 1 2 3; do
+    "$ADB" shell uiautomator dump /sdcard/benboard-window.xml >/dev/null 2>&1 || true
+    xml=$("$ADB" shell cat /sdcard/benboard-window.xml 2>/dev/null | tr -d '\r')
+    if [ -n "$xml" ]; then
+      break
+    fi
+    sleep 0.5
+  done
+  printf '%s' "$xml" | python3 -c '
+import sys, xml.etree.ElementTree as ET
+try:
+    root = ET.fromstring(sys.stdin.read())
+except Exception:
+    print("")
+    sys.exit(0)
+for node in root.iter("node"):
+    if node.attrib.get("class") == "android.widget.EditText":
+        print(node.attrib.get("text", ""))
+        sys.exit(0)
+print("")
+'
+}
+clear_text_box() {
+  "$ADB" shell input keyevent KEYCODE_MOVE_END $(printf 'KEYCODE_DEL %.0s' $(seq 1 50))
+  sleep 0.5
+}
+save_failure() {
+  local label="$1"
+  "$ADB" logcat -d -v threadtime > "$OUT/failure-$label-logcat.txt" 2>&1 || true
+  "$ADB" exec-out screencap -p > "$OUT/failure-$label.png" 2>/dev/null || true
+  "$ADB" shell dumpsys input_method > "$OUT/failure-$label-input_method.txt" 2>&1 || true
+}
+check_alive() {
+  local label="$1"
+  local pid_now
+  pid_now=$("$ADB" shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r')
+  if [ -z "$pid_now" ] || [ "$pid_now" != "$PID_BEFORE" ]; then
+    echo "benboard process changed or died after $label: before=$PID_BEFORE now=$pid_now" >&2
+    save_failure "$label"
+    exit 1
+  fi
+  local fatal
+  fatal=$("$ADB" logcat -d -v threadtime --pid="$PID_BEFORE" 2>/dev/null | grep -E "FATAL EXCEPTION|Fatal signal" || true)
+  if [ -n "$fatal" ]; then
+    echo "benboard fatal log after $label:" >&2
+    echo "$fatal" >&2
+    save_failure "$label"
+    exit 1
+  fi
+}
+check_keyboard_visible() {
+  local label="$1"
+  local dump
+  dump=$("$ADB" shell dumpsys input_method 2>/dev/null || true)
+  if ! echo "$dump" | grep -Eq 'mInputShown=true|mIsInputViewShown=true'; then
+    echo "Keyboard hidden after $label" >&2
+    save_failure "$label"
+    exit 1
+  fi
+}
+quick_slide() {
+  local label="$1"
+  local x1="$2"
+  local y1="$3"
+  local x2="$4"
+  local y2="$5"
+  mark_step "$label"
+  "$ADB" shell input swipe "$x1" "$y1" "$x2" "$y2" 120
+  sleep 1
+  check_alive "$label"
+}
+quick_slide_visible() {
+  quick_slide "$@"
+  check_keyboard_visible "$1"
+}
+
+APK="${BENBOARD_APK:-dist/benboard.apk}"
+if [ "$MODE" = "x86_64" ]; then
+  if ! try_apk "$APK" x86_64; then
+    echo "x86_64 test APK failed on emulator" >&2
+    exit 1
+  fi
+elif ! try_apk "$APK" arm64; then
   echo "arm64 APK failed on emulator; building x86_64 fallback APK"
   "$ADB" logcat -d -v threadtime > "$OUT/logcat-arm64-failure.txt" 2>&1 || true
   yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
@@ -210,6 +294,7 @@ if ! try_apk "$APK" arm64; then
   fi
 fi
 
+if [ "$MODE" = "arm" ]; then
 sleep 0.2
 mark_step "01-first-open-immediate"
 "$ADB" exec-out screencap -p > "$OUT/01-first-open-immediate.png"
@@ -292,6 +377,131 @@ done
 sleep 3
 mark_step "12-reopen-after-suggestions-3s"
 "$ADB" exec-out screencap -p > "$OUT/12-reopen-after-suggestions-3s.png"
+fi
+
+# Swipe test: period hold-and-slide to "!", then quick slide left to "!", six times.
+mark_step "13-swipe-test-start"
+PID_BEFORE=$("$ADB" shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r')
+if [ -z "$PID_BEFORE" ]; then
+  echo "benboard process not running before swipe test" >&2
+  save_failure "swipe-test-start"
+  exit 1
+fi
+if [ "$MODE" = "arm" ]; then
+clear_text_box
+for i in $(seq 1 20); do
+  mark_step "13-period-hold-slide-$i"
+  "$ADB" shell input swipe 1188 3028 900 2900 1500
+  sleep 1
+  check_alive "period-hold-slide-$i"
+  mark_step "13-period-quick-slide-$i"
+  "$ADB" shell input swipe 1188 3028 900 2900 120
+  sleep 1
+  check_alive "period-quick-slide-$i"
+done
+PERIOD_TEXT=$(read_text_box)
+PERIOD_TEXT=${PERIOD_TEXT% }
+EXPECTED_PERIOD_TEXT=$(printf '!%.0s' $(seq 1 40))
+if [ "$PERIOD_TEXT" != "$EXPECTED_PERIOD_TEXT" ]; then
+  echo "Period hold-and-slide plus quick slide expected 40 '!' but got: [$PERIOD_TEXT]" >&2
+  save_failure "period-result"
+  exit 1
+fi
+
+clear_text_box
+mark_step "13-period-quick-slide-popup"
+"$ADB" shell input swipe 1188 3028 900 2900 400 &
+QS_PID=$!
+sleep 0.3
+"$ADB" exec-out screencap -p > "$OUT/13-period-quick-slide-popup.png"
+wait "$QS_PID" || true
+sleep 1
+check_alive "period-quick-slide-popup"
+POPUP_TEXT=$(read_text_box)
+POPUP_TEXT=${POPUP_TEXT% }
+if [ "$POPUP_TEXT" != "!" ]; then
+  echo "Period quick slide popup capture expected '!' but got: [$POPUP_TEXT]" >&2
+  save_failure "period-quick-slide-popup"
+  exit 1
+fi
+fi
+
+if [ "$MODE" = "x86_64" ]; then
+clear_text_box
+mark_step "14-letter-swipe-empty"
+"$ADB" shell input swipe 854 2691 1214 2522 300
+sleep 2
+check_alive "letter-swipe-empty"
+EMPTY_WORD=$(read_text_box)
+if ! printf '%s' "$EMPTY_WORD" | grep -q '[A-Za-z]'; then
+  echo "Letter swipe in empty box did not insert a word: [$EMPTY_WORD]" >&2
+  save_failure "letter-swipe-empty"
+  exit 1
+fi
+"$ADB" exec-out screencap -p > "$OUT/14-letter-swipe-word.png"
+"$ADB" shell input tap 854 2691
+"$ADB" shell input tap 350 2522
+"$ADB" shell input tap 1286 2691
+"$ADB" shell input tap 1286 2691
+"$ADB" shell input tap 1214 2522
+sleep 1
+BEFORE_WORD=$(read_text_box)
+mark_step "14-letter-swipe-after-text"
+"$ADB" shell input swipe 854 2691 1214 2522 300
+sleep 2
+check_alive "letter-swipe-after-text"
+AFTER_WORD=$(read_text_box)
+if [ -z "$AFTER_WORD" ] || [ "$AFTER_WORD" = "$BEFORE_WORD" ] || ! printf '%s' "$AFTER_WORD" | grep -q '[A-Za-z]'; then
+  echo "Letter swipe after text did not insert a word: before=[$BEFORE_WORD] after=[$AFTER_WORD]" >&2
+  save_failure "letter-swipe-after-text"
+  exit 1
+fi
+
+quick_slide_visible "16-number-quick-slide" 648 2353 500 2522
+quick_slide_visible "17-space-quick-slide" 774 3028 600 3028
+quick_slide_visible "18-backspace-quick-slide" 1280 2859 1200 2859
+quick_slide_visible "19-enter-quick-slide" 1280 3028 1200 2900
+
+"$ADB" shell input tap "$KEY_123_X" "$BOTTOM_Y"
+sleep 1
+quick_slide_visible "20-symbols-page1-quick-slide" 216 2691 100 2859
+"$ADB" shell input tap "$SYMBOLS_PAGE2_X" "$SYMBOLS_ROW2_Y"
+sleep 1
+quick_slide_visible "21-symbols-page2-quick-slide" 140 2522 200 2691
+"$ADB" shell input tap "$ABC_X" "$SYMBOLS_BOTTOM_Y"
+sleep 1
+
+quick_slide_visible "22-emoji-quick-slide" 216 3028 350 2900
+quick_slide_visible "23-123-quick-slide" 140 3028 200 2900
+fi
+
+if [ "$MODE" = "arm" ]; then
+clear_text_box
+quick_slide "15-comma-quick-slide" 360 3028 200 2900
+check_keyboard_visible "comma-quick-slide"
+COMMA_TEXT=$(read_text_box)
+echo "Quick slide from comma produced: [$COMMA_TEXT]"
+COMMA_TEXT=${COMMA_TEXT% }
+if [ "$COMMA_TEXT" != "," ]; then
+  echo "Quick slide from comma expected one ',' but got: [$COMMA_TEXT]" >&2
+  save_failure "comma-quick-slide"
+  exit 1
+fi
+"$ADB" exec-out screencap -p > "$OUT/15-comma-quick-slide.png"
+
+clear_text_box
+quick_slide "15b-comma-drift" 360 3028 450 3028
+check_keyboard_visible "comma-drift"
+COMMA_DRIFT_TEXT=$(read_text_box)
+COMMA_DRIFT_TEXT=${COMMA_DRIFT_TEXT% }
+if [ "$COMMA_DRIFT_TEXT" != "," ]; then
+  echo "Comma drift expected one ',' but got: [$COMMA_DRIFT_TEXT]" >&2
+  save_failure "comma-drift"
+  exit 1
+fi
+
+fi
+
 mark_step "END"
 
 save_logs
@@ -302,6 +512,7 @@ if grep -q 'Failed to load element' "$OUT/logcat.txt"; then
 fi
 grep 'Time taken for suggestions update' "$OUT/logcat.txt" > "$OUT/time-taken.txt" || true
 
+if [ "$MODE" = "arm" ]; then
 state_between() {
   local start="$1"
   local end="$2"
@@ -349,5 +560,6 @@ check_different 05-shift-on.png 06-caps-lock.png
 check_different 06-caps-lock.png 07-symbols-page-1.png
 check_different 07-symbols-page-1.png 08-symbols-page-2.png
 check_different 08-symbols-page-2.png 09-period-held.png
+fi
 
 ls -lh "$OUT"
