@@ -196,10 +196,11 @@ fail() {
 enable_ime
 
 # 2. Add a personal word: Text Prediction -> Personal dictionary -> Add.
-"$ADB" shell am start -W -n "$SETTINGS" > "$OUT/start-settings-debug.log" 2>&1 || true
+"$ADB" shell am start -S -W -n "$SETTINGS" > "$OUT/start-settings-debug.log" 2>&1 || true
 sleep 2
 tap_text "Text Prediction" || fail "Text Prediction not found"
 scroll_tap "Personal dictionary" || fail "Personal dictionary not found"
+tap_text "English (United States)" || fail "English (United States) not found"
 tap_exact "Add" || fail "Add word item not found"
 if coords=$(python3 "$UI" class "EditText" 5); then
   "$ADB" shell input tap $coords
@@ -215,6 +216,8 @@ python3 "$UI" has "$WORD" 10 || fail "personal word not listed after adding"
 screenshot "02-word-added"
 
 # 3. Change a setting: Text Prediction -> Quick prediction insert on.
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
 scroll_tap "Quick prediction insert" || fail "Quick prediction insert not found"
@@ -240,7 +243,7 @@ sleep 1
 screenshot "03-clipboard-copied"
 
 # 5. Export the backup.
-"$ADB" shell am start -W -n "$SETTINGS" > "$OUT/start-settings-export.log" 2>&1 || true
+"$ADB" shell am start -S -W -n "$SETTINGS" > "$OUT/start-settings-export.log" 2>&1 || true
 sleep 2
 scroll_tap "Miscellaneous" || fail "Miscellaneous not found"
 tap_text "Export configuration" || fail "Export configuration not found"
@@ -291,7 +294,7 @@ fi
 enable_ime
 
 # 8. Import the backup.
-"$ADB" shell am start -W -n "$SETTINGS" > "$OUT/start-settings-import.log" 2>&1 || true
+"$ADB" shell am start -S -W -n "$SETTINGS" > "$OUT/start-settings-import.log" 2>&1 || true
 sleep 2
 scroll_tap "Miscellaneous" || fail "Miscellaneous not found after release install"
 tap_text "Import configuration" || fail "Import configuration not found"
@@ -307,13 +310,16 @@ sleep 10
 screenshot "05-imported"
 
 # 9. Verify the personal word, setting and clipboard item came back.
-"$ADB" shell am start -W -n "$SETTINGS" > "$OUT/start-settings-verify.log" 2>&1 || true
+"$ADB" shell am start -S -W -n "$SETTINGS" > "$OUT/start-settings-verify.log" 2>&1 || true
 sleep 2
 tap_text "Text Prediction" || fail "Text Prediction not found after import"
 scroll_tap "Personal dictionary" || fail "Personal dictionary not found after import"
+tap_text "English (United States)" || fail "English (United States) not found after import"
 python3 "$UI" has "$WORD" 10 || fail "personal word not restored"
 screenshot "07-word-restored"
 
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
 scroll_tap "Quick prediction insert" || fail "Quick prediction insert not found after import"

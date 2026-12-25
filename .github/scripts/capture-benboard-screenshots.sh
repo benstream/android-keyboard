@@ -303,6 +303,8 @@ mark_step "12-reopen-after-suggestions-3s"
 sleep 2
 mark_step "13-settings"
 "$ADB" exec-out screencap -p > "$OUT/13-settings.png"
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
 
 "$ADB" shell pm grant "$PACKAGE" android.permission.RECORD_AUDIO >/dev/null 2>&1 || true
 "$ADB" shell am start -W -n "$ACTIVITY" > "$OUT/start-voice.log" 2>&1 || true
