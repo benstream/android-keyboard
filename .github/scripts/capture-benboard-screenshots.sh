@@ -317,9 +317,8 @@ for i in $(seq 1 30); do
 done
 sleep 1
 "$ADB" shell input swipe 318 3028 318 2800 1200
-sleep 0.2
-mark_step "14-voice-window"
 "$ADB" exec-out screencap -p > "$OUT/14-voice-window.png"
+mark_step "14-voice-window"
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 0.5
 mark_step "END"
