@@ -195,19 +195,11 @@ fail() {
 "$ADB" install -r "$DEBUG_APK" > "$OUT/install-debug.log" 2>&1 || fail "debug APK install failed"
 enable_ime
 
-# 2. Change a setting: Text Prediction -> Quick prediction insert on.
+# 2. Add a personal word: Text Prediction -> Personal dictionary -> Add.
 "$ADB" shell am start -W -n "$SETTINGS" > "$OUT/start-settings-debug.log" 2>&1 || true
 sleep 2
 tap_text "Text Prediction" || fail "Text Prediction not found"
-tap_text "Quick prediction insert" || fail "Quick prediction insert not found"
-sleep 1
-screenshot "01-setting-changed"
-CHECKED=$(python3 "$UI" checked "Quick prediction insert" 5) || CHECKED="unknown"
-echo "quick prediction insert checked after toggle: $CHECKED"
-[ "$CHECKED" = "true" ] || fail "setting did not turn on"
-
-# 3. Add a personal word.
-tap_text "Personal dictionary" || fail "Personal dictionary not found"
+scroll_tap "Personal dictionary" || fail "Personal dictionary not found"
 tap_exact "Add" || fail "Add word item not found"
 if coords=$(python3 "$UI" class "EditText" 5); then
   "$ADB" shell input tap $coords
@@ -221,6 +213,16 @@ tap_exact "OK" || fail "OK button not found"
 sleep 1
 python3 "$UI" has "$WORD" 10 || fail "personal word not listed after adding"
 screenshot "02-word-added"
+
+# 3. Change a setting: Text Prediction -> Quick prediction insert on.
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+scroll_tap "Quick prediction insert" || fail "Quick prediction insert not found"
+sleep 1
+screenshot "01-setting-changed"
+CHECKED=$(python3 "$UI" checked "Quick prediction insert" 5) || CHECKED="unknown"
+echo "quick prediction insert checked after toggle: $CHECKED"
+[ "$CHECKED" = "true" ] || fail "setting did not turn on"
 
 # 4. Add a clipboard item: type text in the test box, select it, copy.
 "$ADB" shell am start -W -n "$ACTIVITY" > "$OUT/start-textedit.log" 2>&1 || true
@@ -246,6 +248,9 @@ tap_exact "Save" 20 || fail "Save button not found in export picker"
 sleep 8
 screenshot "04-exported"
 BACKUP_PATH=$("$ADB" shell 'ls /sdcard/Download/*.backup /sdcard/Documents/*.backup /sdcard/*.backup 2>/dev/null' | tr -d '\r' | head -n 1)
+if [ -z "$BACKUP_PATH" ]; then
+  BACKUP_PATH=$("$ADB" shell 'find /sdcard -name "*.backup" 2>/dev/null' | tr -d '\r' | head -n 1)
+fi
 [ -n "$BACKUP_PATH" ] || fail "backup file not found on device"
 BACKUP_NAME=$(basename "$BACKUP_PATH")
 echo "exported backup: $BACKUP_PATH"
@@ -301,18 +306,21 @@ tap_exact "Import" 20 || fail "Import confirm button not found"
 sleep 10
 screenshot "05-imported"
 
-# 9. Verify the setting, personal word and clipboard item came back.
+# 9. Verify the personal word, setting and clipboard item came back.
 "$ADB" shell am start -W -n "$SETTINGS" > "$OUT/start-settings-verify.log" 2>&1 || true
 sleep 2
 tap_text "Text Prediction" || fail "Text Prediction not found after import"
+scroll_tap "Personal dictionary" || fail "Personal dictionary not found after import"
+python3 "$UI" has "$WORD" 10 || fail "personal word not restored"
+screenshot "07-word-restored"
+
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+scroll_tap "Quick prediction insert" || fail "Quick prediction insert not found after import"
 CHECKED=$(python3 "$UI" checked "Quick prediction insert" 10) || CHECKED="unknown"
 echo "quick prediction insert checked after import: $CHECKED"
 [ "$CHECKED" = "true" ] || fail "setting not restored"
 screenshot "06-setting-restored"
-
-tap_text "Personal dictionary" || fail "Personal dictionary not found after import"
-python3 "$UI" has "$WORD" 10 || fail "personal word not restored"
-screenshot "07-word-restored"
 
 "$ADB" shell am start -W -n "$ACTIVITY" > "$OUT/start-textedit-verify.log" 2>&1 || true
 wait_keyboard || fail "keyboard not visible for clipboard verification"

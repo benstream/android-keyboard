@@ -250,6 +250,12 @@ fun CreditsScreen(navController: NavHostController = rememberNavController()) {
             "FUTO Source First License 1.1-kb; FUTO's payment functionality remains in place."
         )
 
+        ParagraphText(
+            "Swipe typing is powered by FUTO Swipe technology. The FUTO Swipe model weights are " +
+            "Copyright FUTO Holdings, Inc. and are licensed under the FUTO Model Weights License 1.0 " +
+            "(https://huggingface.co/futo-org/futo-swipe/blob/main/LICENSE.md)."
+        )
+
         SpacedColumn(
             24.dp,
             Modifier

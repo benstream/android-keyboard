@@ -20,7 +20,11 @@ benboard uses the application ID `io.github.benstream.benboard`, so it installs 
 2. Turn on **benboard**.
 3. Switch to **benboard** from the keyboard switcher or the input method picker.
 
-On first launch for an English locale, benboard selects the **SwiftKey** layout and the **SwiftKey Dark** theme automatically. Both are built into the app; no layout or theme files need to be imported. FUTO's other layouts and themes are still available in Settings → Languages and Settings → Themes.
+On first launch for an English locale, benboard selects the **SwiftKey** layout and the **SwiftKey Dark** theme automatically. Both are built into the app; no layout or theme files need to be imported. FUTO's other layouts and themes are still available in Settings → Languages & Models and Settings → Themes.
+
+benboard is a dark keyboard: a near-black background, rounded dark-grey keys with small gaps, white letters and icons, and small grey symbols above the letters (for example `%` above Q and `*` above F). It has a number row at the top, a suggestion bar with three word predictions above the keys, and a bottom row with `123`, emoji, comma, a space bar labelled "benboard", period, and Enter. Swipe typing, offline word predictions, and voice typing work the same way as in FUTO Keyboard.
+
+There are no automatic updates: come back to the [Releases page](https://github.com/benstream/benboard/releases) to download newer versions, which install as updates over earlier releases. Voice typing works offline with the built-in English model; larger voice models are available from FUTO at [keyboard.futo.tech/voice-input-models](https://keyboard.futo.tech/voice-input-models) and can be imported from Settings → Languages & Models → Import resource file. To import words learned in SwiftKey, open Settings → Text Prediction → Personal dictionary → Import SwiftKey words and pick `vocabulary.txt` from SwiftKey's OneDrive backup.
 
 ## Changes from FUTO Keyboard
 
@@ -80,6 +84,8 @@ Phone-test fixes for version 1:
 
 FUTO Keyboard itself is a fork of [LatinIME, The Android Open-Source Keyboard](https://android.googlesource.com/platform/packages/inputmethods/LatinIME), with significant changes made by FUTO. See the in-app Credits screen for FUTO's credits and third-party notices.
 
+Swipe typing is powered by FUTO Swipe technology. The FUTO Swipe model weights are Copyright FUTO Holdings, Inc. and are licensed under the [FUTO Model Weights License 1.0](https://huggingface.co/futo-org/futo-swipe/blob/main/LICENSE.md).
+
 ## Reporting issues
 
 Report bugs in **this fork** at [https://github.com/benstream/benboard/issues](https://github.com/benstream/benboard/issues). Please do not send benboard bugs to FUTO; the upstream project has its own issue tracker and asks for no AI-generated pull requests or issues.
@@ -100,6 +106,12 @@ You can then open the project in Android Studio and build it that way, or use gr
 ./gradlew testSwiftkeyDebugUnitTest
 ```
 The GitHub Actions workflow runs both and uploads the APK as the `benboard` artifact. The build needs JDK 21, Android SDK platform 37.1, build-tools 37.0.0, NDK 28.2.13676358, and CMake 3.22.1.
+
+## Releasing
+
+Release APKs are built and signed by the [Release benboard APK](.github/workflows/release-benboard.yml) workflow, which creates a **draft** GitHub release with `benboard.apk` and its SHA-256. The release key is kept in the GitHub environment `release` (the repository owner approves each run) and is not in this repository.
+
+For the first release, push a tag starting with `benboard-v`, for example `benboard-v1.0`. The workflow's "Run workflow" button appears once the workflow is on the default branch (`master`); it can also start a release by hand with a `benboard-v*` tag. Drafts are never published automatically.
 
 ## APK signing
 
