@@ -19,6 +19,10 @@ ACTIVITY="$PACKAGE/org.futo.inputmethod.latin.uix.TextEditPopupActivity"
 OUT="screenshots"
 mkdir -p "$OUT"
 
+export ANDROID_USER_HOME="$HOME/.android"
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+mkdir -p "$ANDROID_AVD_HOME"
+
 # Coordinates for 1440x3120 at density 560 with gesture navigation.
 # These y values sit inside the same key rows for gesture nav bar heights
 # between 24 dp and 48 dp, covering both the phone measurements and the emulator.
@@ -33,7 +37,15 @@ SYMBOLS_PAGE2_X=62
 ABC_X=84
 
 EMULATOR_PID=""
+save_logs() {
+  "$ADB" logcat -d -v threadtime > "$OUT/logcat.txt" 2>&1 || true
+  "$ADB" shell dumpsys input_method > "$OUT/input_method.txt" 2>&1 || true
+  "$ADB" shell dumpsys window windows > "$OUT/window-windows.txt" 2>&1 || true
+  "$ADB" shell wm size > "$OUT/wm-size.txt" 2>&1 || true
+  "$ADB" shell wm density > "$OUT/wm-density.txt" 2>&1 || true
+}
 cleanup() {
+  save_logs
   "$ADB" emu kill >/dev/null 2>&1 || true
   if [ -n "$EMULATOR_PID" ]; then
     kill "$EMULATOR_PID" >/dev/null 2>&1 || true
@@ -48,13 +60,44 @@ else
   echo "/dev/kvm not present" > "$OUT/kvm.txt"
 fi
 
-echo no | "$AVDMANAGER" create avd -n benboard -k "system-images;android-30;google_apis;x86_64" --force > "$OUT/avd-create.log" 2>&1
+if ! printf 'no\n' | "$AVDMANAGER" create avd -n benboard -k "system-images;android-30;google_apis;x86_64" --force > "$OUT/avd-create.log" 2>&1; then
+  echo "avdmanager failed to create the AVD" >&2
+  cat "$OUT/avd-create.log" >&2
+  exit 1
+fi
+"$AVDMANAGER" list avd > "$OUT/avd-list.txt" 2>&1 || true
+if [ ! -f "$ANDROID_AVD_HOME/benboard.ini" ]; then
+  echo "AVD ini was not created in $ANDROID_AVD_HOME" >&2
+  cat "$OUT/avd-create.log" >&2
+  cat "$OUT/avd-list.txt" >&2
+  exit 1
+fi
+"$EMULATOR" -list-avds > "$OUT/emulator-list-avds.txt" 2>&1 || true
+if ! grep -qx benboard "$OUT/emulator-list-avds.txt"; then
+  echo "emulator -list-avds does not list benboard" >&2
+  cat "$OUT/emulator-list-avds.txt" >&2
+  exit 1
+fi
 
 "$EMULATOR" -avd benboard -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data -accel on -memory 4096 -partition-size 4096 > "$OUT/emulator.log" 2>&1 &
 EMULATOR_PID=$!
 
-if ! timeout 180 "$ADB" wait-for-device; then
-  echo "adb wait-for-device timed out" >&2
+DEVICE_READY=0
+for i in $(seq 1 180); do
+  if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+    echo "emulator exited before adb device appeared" >&2
+    cat "$OUT/emulator.log" >&2
+    exit 1
+  fi
+  if [ "$("$ADB" get-state 2>/dev/null | tr -d '\r')" = "device" ]; then
+    DEVICE_READY=1
+    break
+  fi
+  sleep 1
+done
+if [ "$DEVICE_READY" != "1" ]; then
+  echo "adb device did not appear" >&2
+  cat "$OUT/emulator.log" >&2
   exit 1
 fi
 
@@ -83,6 +126,7 @@ sleep 5
 "$ADB" shell settings put global transition_animation_scale 0
 "$ADB" shell settings put global animator_duration_scale 0
 "$ADB" shell settings put secure navigation_mode 2
+"$ADB" shell settings put secure show_ime_with_hard_keyboard 1
 "$ADB" shell cmd overlay enable com.android.internal.systemui.navbar.gestural >/dev/null 2>&1 || true
 "$ADB" shell cmd overlay disable com.android.internal.systemui.navbar.threebutton >/dev/null 2>&1 || true
 "$ADB" shell cmd overlay disable com.android.internal.systemui.navbar.twobutton >/dev/null 2>&1 || true
@@ -112,11 +156,13 @@ try_apk() {
   "$ADB" shell ime set "$IME_ID" >/dev/null 2>&1 || true
   "$ADB" shell settings put secure enabled_input_methods "$IME_ID" >/dev/null 2>&1 || true
   "$ADB" shell settings put secure default_input_method "$IME_ID" >/dev/null 2>&1 || true
+  "$ADB" shell settings put secure show_ime_with_hard_keyboard 1 >/dev/null 2>&1 || true
   "$ADB" logcat -c >/dev/null 2>&1 || true
   "$ADB" shell am start -W -n "$ACTIVITY" > "$OUT/start-$label.log" 2>&1 || true
   for i in $(seq 1 30); do
-    if "$ADB" shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; then
-      if "$ADB" shell dumpsys input_method 2>/dev/null | grep -q "$PACKAGE"; then
+    IME_DUMP=$("$ADB" shell dumpsys input_method 2>/dev/null || true)
+    if echo "$IME_DUMP" | grep -Eq 'mInputShown=true|mIsInputViewShown=true'; then
+      if echo "$IME_DUMP" | grep -q "$PACKAGE"; then
         echo "Keyboard visible for $label"
         "$ADB" shell ime list -s > "$OUT/ime-list.txt" 2>&1 || true
         return 0
@@ -149,23 +195,31 @@ sleep 0.2
 sleep 5
 "$ADB" exec-out screencap -p > "$OUT/02-first-open-5s.png"
 
-"$ADB" exec-out screencap -p > "$OUT/03-shift-off.png"
+# The empty box starts with automatic shift, so name that state first.
+"$ADB" exec-out screencap -p > "$OUT/03-first-open-auto-shift.png"
 
+# Tap Shift once to turn automatic shift off.
 "$ADB" shell input tap "$SHIFT_X" "$SHIFT_Y"
 sleep 1
-"$ADB" exec-out screencap -p > "$OUT/04-shift-on.png"
+"$ADB" exec-out screencap -p > "$OUT/04-shift-off.png"
 
-"$ADB" shell "input tap $SHIFT_X $SHIFT_Y; input tap $SHIFT_X $SHIFT_Y"
+# Tap Shift again to turn it on manually.
+"$ADB" shell input tap "$SHIFT_X" "$SHIFT_Y"
 sleep 1
-"$ADB" exec-out screencap -p > "$OUT/05-caps-lock.png"
+"$ADB" exec-out screencap -p > "$OUT/05-shift-on.png"
+
+# Long-pressing Shift triggers its first more-key, Caps Lock.
+"$ADB" shell input swipe "$SHIFT_X" "$SHIFT_Y" "$SHIFT_X" "$SHIFT_Y" 2000
+sleep 1
+"$ADB" exec-out screencap -p > "$OUT/06-caps-lock.png"
 
 "$ADB" shell input tap "$KEY_123_X" "$BOTTOM_Y"
 sleep 1
-"$ADB" exec-out screencap -p > "$OUT/06-symbols-page-1.png"
+"$ADB" exec-out screencap -p > "$OUT/07-symbols-page-1.png"
 
 "$ADB" shell input tap "$SYMBOLS_PAGE2_X" "$SYMBOLS_ROW2_Y"
 sleep 1
-"$ADB" exec-out screencap -p > "$OUT/07-symbols-page-2.png"
+"$ADB" exec-out screencap -p > "$OUT/08-symbols-page-2.png"
 
 "$ADB" shell input tap "$ABC_X" "$SYMBOLS_BOTTOM_Y"
 sleep 1
@@ -173,14 +227,9 @@ sleep 1
 "$ADB" shell input swipe "$PERIOD_X" "$BOTTOM_Y" "$PERIOD_X" "$BOTTOM_Y" 1500 &
 SWIPE_PID=$!
 sleep 0.8
-"$ADB" exec-out screencap -p > "$OUT/08-period-held.png"
+"$ADB" exec-out screencap -p > "$OUT/09-period-held.png"
 wait "$SWIPE_PID" || true
 sleep 0.5
 
-"$ADB" logcat -d -v threadtime > "$OUT/logcat.txt" 2>&1 || true
-"$ADB" shell dumpsys input_method > "$OUT/input_method.txt" 2>&1 || true
-"$ADB" shell dumpsys window windows > "$OUT/window-windows.txt" 2>&1 || true
-"$ADB" shell wm size > "$OUT/wm-size.txt" 2>&1 || true
-"$ADB" shell wm density > "$OUT/wm-density.txt" 2>&1 || true
-
+save_logs
 ls -lh "$OUT"

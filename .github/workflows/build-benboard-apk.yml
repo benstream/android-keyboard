@@ -90,12 +90,15 @@ jobs:
           path: dist
 
       - name: Install emulator packages
+        continue-on-error: true
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" "platform-tools" "emulator" "system-images;android-30;google_apis;x86_64"
 
       - name: Capture screenshots
+        id: capture
+        continue-on-error: true
         env:
           VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: "1.0-benboard-${{ github.run_number }}"
@@ -109,3 +112,10 @@ jobs:
           name: benboard-screenshots
           path: screenshots/
           if-no-files-found: warn
+
+      - name: Write screenshot summary
+        if: always()
+        run: |
+          echo "### benboard screenshots" >> "$GITHUB_STEP_SUMMARY"
+          echo "Capture outcome: ${{ steps.capture.outcome }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Download the **benboard-screenshots** artifact for the PNGs and logcat." >> "$GITHUB_STEP_SUMMARY"
