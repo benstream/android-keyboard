@@ -71,3 +71,15 @@
 # R8 merges kotlin.comparisons.ComparisonsKt into androidx.tracing.Trace, and the device-test APK
 # ships its own androidx.tracing.Trace, which hides the merged methods at runtime
 -keep class kotlin.comparisons.ComparisonsKt* { *; }
+
+# The device-test APK shares the app's Kotlin stdlib (AGP leaves duplicate dependencies out of the
+# test APK), so keep the stdlib classes the test framework and the tests call
+-keep class kotlin.Function, kotlin.Lazy, kotlin.LazyKt*, kotlin.Metadata, kotlin.Unit { *; }
+-keep class kotlin.Result, kotlin.Result$Companion, kotlin.ResultKt* { *; }
+-keep class kotlin.collections.ArraysKt*, kotlin.collections.CollectionsKt*, kotlin.collections.SetsKt* { *; }
+-keep class kotlin.coroutines.** { *; }
+-keep class kotlin.io.ByteStreamsKt*, kotlin.io.CloseableKt* { *; }
+-keep class kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function2 { *; }
+-keep class kotlin.jvm.internal.FunctionBase, kotlin.jvm.internal.Intrinsics, kotlin.jvm.internal.Lambda, kotlin.jvm.internal.StringCompanionObject { *; }
+-keep class kotlin.text.Charsets, kotlin.text.Regex { *; }
+-keep class kotlinx.coroutines.BuildersKt*, kotlinx.coroutines.CoroutineScope { *; }
