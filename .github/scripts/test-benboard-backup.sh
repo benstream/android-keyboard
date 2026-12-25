@@ -337,7 +337,11 @@ echo "backup file is listed in the import picker"
 screenshot "04b-import-picker"
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
-"$ADB" shell mkdir -p "/sdcard/Android/data/$PACKAGE/files" > "$OUT/mkdir-extfiles.log" 2>&1 || true
+# Run an export in the release build so the app creates its external files
+# directory, then hand the original backup straight to ImportResourceActivity.
+tap_text "Export configuration" || fail "Export configuration not found for release export"
+tap_exact "Save" 20 || fail "Save button not found in release export picker"
+sleep 8
 "$ADB" push "$OUT/backup.zip" "/sdcard/Android/data/$PACKAGE/files/benboard-backup.backup" > "$OUT/push-import.log" 2>&1 || fail "could not push backup into app external files"
 "$ADB" shell am start -W -a android.intent.action.VIEW -d "file:///sdcard/Android/data/$PACKAGE/files/benboard-backup.backup" -n "$PACKAGE/org.futo.inputmethod.latin.uix.ImportResourceActivity" > "$OUT/start-import-activity.log" 2>&1 || true
 tap_exact "Import" 20 || fail "Import confirm button not found"
