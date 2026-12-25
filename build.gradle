@@ -236,6 +236,10 @@ android {
             minifyEnabled true
             shrinkResources false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Only for the release device tests. A published build must not set this
+            if (System.getenv("BENBOARD_RELEASE_TESTS")) {
+                proguardFile 'device-tests/app-keep-rules.pro'
+            }
             signingConfig releaseSigning
         }
 

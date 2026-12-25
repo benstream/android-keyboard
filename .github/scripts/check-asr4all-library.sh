@@ -32,6 +32,21 @@ for name in $NEEDED; do
   esac
 done
 
+# JNI_OnLoad fails if the APK's Asr4AllNative class lacks one of these functions
+KOTLIN=voiceinput-shared/src/main/java/org/futo/voiceinput/shared/asr4all/Asr4AllNative.kt
+EXPECTED=$(sed -n 's/^ *external fun \([A-Za-z]*\)(.*/\1/p' "$KOTLIN" | sort | paste -sd' ')
+"$ANDROID_HOME/build-tools/37.0.0/dexdump" "$APK" > "$WORK/classes.txt"
+PACKAGED=$(awk -F"'" '
+  /Class descriptor/ { inside = ($2 == "Lorg/futo/voiceinput/shared/asr4all/Asr4AllNative;") }
+  inside && /^ +name +:/ { name = $2 }
+  inside && /^ +access +:.*NATIVE/ { print name }' "$WORK/classes.txt" | sort | paste -sd' ')
+if [ "$PACKAGED" != "$EXPECTED" ]; then
+  echo "Asr4AllNative in the APK has the native functions: $PACKAGED" >&2
+  echo "It must have: $EXPECTED" >&2
+  exit 1
+fi
+echo "Asr4AllNative has all native functions: $PACKAGED"
+
 SIZE=$(unzip -v "$APK" "lib/$ABI/libasr4all.so" | awk '/libasr4all/ {print $1 " bytes, " $3 " bytes inside the APK"}')
 echo "libasr4all.so exports only JNI_OnLoad and needs $NEEDED"
 echo "libasr4all.so: $SIZE"
