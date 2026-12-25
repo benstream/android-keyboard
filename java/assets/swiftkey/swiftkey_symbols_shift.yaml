@@ -8,7 +8,7 @@ attributes:
   moreKeyMode: OnlyExplicit
 overrideWidths:
   Custom1: 0.128472
-  Custom2: 0.106151
+  Custom2: 0.106150
 rows:
   - letters:
       - { type: base, spec: "£", attributes: { width: Custom1 } }
@@ -42,11 +42,11 @@ rows:
       - { type: base, spec: "¬" }
       - { type: delete, attributes: { width: Custom1 } }
   - bottom:
-      - { type: alphabet, attributes: { width: Custom1, showPopup: false } }
+      - { type: base, spec: "abc|!code/key_switch_alpha_symbol", attributes: { width: Custom1, style: Functional, anchored: true, showPopup: false } }
       - { type: base, spec: "!icon/space_key_for_number_layout|!code/key_space", attributes: { width: Grow, style: Spacebar, showPopup: false, longPressEnabled: true } }
-      - { type: base, spec: "×" }
-      - { type: base, spec: "§" }
-      - { type: base, spec: "¶" }
-      - { type: base, spec: "°" }
+      - { type: base, spec: "×", attributes: { width: Custom2 } }
+      - { type: base, spec: "§", attributes: { width: Custom2 } }
+      - { type: base, spec: "¶", attributes: { width: Custom2 } }
+      - { type: base, spec: "°", attributes: { width: Custom2 } }
       - { type: enter, attributes: { width: Custom1 } }
     attributes: { moreKeyMode: OnlyExplicit, shiftable: false }
