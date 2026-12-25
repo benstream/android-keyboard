@@ -123,8 +123,20 @@ screenshot() {
 }
 
 enable_ime() {
-  "$ADB" shell ime enable "$IME_ID" >/dev/null 2>&1 || true
-  "$ADB" shell ime set "$IME_ID" >/dev/null 2>&1 || true
+  for i in $(seq 1 30); do
+    if "$ADB" shell ime list -a -s 2>/dev/null | tr -d '\r' | grep -qx "$IME_ID"; then
+      break
+    fi
+    sleep 1
+  done
+  for i in $(seq 1 10); do
+    "$ADB" shell ime enable "$IME_ID" >/dev/null 2>&1 || true
+    "$ADB" shell ime set "$IME_ID" >/dev/null 2>&1 || true
+    if "$ADB" shell settings get secure default_input_method 2>/dev/null | tr -d '\r' | grep -qx "$IME_ID"; then
+      break
+    fi
+    sleep 1
+  done
   "$ADB" shell settings put secure enabled_input_methods "$IME_ID" >/dev/null 2>&1 || true
   "$ADB" shell settings put secure default_input_method "$IME_ID" >/dev/null 2>&1 || true
   "$ADB" shell settings put secure show_ime_with_hard_keyboard 1 >/dev/null 2>&1 || true
@@ -192,7 +204,13 @@ fail() {
 
 warmup_keyboard() {
   "$ADB" shell am start -W -n "$ACTIVITY" > "$OUT/start-warmup.log" 2>&1 || true
-  wait_keyboard || fail "keyboard not visible during warm-up"
+  if ! wait_keyboard; then
+    enable_ime
+    "$ADB" shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
+    sleep 1
+    "$ADB" shell am start -W -n "$ACTIVITY" > "$OUT/start-warmup.log" 2>&1 || true
+    wait_keyboard || fail "keyboard not visible during warm-up"
+  fi
   sleep 1
   "$ADB" shell input keyevent KEYCODE_BACK
   sleep 1

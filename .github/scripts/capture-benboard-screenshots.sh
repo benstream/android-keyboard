@@ -359,10 +359,18 @@ for i in $(seq 1 30); do
   sleep 1
 done
 sleep 1
-"$ADB" shell input swipe 318 3028 318 2800 1200
-sleep 1
+"$ADB" shell input motionevent DOWN 318 3028
+sleep 0.6
+"$ADB" shell input motionevent MOVE 318 2900
+sleep 0.05
+"$ADB" shell input motionevent MOVE 318 2800
+sleep 0.05
+"$ADB" shell input motionevent MOVE 318 2700
+sleep 0.8
 "$ADB" exec-out screencap -p > "$OUT/14-voice-window.png"
 mark_step "14-voice-window"
+"$ADB" shell input motionevent UP 318 2700
+sleep 0.5
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 0.5
 mark_step "END"
