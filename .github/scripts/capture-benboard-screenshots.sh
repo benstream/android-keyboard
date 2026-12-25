@@ -388,9 +388,9 @@ fi
 
 clear_text_box
 mark_step "13-period-quick-slide-popup"
-"$ADB" shell input swipe 1188 3028 900 2900 250 &
+"$ADB" shell input swipe 1188 3028 900 2900 400 &
 QS_PID=$!
-sleep 0.1
+sleep 0.15
 "$ADB" exec-out screencap -p > "$OUT/13-period-quick-slide-popup.png"
 wait "$QS_PID" || true
 sleep 1
