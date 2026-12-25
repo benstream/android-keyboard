@@ -39,7 +39,7 @@ jobs:
           VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: "1.0-benboard-${{ github.run_number }}"
           BRANCH_NAME: ${{ github.ref_name }}
-        run: ./gradlew testSwiftkeyDebugUnitTest assembleSwiftkeyDebug --stacktrace
+        run: ./gradlew testSwiftkeyDebugUnitTest :assembleSwiftkeyDebug :device-tests:assembleSwiftkeyDebug --stacktrace
 
       - name: Collect APK
         run: |
@@ -57,10 +57,41 @@ jobs:
           path: dist/benboard.apk
           if-no-files-found: error
 
+      - name: Upload device tests
+        uses: actions/upload-artifact@v4
+        with:
+          name: device-tests
+          path: device-tests/build/outputs/apk/swiftkey/debug/*.apk
+          if-no-files-found: error
+
       - name: Write summary
         run: |
           echo "### benboard APK" >> "$GITHUB_STEP_SUMMARY"
           echo "Download the **benboard** artifact from this run and install \`benboard.apk\`." >> "$GITHUB_STEP_SUMMARY"
+
+  device-tests:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download APKs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: "{benboard,device-tests}"
+          path: dist
+
+      - name: Run device tests
+        run: bash .github/scripts/run-device-tests.sh dist/benboard/benboard.apk dist/device-tests/*.apk device-test-logs
+
+      - name: Upload device test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: device-test-logs
+          path: device-test-logs/
 
   screenshots:
     if: github.event_name == 'push'

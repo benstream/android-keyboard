@@ -1,0 +1,40 @@
+// Tests that run inside the built benboard app on a phone or emulator, see .github/scripts/run-device-tests.sh
+plugins {
+    id 'com.android.test'
+}
+
+android {
+    namespace 'io.github.benstream.benboard.devicetests'
+    targetProjectPath ':'
+
+    compileSdk 37
+    compileSdkMinor 1
+
+    defaultConfig {
+        minSdk 24
+        targetSdk 37
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    flavorDimensions = ["buildType"]
+    productFlavors {
+        swiftkey {
+            dimension "buildType"
+        }
+    }
+
+    signingConfigs {
+        debug {
+            storeFile rootProject.file("java/shared.keystore")
+        }
+    }
+}
+
+dependencies {
+    // Already in the app, so they must not be in the test APK too
+    compileOnly project(':voiceinput-shared')
+    compileOnly 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
+
+    implementation 'androidx.test:runner:1.5.2'
+    implementation 'androidx.test.ext:junit:1.1.5'
+}

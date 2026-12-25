@@ -16,3 +16,4 @@ dependencyResolutionManagement {
     }
 }
 include ':voiceinput-shared'
+include ':device-tests'
