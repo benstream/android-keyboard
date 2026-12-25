@@ -270,6 +270,10 @@ quick_slide() {
   sleep 1
   check_alive "$label"
 }
+quick_slide_visible() {
+  quick_slide "$@"
+  check_keyboard_visible "$1"
+}
 
 APK="${BENBOARD_APK:-dist/benboard.apk}"
 if [ "$MODE" = "x86_64" ]; then
@@ -453,22 +457,22 @@ if [ -z "$AFTER_WORD" ] || [ "$AFTER_WORD" = "$BEFORE_WORD" ] || ! printf '%s' "
   exit 1
 fi
 
-quick_slide "16-number-quick-slide" 648 2353 500 2522
-quick_slide "17-space-quick-slide" 774 3028 600 3028
-quick_slide "18-backspace-quick-slide" 1346 2859 1200 2859
-quick_slide "19-enter-quick-slide" 1350 3028 1200 2859
+quick_slide_visible "16-number-quick-slide" 648 2353 500 2522
+quick_slide_visible "17-space-quick-slide" 774 3028 600 3028
+quick_slide_visible "18-backspace-quick-slide" 1280 2859 1200 2859
+quick_slide_visible "19-enter-quick-slide" 1280 3028 1200 2900
 
 "$ADB" shell input tap "$KEY_123_X" "$BOTTOM_Y"
 sleep 1
-quick_slide "20-symbols-page1-quick-slide" 216 2691 100 2859
+quick_slide_visible "20-symbols-page1-quick-slide" 216 2691 100 2859
 "$ADB" shell input tap "$SYMBOLS_PAGE2_X" "$SYMBOLS_ROW2_Y"
 sleep 1
-quick_slide "21-symbols-page2-quick-slide" 72 2522 200 2691
+quick_slide_visible "21-symbols-page2-quick-slide" 140 2522 200 2691
 "$ADB" shell input tap "$ABC_X" "$SYMBOLS_BOTTOM_Y"
 sleep 1
 
-quick_slide "22-emoji-quick-slide" 216 3028 350 2859
-quick_slide "23-123-quick-slide" 62 3028 200 2859
+quick_slide_visible "22-emoji-quick-slide" 216 3028 350 2900
+quick_slide_visible "23-123-quick-slide" 140 3028 200 2900
 fi
 
 if [ "$MODE" = "arm" ]; then
