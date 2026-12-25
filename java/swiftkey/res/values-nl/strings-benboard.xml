@@ -4,20 +4,12 @@
     <string name="spell_checker_service_name">benboard Spell Checker</string>
     <string name="english_ime_settings">benboard Settings</string>
     <string name="android_spell_checker_settings">benboard Spell Checker Settings</string>
-    <string name="theme_vi">benboard VI Theme</string>
-    <string name="help_menu_futo_chat">benboard on GitHub</string>
-    <string name="help_menu_futo_chat_subtitle">Source code, releases and issues</string>
+    <string name="theme_vi">Voice Input Theme</string>
     <string name="help_menu_github">Report a bug or request a feature (GitHub)</string>
     <string name="help_menu_github_subtitle">Open an issue on benboard\'s GitHub page</string>
-    <string name="help_menu_email">Report an issue on GitHub</string>
-    <string name="help_menu_email_subtitle">Open an issue on benboard\'s GitHub page</string>
     <string name="setup_welcome_text">Welcome to benboard! It\'s still being developed so it may lack certain features or languages. We appreciate your patience and understanding.\n\nTo get started, enable benboard as an input method.</string>
     <string name="setup_active_input_method">Please select benboard as your active input method.</string>
     <string name="manual_update_notice_paragraph_2">Updates for benboard are on the GitHub Releases page. There are no automatic updates; download newer versions from the Releases page and install them over this one.</string>
     <string name="manual_update_notice_dev_paragraph">You are on a development build of benboard. Visit the Releases page if you want to download a release build.</string>
     <string name="manual_update_notice_visit_site_button">Releases</string>
-    <string name="payment_screen_payment_failed_body">Unfortunately, your payment to FUTO has failed for one reason or another. Please report the problem at https://github.com/benstream/benboard/issues, or with the button below.</string>
-    <string name="payment_screen_payment_failed_body_unconfident">There may have been a problem with your payment to FUTO. If it did go through, you should receive an email with a license key. If you need help, report the problem at https://github.com/benstream/benboard/issues, or with the button below.</string>
-    <string name="payment_screen_license_integrity_error">Failed to verify your FUTO license. If you believe this to be an error, please report it at https://github.com/benstream/benboard/issues.</string>
-    <string name="payment_screen_need_help_subtitle">Need help with FUTO payment? Open an issue on GitHub</string>
 </resources>

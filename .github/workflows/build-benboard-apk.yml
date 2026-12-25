@@ -416,6 +416,19 @@ jobs:
           BENBOARD_RELEASE_APK: dist/benboard-release-x86_64.apk
         run: bash .github/scripts/test-benboard-backup.sh
 
+      - name: Test crash dialog and keyboard recovery
+        env:
+          BENBOARD_RELEASE_APK: dist/benboard-release-x86_64.apk
+        run: bash .github/scripts/test-benboard-crash-dialog.sh
+
+      - name: Upload crash dialog test output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crash-dialog-test
+          path: crash-test/
+          if-no-files-found: warn
+
       - name: Upload release screenshots
         if: always()
         uses: actions/upload-artifact@v4

@@ -88,10 +88,10 @@ class PaymentCompleteActivity : ComponentActivity() {
                                     )
 
                                     NavigationItem(
-                                        title = "Report an issue on GitHub",
-                                        style = NavigationItemStyle.ExternalLink,
+                                        title = "Email keyboard@futo.org",
+                                        style = NavigationItemStyle.Mail,
                                         navigate = {
-                                            openURI("https://github.com/benstream/benboard/issues")
+                                            openURI("mailto:keyboard@futo.org")
                                         })
                                 }
                             }
@@ -115,7 +115,7 @@ class PaymentCompleteActivity : ComponentActivity() {
         if((targetData?.startsWith("futo-keyboard://license/") == true) || (targetData?.startsWith("futo-voice-input://license/") == true)) {
             onPaid("activate")
         } else {
-            Log.e("PaymentCompleteActivity", "PaymentCompleteActivity launched with invalid targetData $targetData")
+            Log.e("PaymentCompleteActivity", "futo-keyboard launched with invalid targetData $targetData")
             finish()
         }
     }

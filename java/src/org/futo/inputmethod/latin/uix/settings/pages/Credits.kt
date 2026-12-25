@@ -251,8 +251,7 @@ fun CreditsScreen(navController: NavHostController = rememberNavController()) {
         )
 
         NavigationItem(
-            title = "benboard is an unofficial, modified version of FUTO Keyboard",
-            subtitle = "FUTO Keyboard on GitHub",
+            title = "FUTO Keyboard on GitHub",
             style = NavigationItemStyle.ExternalLink,
             navigate = {
                 context.openURI("https://github.com/futo-org/android-keyboard")

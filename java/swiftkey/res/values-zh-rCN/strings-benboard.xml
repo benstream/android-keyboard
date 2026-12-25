@@ -7,8 +7,5 @@
     <string name="crashed_text_email">benboard has crashed! Please report this at https://github.com/benstream/benboard/issues</string>
     <string name="crashed_text">benboard has crashed! Please report this at https://github.com/benstream/benboard/issues</string>
     <string name="crash_report_accept">Close</string>
-    <string name="theme_vi">benboard VI Theme</string>
-    <string name="help_menu_email">Report an issue on GitHub</string>
-    <string name="payment_screen_payment_failed_body">Unfortunately, your payment to FUTO has failed for one reason or another. Please report the problem at https://github.com/benstream/benboard/issues, or with the button below.</string>
-    <string name="payment_screen_need_help_subtitle">Need help with FUTO payment? Open an issue on GitHub</string>
+    <string name="theme_vi">Voice Input Theme</string>
 </resources>
