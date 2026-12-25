@@ -249,6 +249,16 @@ check_alive() {
     exit 1
   fi
 }
+check_keyboard_visible() {
+  local label="$1"
+  local dump
+  dump=$("$ADB" shell dumpsys input_method 2>/dev/null || true)
+  if ! echo "$dump" | grep -Eq 'mInputShown=true|mIsInputViewShown=true'; then
+    echo "Keyboard hidden after $label" >&2
+    save_failure "$label"
+    exit 1
+  fi
+}
 quick_slide() {
   local label="$1"
   local x1="$2"
@@ -398,7 +408,7 @@ clear_text_box
 mark_step "13-period-quick-slide-popup"
 "$ADB" shell input swipe 1188 3028 900 2900 400 &
 QS_PID=$!
-sleep 0.15
+sleep 0.3
 "$ADB" exec-out screencap -p > "$OUT/13-period-quick-slide-popup.png"
 wait "$QS_PID" || true
 sleep 1
@@ -446,7 +456,8 @@ fi
 
 if [ "$MODE" = "arm" ]; then
 clear_text_box
-quick_slide "15-comma-quick-slide" 360 3028 200 2859
+quick_slide "15-comma-quick-slide" 360 3028 200 2900
+check_keyboard_visible "comma-quick-slide"
 COMMA_TEXT=$(read_text_box)
 echo "Quick slide from comma produced: [$COMMA_TEXT]"
 COMMA_TEXT=${COMMA_TEXT% }
@@ -459,6 +470,7 @@ fi
 
 clear_text_box
 quick_slide "15b-comma-drift" 360 3028 450 3028
+check_keyboard_visible "comma-drift"
 COMMA_DRIFT_TEXT=$(read_text_box)
 COMMA_DRIFT_TEXT=${COMMA_DRIFT_TEXT% }
 if [ "$COMMA_DRIFT_TEXT" != "," ]; then
