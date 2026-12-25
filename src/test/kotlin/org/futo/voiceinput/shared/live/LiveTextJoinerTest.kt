@@ -81,6 +81,34 @@ class LiveTextJoinerTest {
         )
     }
 
+    private fun joined(before: String, after: String): String {
+        val locked = joiner.onLock(LiveTextState(), before, 100L)
+        val shown = joiner.onPass(locked, after, 200L)
+        assertEquals(shown.shownText, joiner.onLock(shown, after, 200L).lockedText)
+        assertEquals(shown.shownText, joiner.finish(locked, after))
+        return shown.shownText
+    }
+
+    @Test
+    fun aSentenceThatGoesOnAfterAPauseGetsNoCapital() {
+        assertEquals("we walked with it's not far", joined("we walked with", "It's not far"))
+        assertEquals("after lunch, a small cake", joined("after lunch,", "A small cake"))
+    }
+
+    @Test
+    fun aNewSentenceKeepsItsCapital() {
+        assertEquals("We walked. It's far", joined("We walked.", "It's far"))
+        assertEquals("\"Shall we?\" She laughed", joined("\"Shall we?\"", "She laughed"))
+        assertEquals("It's far", joined("", "It's far"))
+    }
+
+    @Test
+    fun iAndAcronymsKeepTheirCapital() {
+        assertEquals("we walked I'm tired", joined("we walked", "I'm tired"))
+        assertEquals("we walked I think", joined("we walked", "I think"))
+        assertEquals("we watched TV shows", joined("we watched", "TV shows"))
+    }
+
     @Test
     fun extraSpacesAreRemovedAndPunctuationIsKept() {
         assertEquals("alpha, bravo!", afterPasses("  alpha,   bravo!  ").shownText)

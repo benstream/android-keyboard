@@ -183,7 +183,7 @@ class WhisperSpeechSession(
         }
         val tail = if (isSilent) null else runPass(windowStart, audio.size, PassKind.Last)
         if (tail.isNullOrEmpty()) return text.shownText
-        return listOf(text.lockedText, tail).filter { it.isNotEmpty() }.joinToString(" ")
+        return joiner.finish(text, tail)
     }
 
     private fun isWholePassQuick(): Boolean {

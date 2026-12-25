@@ -255,13 +255,20 @@ stop_button = None
 
 
 def sound_arrives():
-    open_boxes(False)
-    listen()
-    Speech().wait()
-    picture("first-words")
-    final = stop_listening()
-    check("The phone hears the generated voice", final, f"{final} | sound stream: {microphone.errors[:3]}, {len(microphone.errors)} restarts")
-    return bool(final)
+    for attempt in (1, 2):
+        open_boxes(False)
+        on = listen()
+        if on:
+            Speech().wait()
+        picture(f"first-words-{attempt}")
+        final = stop_listening()
+        ok = on and heard(final) >= 0.7
+        # Right after the start the keyboard can be too busy to notice that a key is held.
+        if ok:
+            break
+    check("The phone hears the generated voice", ok,
+          f"try {attempt}, microphone {'on' if on else 'never on, so no sound was sent'}: {final} | sound stream: {microphone.errors}")
+    return ok
 
 
 def words_and_stop(kind, web):
@@ -383,11 +390,14 @@ def other_field_while_finishing(kind, web):
     shell(f"input tap {stop_button[0]} {stop_button[1]} & sleep 0.2; am broadcast -a benboard.voicebox.DO --es do other")
     settle()
     time.sleep(3)
+    do("read")
+    wait(lambda: any(k == "field" and t > speech.end for t, k, _ in events), 5)
+    at_end = next((value for t, k, value in reversed(events) if k == "field" and t > speech.end), None)
     moved = next((t for t, k, value in reversed(events) if k == "command" and value == "other"), 0)
     field = [value for t, k, value in events if k == "other" and t > speech.start]
     late = [value for t, k, value in events if k == "text" and t > moved]
-    check(f"{kind}: the last words never go into another field", moved and all(len(words(value)) == 1 for value in field),
-          f"other field: {field} | first field after the move: {late or 'unchanged'}")
+    check(f"{kind}: the last words never go into another field", moved and at_end == "Other " and all(value == "Other " for value in field),
+          f"other field at the end: {at_end!r}, on the way: {field} | first field after the move: {late or 'unchanged'}")
 
 
 def pauses():
