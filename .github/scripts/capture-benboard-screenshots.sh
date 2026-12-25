@@ -290,6 +290,11 @@ mark_step "10-reopen-after-suggestions-3s"
 mark_step "END"
 
 save_logs
+if grep -q 'Failed to load element' "$OUT/logcat.txt"; then
+  echo "FUTO layout error detected in logcat:" >&2
+  grep 'Failed to load element' "$OUT/logcat.txt" >&2 || true
+  exit 1
+fi
 grep 'Time taken for suggestions update' "$OUT/logcat.txt" > "$OUT/time-taken.txt" || true
 
 state_between() {
