@@ -46,7 +46,7 @@ Everything not listed here — including offline predictions, swipe typing, voic
 3. If you have an older benboard test build installed, uninstall it first: this release is signed with a new release key, so Android will not install it over the old build. Save your data first (see below), then import it after installing.
 4. Install `benboard.apk`.
 5. Open Android Settings → System → Languages & input → On-screen keyboard → Manage on-screen keyboards, turn on **benboard**, and switch to it from the keyboard switcher or the input method picker.
-6. On first launch for an English locale, benboard selects the SwiftKey layout and SwiftKey Dark theme automatically. Other layouts and themes are in Settings → Languages & Models and Settings → Themes.
+6. On first launch for an English locale, benboard selects the SwiftKey layout and SwiftKey Dark theme automatically. Other layouts and themes are in Settings → Languages & Models and Settings → Theme.
 
 ### Moving from an older benboard test build
 
@@ -68,7 +68,7 @@ There are no automatic updates. Come back to the [Releases page](https://github.
 
 Voice typing works offline with the built-in English model. Larger voice models are available from FUTO at https://keyboard.futo.tech/voice-input-models; download one and import it from Settings → Languages & Models → Import resource file (or pick it for your language under Voice Input).
 
-By default, holding the comma key (the microphone hint above it) starts live dictation: the keyboard stays open and words appear in the text box as you speak. Tap **Stop** in the suggestion bar or hold the comma key again to stop; live dictation also stops by itself after 30 seconds without speech, typing or new words, keeping the last words. To use the regular voice window instead (it waits until you stop talking and then types everything at once), switch off **Show words while you speak** in Settings → Voice Input (the switch right below External engine). Number, password and visible-password boxes always use the voice window. Dictation is faster on most phones from about 2018 on. Pressing a key while speaking can leave a wrong word or a few wrong words at that spot.
+By default, holding the comma key (the microphone hint above it) starts live dictation: the keyboard stays open and words appear in the text box as you speak. Tap **Stop** in the suggestion bar or hold the comma key again to stop; live dictation also stops by itself after 30 seconds without speech, typing or new words, keeping the last words. To use the regular voice window instead (it waits until you stop talking and then types everything at once), switch off **Show words while you speak** in Settings → Voice Input (the switch right below External engine). Number, password and visible-password boxes always use the voice window.
 
 The long-press time is short by default (167 ms) and can be changed in Settings → Keyboard & Typing → Long-Press Keys & Spacebar → Long Press Duration.
 

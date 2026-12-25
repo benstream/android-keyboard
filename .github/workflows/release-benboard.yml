@@ -148,7 +148,10 @@ jobs:
                       raise SystemExit(f"{path} is {info.file_size} bytes, expected {size}")
               if "lib/arm64-v8a/libswipe_jni.so" not in names:
                   raise SystemExit("lib/arm64-v8a/libswipe_jni.so missing from release APK")
-          print("release APK contains full-size swipe models and arm64 libswipe_jni.so")
+              for lib in ("lib/arm64-v8a/libjni_latinime.so", "lib/arm64-v8a/libjni_latinime_fast.so"):
+                  if lib not in names:
+                      raise SystemExit(f"{lib} missing from release APK")
+          print("release APK contains full-size swipe models, arm64 libswipe_jni.so and both arm64 jni_latinime libraries")
           PY
 
       - name: Create draft release
