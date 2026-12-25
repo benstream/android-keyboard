@@ -192,14 +192,17 @@ fail() {
 
 tap_backup_file() {
   local timeout="${1:-10}" coords x y
-  if ! coords=$(python3 "$UI" wait "FUTOKeyboardSettings" "$timeout"); then
+  if ! coords=$(python3 "$UI" wait_text "FUTOKeyboardSettings" "$timeout"); then
     return 1
   fi
   x=${coords% *}
   y=${coords#* }
-  y=$((y - 300))
-  "$ADB" shell input tap "$x" "$y"
+  "$ADB" shell input tap "$x" $((y - 300))
   sleep 1
+  if python3 "$UI" has_text "FUTOKeyboardSettings" 2; then
+    "$ADB" shell input tap "$x" "$y"
+    sleep 1
+  fi
   return 0
 }
 

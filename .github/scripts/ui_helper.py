@@ -47,6 +47,15 @@ def find(xml, text, exact=False):
     return None
 
 
+def find_text(xml, text, exact=False):
+    needle = text.lower()
+    for node in parse(xml):
+        value = (node.get("text") or "").lower()
+        if (value == needle) if exact else (needle in value):
+            return node
+    return None
+
+
 def find_class(xml, class_name):
     for node in parse(xml):
         if class_name in (node.get("class") or ""):
@@ -74,6 +83,18 @@ def wait_for(text, timeout, exact=False):
     while True:
         xml = dump()
         node = find(xml, text, exact)
+        if node is not None:
+            return node, xml
+        if time.time() >= deadline:
+            return None, xml
+        time.sleep(1)
+
+
+def wait_for_text(text, timeout, exact=False):
+    deadline = time.time() + timeout
+    while True:
+        xml = dump()
+        node = find_text(xml, text, exact)
         if node is not None:
             return node, xml
         if time.time() >= deadline:
@@ -116,7 +137,7 @@ def checked_state(node, xml):
 
 def main():
     if len(sys.argv) < 3:
-        print("usage: ui_helper.py <wait|wait_exact|has|has_exact|checked|class|class_left> <text> [timeout]", file=sys.stderr)
+        print("usage: ui_helper.py <wait|wait_text|wait_exact|has|has_text|has_exact|checked|class|class_left> <text> [timeout]", file=sys.stderr)
         return 2
     cmd = sys.argv[1]
     text = sys.argv[2]
@@ -124,6 +145,8 @@ def main():
 
     if cmd == "wait":
         node, xml = wait_for(text, timeout)
+    elif cmd == "wait_text":
+        node, xml = wait_for_text(text, timeout)
     elif cmd == "wait_exact":
         node, xml = wait_for(text, timeout, exact=True)
     elif cmd == "class":
@@ -132,6 +155,9 @@ def main():
         node, xml = wait_for_class(text, timeout)
     elif cmd == "has":
         node, xml = wait_for(text, timeout)
+        return 0 if node is not None else 1
+    elif cmd == "has_text":
+        node, xml = wait_for_text(text, timeout)
         return 0 if node is not None else 1
     elif cmd == "has_exact":
         node, xml = wait_for(text, timeout, exact=True)

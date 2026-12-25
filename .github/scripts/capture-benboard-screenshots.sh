@@ -19,6 +19,7 @@ ACTIVITY="$PACKAGE/org.futo.inputmethod.latin.uix.TextEditPopupActivity"
 OUT="screenshots"
 mkdir -p "$OUT"
 SKIP_STATE_CHECKS="${BENBOARD_SKIP_STATE_CHECKS:-0}"
+UI=".github/scripts/ui_helper.py"
 
 export ANDROID_USER_HOME="$HOME/.android"
 export ANDROID_AVD_HOME="$HOME/.android/avd"
@@ -163,6 +164,31 @@ sleep 3
   echo "default_input_method: $("$ADB" shell settings get secure default_input_method | tr -d '\r')"
 } > "$OUT/device-info.txt"
 
+tap_text() {
+  local text="$1" timeout="${2:-20}" coords
+  if ! coords=$(python3 "$UI" wait_text "$text" "$timeout"); then
+    echo "UI text not found: $text" >&2
+    return 1
+  fi
+  "$ADB" shell input tap $coords
+  sleep 1
+}
+
+scroll_tap() {
+  local text="$1" coords
+  for i in $(seq 1 8); do
+    if coords=$(python3 "$UI" wait_text "$text" 2); then
+      "$ADB" shell input tap $coords
+      sleep 1
+      return 0
+    fi
+    "$ADB" shell input swipe 720 2400 720 900 300
+    sleep 1
+  done
+  echo "UI text not found after scrolling: $text" >&2
+  return 1
+}
+
 try_apk() {
   local apk="$1"
   local label="$2"
@@ -303,6 +329,22 @@ mark_step "12-reopen-after-suggestions-3s"
 sleep 2
 mark_step "13-settings"
 "$ADB" exec-out screencap -p > "$OUT/13-settings.png"
+
+# Turn off "Auto-stop on silence" so the voice window stays open long enough
+# to be captured on the silent emulator.
+if tap_text "Voice Input" 10; then
+  if scroll_tap "Auto-stop on silence" 10; then
+    STATE=$(python3 "$UI" checked "Auto-stop on silence" 5 || true)
+    echo "auto-stop on silence after tap: $STATE"
+    if [ "$STATE" = "true" ]; then
+      tap_text "Auto-stop on silence" 5 || true
+      STATE=$(python3 "$UI" checked "Auto-stop on silence" 5 || true)
+      echo "auto-stop on silence after second tap: $STATE"
+    fi
+  fi
+  "$ADB" shell input keyevent KEYCODE_BACK
+  sleep 1
+fi
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
 
@@ -317,6 +359,7 @@ for i in $(seq 1 30); do
 done
 sleep 1
 "$ADB" shell input swipe 318 3028 318 2800 1200
+sleep 1
 "$ADB" exec-out screencap -p > "$OUT/14-voice-window.png"
 mark_step "14-voice-window"
 "$ADB" shell input keyevent KEYCODE_BACK

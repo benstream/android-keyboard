@@ -128,6 +128,7 @@ jobs:
           if grep -q "android.permission.INTERNET" badging.txt; then echo "release APK requests INTERNET" >&2; exit 1; fi
           sha256sum "$APK" | tee apk-sha256.txt
           cp apk-sha256.txt dist/benboard.apk.sha256
+          cp java/assets/futo-swipe/LICENSE.md dist/FUTO-Swipe-LICENSE.md
 
       - name: Create draft release
         env:
@@ -143,7 +144,7 @@ jobs:
             echo ""
             echo "**APK SHA-256:** \`$SHA256\`"
           } >> "$RUNNER_TEMP/release-notes.md"
-          gh release create "$TAG" dist/benboard.apk dist/benboard.apk.sha256 LICENSE.md NOTICE \
+          gh release create "$TAG" dist/benboard.apk dist/benboard.apk.sha256 LICENSE.md NOTICE dist/FUTO-Swipe-LICENSE.md \
             --draft \
             --target "$GITHUB_SHA" \
             --title "$TITLE" \

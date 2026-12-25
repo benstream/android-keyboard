@@ -77,7 +77,7 @@ Report bugs in benboard at https://github.com/benstream/benboard/issues. Please 
 
 benboard is a modified copy of FUTO Keyboard. The original FUTO Keyboard is Copyright FUTO Holdings, Inc. and is licensed under the [FUTO Source First License 1.1-kb](https://github.com/benstream/benboard/blob/master/LICENSE.md). This fork is distributed free of charge for non-commercial use, keeps FUTO's copyright, licence and attribution notices, and leaves FUTO's payment functionality in place. The original [NOTICE](https://github.com/benstream/benboard/blob/master/NOTICE) file is retained. A copy of the licence terms and the notice is attached to this release.
 
-Swipe typing is powered by FUTO Swipe technology. The FUTO Swipe model weights are Copyright FUTO Holdings, Inc. and are licensed under the FUTO Model Weights License 1.0 (https://huggingface.co/futo-org/futo-swipe/blob/main/LICENSE.md).
+Swipe typing is powered by FUTO Swipe technology. The FUTO Swipe model weights are Copyright FUTO Holdings, Inc. and are licensed under the FUTO Model Weights License 1.0 (https://huggingface.co/futo-org/futo-swipe/blob/main/LICENSE.md); a copy is attached to this release as `FUTO-Swipe-LICENSE.md`.
 
 ## APK
 
