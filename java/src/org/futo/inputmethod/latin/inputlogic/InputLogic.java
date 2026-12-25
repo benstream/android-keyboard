@@ -2246,8 +2246,8 @@ public final class InputLogic {
                     mConnection.getTextBeforeCursor(deleteLength, 0).subSequence(0, cancelLength);
             if (!TextUtils.equals(committedWord, wordBeforeCursor)) {
                 throw new RuntimeException("revertCommit check failed: we thought we were "
-                        + "reverting \"" + committedWord
-                        + "\", but before the cursor we found \"" + wordBeforeCursor + "\"");
+                        + "reverting a word of length " + committedWord.length()
+                        + ", but before the cursor we found a word of length " + wordBeforeCursor.length());
             }
         }
         mConnection.deleteTextBeforeCursor(deleteLength);
@@ -2794,7 +2794,7 @@ public final class InputLogic {
         long startTimeMillis = 0;
         if (DebugFlags.DEBUG_ENABLED) {
             startTimeMillis = System.currentTimeMillis();
-            Log.d(TAG, "commitChosenWord() : [" + chosenWord + "]");
+            Log.d(TAG, "commitChosenWord() : length " + (chosenWord == null ? -1 : chosenWord.length()));
         }
         final SuggestedWords suggestedWords = mSuggestedWords;
         // TODO: Locale should be determined based on context and the text given.
@@ -2818,7 +2818,7 @@ public final class InputLogic {
             long runTimeMillis = System.currentTimeMillis() - startTimeMillis;
             Log.d(TAG, "commitChosenWord() : " + runTimeMillis + " ms to run "
                     + "Connection.getNgramContextFromNthPreviousWord()");
-            Log.d(TAG, "commitChosenWord() : NgramContext = " + ngramContext);
+            Log.d(TAG, "commitChosenWord() : NgramContext length = " + (ngramContext == null ? -1 : ngramContext.fullContext.length()) + ", beginningOfSentence = " + (ngramContext != null && ngramContext.isBeginningOfSentenceContext()));
             startTimeMillis = System.currentTimeMillis();
         }
         mConnection.commitText(chosenWordWithSuggestions, 1);

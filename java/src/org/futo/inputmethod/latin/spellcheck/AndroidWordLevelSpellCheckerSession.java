@@ -264,12 +264,12 @@ public abstract class AndroidWordLevelSpellCheckerSession extends Session {
 
             if (isInDictForAnyCapitalization(text, capitalizeType)) {
                 if (DebugFlags.DEBUG_ENABLED) {
-                    Log.i(TAG, "onGetSuggestionsInternal() : [" + text + "] is a valid word");
+                    Log.i(TAG, "onGetSuggestionsInternal() : word of length " + text.length() + " is a valid word");
                 }
                 return AndroidSpellCheckerService.getInDictEmptySuggestions();
             }
             if (DebugFlags.DEBUG_ENABLED) {
-                Log.i(TAG, "onGetSuggestionsInternal() : [" + text + "] is NOT a valid word");
+                Log.i(TAG, "onGetSuggestionsInternal() : word of length " + text.length() + " is NOT a valid word");
             }
 
             final Keyboard keyboard = mService.getKeyboardForLocale(mLocale);
@@ -294,11 +294,11 @@ public abstract class AndroidWordLevelSpellCheckerSession extends Session {
                 if (result.mSuggestions != null && result.mSuggestions.length > 0) {
                     final StringBuilder builder = new StringBuilder();
                     for (String suggestion : result.mSuggestions) {
-                        builder.append(" [");
-                        builder.append(suggestion);
+                        builder.append(" [len=");
+                        builder.append(suggestion.length());
                         builder.append("]");
                     }
-                    Log.i(TAG, "onGetSuggestionsInternal() : Suggestions =" + builder);
+                    Log.i(TAG, "onGetSuggestionsInternal() : Suggestions count=" + result.mSuggestions.length + builder);
                 }
             }
             // Handle word not in dictionary.
