@@ -130,7 +130,7 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
         lifecycleScope = helper.lifecycleScope,
         suggestionBlacklist = suggestionBlacklist,
         suggestedWordsCallback = this,
-        onModelLoaded = { onLanguageModelLoaded() }
+        onModelLoaded = { refreshSuggestionsIfNeeded() }
     )
 
     override fun addToHistory(
@@ -298,7 +298,7 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
         delayedSync()
     }
 
-    private fun onLanguageModelLoaded() {
+    fun refreshSuggestionsIfNeeded() {
         helper.lifecycleScope.launch(Dispatchers.Main) {
             if (!inputActive) return@launch
             if (!inputLogic.mConnection.isConnected) return@launch
