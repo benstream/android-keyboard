@@ -228,7 +228,7 @@ val CreditsScreenLite = UserSettingsMenu(
             title = (R.string.credits_menu_contribute_code_button),
             style = NavigationItemStyle.Misc,
             navigate = {
-                it.context.openURI("https://github.com/futo-org/android-keyboard/")
+                it.context.openURI("https://github.com/benstream/benboard/issues")
             })
 
     )
@@ -248,6 +248,14 @@ fun CreditsScreen(navController: NavHostController = rememberNavController()) {
             "It is not affiliated with FUTO Holdings, Inc. or Microsoft Corporation. " +
             "Based on FUTO Keyboard commit d1a27c820. Distributed free of charge for non-commercial use under the " +
             "FUTO Source First License 1.1-kb; FUTO's payment functionality remains in place."
+        )
+
+        NavigationItem(
+            title = "FUTO Keyboard on GitHub",
+            style = NavigationItemStyle.ExternalLink,
+            navigate = {
+                context.openURI("https://github.com/futo-org/android-keyboard")
+            }
         )
 
         ParagraphText(

@@ -205,7 +205,7 @@ fun KASROZMenu() {
                 showingKeyboard.value = false
                 showingKeyboard.value = true
             })
-        NavigationItem("Read our blog",
+        NavigationItem("Read FUTO's blog about swipe typing",
             style = NavigationItemStyle.ExternalLink,
             navigate = {
                 context.openURI("https://futo.tech/blog/swipe-keyboard")

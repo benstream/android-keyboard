@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="english_ime_name">benboard</string>
+    <string name="spell_checker_service_name">benboard Spell Checker</string>
+    <string name="english_ime_settings">benboard Settings</string>
+    <string name="android_spell_checker_settings">benboard Spell Checker Settings</string>
+    <string name="crashed_text_email">benboard has crashed! Please report this at https://github.com/benstream/benboard/issues</string>
+    <string name="crashed_text">benboard has crashed! Please report this at https://github.com/benstream/benboard/issues</string>
+    <string name="crash_report_accept">Close</string>
+    <string name="theme_vi">Voice Input Theme</string>
+</resources>

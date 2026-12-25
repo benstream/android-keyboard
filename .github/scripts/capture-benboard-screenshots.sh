@@ -195,6 +195,13 @@ scroll_tap() {
   return 1
 }
 
+scroll_top() {
+  for i in 1 2 3 4; do
+    "$ADB" shell input swipe 720 1000 720 2600 200
+    sleep 0.3
+  done
+}
+
 enable_ime() {
   for i in $(seq 1 30); do
     if "$ADB" shell ime list -a -s 2>/dev/null | tr -d '\r' | grep -qx "$IME_ID"; then
@@ -351,7 +358,7 @@ quick_slide_visible() {
   if [ "$RELEASE_VARIANT" = "1" ]; then
     before_text=$(read_text_box)
   fi
-  quick_slide "$@"
+  quick_slide "$1" "$2" "$3" "$4" "$5"
   check_keyboard_visible "$label"
   local step_log
   step_log=$(log_since "$start_lines")
@@ -641,6 +648,60 @@ sleep 2
 mark_step "13-settings"
 "$ADB" exec-out screencap -p > "$OUT/13-settings.png"
 
+if [ "$RELEASE_VARIANT" = "0" ]; then
+  "$ADB" exec-out screencap -p > "$OUT/13a-update-notice.png"
+  "$ADB" shell input swipe 720 2400 720 1400 300
+  sleep 1
+  "$ADB" exec-out screencap -p > "$OUT/13b-settings-home.png"
+  scroll_top
+
+  if scroll_tap "Payment" 10; then
+    sleep 1
+    "$ADB" exec-out screencap -p > "$OUT/16-payment.png"
+    "$ADB" shell input keyevent KEYCODE_BACK
+    sleep 1
+  fi
+
+  scroll_top
+  if scroll_tap "Voice Input" 10; then
+    sleep 1
+    "$ADB" exec-out screencap -p > "$OUT/17-voice-settings.png"
+    "$ADB" shell input keyevent KEYCODE_BACK
+    sleep 1
+  fi
+
+  scroll_top
+  if scroll_tap "Credits" 10; then
+    sleep 1
+    "$ADB" exec-out screencap -p > "$OUT/18-credits-top.png"
+    for i in 1 2 3 4 5 6 7 8; do
+      "$ADB" shell input swipe 720 2400 720 900 200
+      sleep 0.4
+    done
+    "$ADB" exec-out screencap -p > "$OUT/18b-credits-more.png"
+    for i in $(seq 1 60); do
+      if python3 "$UI" has_text "benboard on GitHub" 1; then
+        break
+      fi
+      "$ADB" shell input swipe 720 2400 720 900 200
+      sleep 0.4
+    done
+    "$ADB" exec-out screencap -p > "$OUT/18c-credits-bottom.png"
+    "$ADB" shell input keyevent KEYCODE_BACK
+    sleep 1
+  fi
+
+  scroll_top
+  if scroll_tap "Help & Feedback" 10; then
+    sleep 1
+    "$ADB" exec-out screencap -p > "$OUT/19-help.png"
+    "$ADB" shell input keyevent KEYCODE_BACK
+    sleep 1
+  fi
+
+  scroll_top
+fi
+
 # Turn off "Auto-stop on silence" so the voice window stays open long enough
 # to be captured on the silent emulator.
 if tap_text "Voice Input" 10; then
@@ -703,6 +764,29 @@ if [ -n "$VOICE_FATAL" ]; then
 fi
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 0.5
+fi
+
+if [ "$RELEASE_VARIANT" = "0" ]; then
+  "$ADB" shell ime disable "$IME_ID" >/dev/null 2>&1 || true
+  "$ADB" shell settings put secure enabled_input_methods "" >/dev/null 2>&1 || true
+  "$ADB" shell am start -S -W -n "$PACKAGE/org.futo.inputmethod.latin.uix.settings.SettingsActivity" > "$OUT/start-setup.log" 2>&1 || true
+  sleep 2
+  if python3 "$UI" has_text "Open Input Method Settings" 10; then
+    "$ADB" exec-out screencap -p > "$OUT/20-setup.png"
+    mark_step "20-setup"
+  else
+    echo "setup screen not shown" >&2
+    save_failure "setup"
+  fi
+  "$ADB" shell ime enable "$IME_ID" >/dev/null 2>&1 || true
+  "$ADB" shell ime set "$IME_ID" >/dev/null 2>&1 || true
+  "$ADB" shell settings put secure enabled_input_methods "$IME_ID" >/dev/null 2>&1 || true
+  "$ADB" shell settings put secure default_input_method "$IME_ID" >/dev/null 2>&1 || true
+  "$ADB" shell input keyevent KEYCODE_HOME
+  sleep 1
+  "$ADB" shell input swipe 720 3000 720 800 300
+  sleep 2
+  "$ADB" exec-out screencap -p > "$OUT/21-launcher.png"
 fi
 
 mark_step "END"

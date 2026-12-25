@@ -112,11 +112,32 @@ jobs:
           print("ARM APK contains full-size swipe models and arm64 libswipe_jni.so")
           PY
 
+      - name: Audit built resources for FUTO
+        run: |
+          AAPT2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | tail -n 1)
+          "$AAPT2" dump resources dist/benboard.apk > dist/resources.txt
+          {
+            echo "== aapt2 dump resources hits =="
+            grep -in 'futo' dist/resources.txt || true
+            echo "== APK entry names containing futo =="
+            unzip -l dist/benboard.apk | grep -i 'futo' || true
+          } > dist/futo-resource-hits.txt
+          cat dist/futo-resource-hits.txt
+
       - name: Upload benboard APK
         uses: actions/upload-artifact@v4
         with:
           name: benboard
           path: dist/benboard.apk
+          if-no-files-found: error
+
+      - name: Upload resource audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: benboard-resource-audit
+          path: |
+            dist/futo-resource-hits.txt
+            dist/resources.txt
           if-no-files-found: error
 
       - name: Write summary
@@ -394,6 +415,19 @@ jobs:
           BENBOARD_DEBUG_APK: dist/benboard-debug-x86_64.apk
           BENBOARD_RELEASE_APK: dist/benboard-release-x86_64.apk
         run: bash .github/scripts/test-benboard-backup.sh
+
+      - name: Test crash dialog and keyboard recovery
+        env:
+          BENBOARD_RELEASE_APK: dist/benboard-release-x86_64.apk
+        run: bash .github/scripts/test-benboard-crash-dialog.sh
+
+      - name: Upload crash dialog test output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crash-dialog-test
+          path: crash-test/
+          if-no-files-found: warn
 
       - name: Upload release screenshots
         if: always()
