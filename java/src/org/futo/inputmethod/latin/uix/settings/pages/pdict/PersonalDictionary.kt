@@ -20,10 +20,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -33,6 +35,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.futo.inputmethod.engine.GlobalIMEMessage
@@ -46,8 +51,10 @@ import org.futo.inputmethod.latin.uix.LocalNavController
 import org.futo.inputmethod.latin.uix.PersonalWord
 import org.futo.inputmethod.latin.uix.SettingsTextEdit
 import org.futo.inputmethod.latin.uix.UserDictionaryIO
+import org.futo.inputmethod.latin.uix.countImportedWords
 import org.futo.inputmethod.latin.uix.findActivity
 import org.futo.inputmethod.latin.uix.getImportedUserDictFilesForLocale
+import org.futo.inputmethod.latin.uix.isImportedPersonalWord
 import org.futo.inputmethod.latin.uix.settings.NavigationItem
 import org.futo.inputmethod.latin.uix.settings.NavigationItemStyle
 import org.futo.inputmethod.latin.uix.settings.Route
@@ -275,7 +282,7 @@ fun PersonalDictionaryLanguageListForLocale(
             val transformed = ExceptionalPersonalDictionaryLanguages[locale?.language]?.transformNavWord(it) ?: it
             NavigationItem(
                 title = transformed.word,
-                subtitle = transformed.shortcut,
+                subtitle = if (isImportedPersonalWord(it)) stringResource(R.string.swiftkey_import_word_subtitle) else transformed.shortcut,
                 style = NavigationItemStyle.MiscNoArrow,
                 navigate = {
                     navController.navigate(Route.PersonalDictWord(locale?.toLanguageTag(), Json.encodeToString(it)))
@@ -290,11 +297,25 @@ fun PersonalDictionaryLanguageListForLocale(
 fun PersonalDictionaryLanguageList() {
     val nav = LocalNavController.current
     val context = LocalContext.current
+    val refreshCounter = remember { mutableIntStateOf(0) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                refreshCounter.intValue += 1
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val words = if(!LocalInspectionMode.current) {
-        remember { UserDictionaryIO(context).get() }
+        remember(refreshCounter.intValue) { UserDictionaryIO(context).get() }
     } else {
         listOf(PersonalWord(word = "word", frequency = 0, locale = "en", appId = 0, shortcut = null))
     }
+    val importedCount = countImportedWords(words)
+    val showRemoveDialog = remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val enabledLanguages = useDataStoreValue(SubtypesSetting).map {
         Subtypes.getLocale(Subtypes.convertToSubtype(it))
     }
@@ -306,6 +327,27 @@ fun PersonalDictionaryLanguageList() {
 
     ScrollableList {
         ScreenTitle(stringResource(R.string.edit_personal_dictionary), showBack = true, navController = nav)
+        NavigationItem(
+            title = stringResource(R.string.swiftkey_import_title),
+            subtitle = stringResource(R.string.swiftkey_import_menu_subtitle),
+            style = NavigationItemStyle.HomePrimary,
+            navigate = {
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
+                }
+                findActivity(context)!!.startActivityForResult(intent, IMPORT_SETTINGS_REQUEST)
+            },
+            icon = painterResource(R.drawable.file_text)
+        )
+        if (importedCount > 0) {
+            NavigationItem(
+                title = stringResource(R.string.swiftkey_import_remove_menu, importedCount),
+                style = NavigationItemStyle.MiscNoArrow,
+                navigate = { showRemoveDialog.value = true },
+                icon = painterResource(R.drawable.close)
+            )
+        }
         NavigationItem(
             title = stringResource(R.string.user_dict_settings_all_languages),
             subtitle = pluralStringResource(R.plurals.personal_dictionary_language_word_count, allLanguagesCount, allLanguagesCount),
@@ -327,5 +369,32 @@ fun PersonalDictionaryLanguageList() {
                 }
             )
         }
+    }
+    if (showRemoveDialog.value) {
+        AlertDialog(
+            onDismissRequest = { showRemoveDialog.value = false },
+            title = { Text(stringResource(R.string.swiftkey_import_remove_confirm_title)) },
+            text = { Text(stringResource(R.string.swiftkey_import_remove_confirm_text, importedCount)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showRemoveDialog.value = false
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            try {
+                                UserDictionaryIO(context).removeImported()
+                            } catch (_: Exception) { }
+                        }
+                        refreshCounter.intValue += 1
+                    }
+                }) {
+                    Text(stringResource(R.string.swiftkey_import_remove_confirm_button))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRemoveDialog.value = false }) {
+                    Text(stringResource(R.string.personal_dictionary_cancel_action))
+                }
+            }
+        )
     }
 }

@@ -403,12 +403,13 @@ public final class InputLogic {
     /** Only used when automatic spaces is set to NONE */
     private void insertSuggestionAndKeepComposing(final SettingsValues settingsValues,
                                                   final String word,
-                                                  final boolean updateSuggestions) {
+                                                  final boolean updateSuggestions,
+                                                  final boolean learn) {
         final boolean needToUpdateSuggestionStrip = updateSuggestions && word != mWordComposer.getTypedWord();
 
         if(word.indexOf(' ') != -1 || mWordComposer.isBatchMode()) {
             commitChosenWord(settingsValues, word, LastComposedWord.COMMIT_TYPE_MANUAL_PICK,
-                    LastComposedWord.NOT_A_SEPARATOR, 1);
+                    LastComposedWord.NOT_A_SEPARATOR, 1, learn);
             mLastComposedWord.deactivate();
             resetComposingWord(settingsValues, false);
         } else {
@@ -502,13 +503,15 @@ public final class InputLogic {
         // The logic for no auto-spaces is a little different, we need to stay in composing
         // state. If the suggestion has spaces in it, then we have to compose the final word.
         if(settingsValues.mAltSpacesMode == Settings.SPACES_MODE_NONE) {
-            insertSuggestionAndKeepComposing(settingsValues, suggestion, true);
+            insertSuggestionAndKeepComposing(settingsValues, suggestion, true,
+                    !suggestionInfo.isKindOf(SuggestedWordInfo.KIND_CLIPBOARD_SHORTCUT));
             mConnection.endBatchEdit();
             return inputTransaction;
         }
 
         commitChosenWord(settingsValues, suggestion, LastComposedWord.COMMIT_TYPE_MANUAL_PICK,
-                LastComposedWord.NOT_A_SEPARATOR, suggestionInfo.isKindOf(SuggestedWordInfo.KIND_TYPED) ? 3 : 1);
+                LastComposedWord.NOT_A_SEPARATOR, suggestionInfo.isKindOf(SuggestedWordInfo.KIND_TYPED) ? 3 : 1,
+                !suggestionInfo.isKindOf(SuggestedWordInfo.KIND_CLIPBOARD_SHORTCUT));
         mConnection.endBatchEdit();
         // Don't allow cancellation of manual pick
         mLastComposedWord.deactivate();
@@ -1274,6 +1277,26 @@ public final class InputLogic {
             }
             inputTransaction.setRequiresUpdateSuggestions();
         } else if (Constants.CODE_SPACE == codePoint) {
+            if (settingsValues.mQuickPredictionInsert
+                    && !wasComposingWord
+                    && !mConnection.hasSelection()
+                    && !mConnection.isCursorTouchingWord(settingsValues.mSpacingAndPunctuations, false)
+                    && mSuggestedWords.isPrediction()
+                    && !mSuggestedWords.isPunctuationSuggestions()
+                    && mSuggestedWords.size() > 0) {
+                final SuggestedWordInfo prediction = mSuggestedWords.getInfo(0);
+                if (prediction != null
+                        && prediction.mWord != null
+                        && !prediction.mWord.isEmpty()
+                        && !prediction.isKindOf(SuggestedWordInfo.KIND_EMOJI_SUGGESTION)) {
+                    onPickSuggestionManually(settingsValues, prediction,
+                            inputTransaction.mShiftState,
+                            mImeHelper.getCurrentKeyboardScriptId());
+                    inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
+                    inputTransaction.setRequiresUpdateSuggestions();
+                    return;
+                }
+            }
             if (!mSuggestedWords.isPunctuationSuggestions()) {
                 mSpaceState = SpaceState.WEAK;
             }
@@ -1717,6 +1740,7 @@ public final class InputLogic {
     }
 
     void unlearnWord(final String word, final SettingsValues settingsValues, final int eventType) {
+        if (settingsValues.mNoLearning) return;
         final NgramContext ngramContext = mConnection.getNgramContextFromNthPreviousWord(
             settingsValues.mSpacingAndPunctuations, 2);
 
@@ -2014,7 +2038,7 @@ public final class InputLogic {
         // expect to receive non-words.
         if (!settingsValues.mAutoCorrectionEnabledPerTextFieldSettings) return;
         if (!settingsValues.isPersonalizationEnabled()) return;
-        if (settingsValues.mInputAttributes.mNoLearning) return;
+        if (settingsValues.mNoLearning) return;
 
         if (mConnection.hasSlowInputConnection()) {
             // Since we don't unlearn when the user backspaces on a slow InputConnection,
@@ -2222,8 +2246,8 @@ public final class InputLogic {
                     mConnection.getTextBeforeCursor(deleteLength, 0).subSequence(0, cancelLength);
             if (!TextUtils.equals(committedWord, wordBeforeCursor)) {
                 throw new RuntimeException("revertCommit check failed: we thought we were "
-                        + "reverting \"" + committedWord
-                        + "\", but before the cursor we found \"" + wordBeforeCursor + "\"");
+                        + "reverting a word of length " + committedWord.length()
+                        + ", but before the cursor we found a word of length " + wordBeforeCursor.length());
             }
         }
         mConnection.deleteTextBeforeCursor(deleteLength);
@@ -2691,7 +2715,7 @@ public final class InputLogic {
         if (typedWord.length() > 0) {
             final boolean isBatchMode = mWordComposer.isBatchMode();
             commitChosenWord(settingsValues, typedWord,
-                    LastComposedWord.COMMIT_TYPE_USER_TYPED_WORD, separatorString, -1);
+                    LastComposedWord.COMMIT_TYPE_USER_TYPED_WORD, separatorString, -1, true);
             StatsUtils.onWordCommitUserTyped(typedWord, isBatchMode);
         }
     }
@@ -2732,7 +2756,7 @@ public final class InputLogic {
             }
             final boolean isBatchMode = mWordComposer.isBatchMode();
             commitChosenWord(settingsValues, stringToCommit,
-                    LastComposedWord.COMMIT_TYPE_DECIDED_WORD, separator, 0);
+                    LastComposedWord.COMMIT_TYPE_DECIDED_WORD, separator, 0, true);
             if (!typedWord.equals(stringToCommit)) {
                 // This will make the correction flash for a short while as a visual clue
                 // to the user that auto-correction happened. It has no other effect; in particular
@@ -2765,11 +2789,12 @@ public final class InputLogic {
      * @param separatorString the separator that's causing the commit, or NOT_A_SEPARATOR if none.
      */
     private void commitChosenWord(final SettingsValues settingsValues, final String chosenWord,
-            final int commitType, final String separatorString, final int importance) {
+            final int commitType, final String separatorString, final int importance,
+            final boolean learn) {
         long startTimeMillis = 0;
         if (DebugFlags.DEBUG_ENABLED) {
             startTimeMillis = System.currentTimeMillis();
-            Log.d(TAG, "commitChosenWord() : [" + chosenWord + "]");
+            Log.d(TAG, "commitChosenWord() : length " + (chosenWord == null ? -1 : chosenWord.length()));
         }
         final SuggestedWords suggestedWords = mSuggestedWords;
         // TODO: Locale should be determined based on context and the text given.
@@ -2793,7 +2818,7 @@ public final class InputLogic {
             long runTimeMillis = System.currentTimeMillis() - startTimeMillis;
             Log.d(TAG, "commitChosenWord() : " + runTimeMillis + " ms to run "
                     + "Connection.getNgramContextFromNthPreviousWord()");
-            Log.d(TAG, "commitChosenWord() : NgramContext = " + ngramContext);
+            Log.d(TAG, "commitChosenWord() : NgramContext length = " + (ngramContext == null ? -1 : ngramContext.fullContext.length()) + ", beginningOfSentence = " + (ngramContext != null && ngramContext.isBeginningOfSentenceContext()));
             startTimeMillis = System.currentTimeMillis();
         }
         mConnection.commitText(chosenWordWithSuggestions, 1);
@@ -2804,8 +2829,10 @@ public final class InputLogic {
             startTimeMillis = System.currentTimeMillis();
         }
         // Add the word to the user history dictionary
-        mDictionaryFacilitator.onWordCommitted(chosenWord);
-        performAdditionToUserHistoryDictionary(settingsValues, chosenWord, ngramContext, importance);
+        if (learn && !settingsValues.mNoLearning) {
+            mDictionaryFacilitator.onWordCommitted(chosenWord);
+            performAdditionToUserHistoryDictionary(settingsValues, chosenWord, ngramContext, importance);
+        }
         if (DebugFlags.DEBUG_ENABLED) {
             long runTimeMillis = System.currentTimeMillis() - startTimeMillis;
             Log.d(TAG, "commitChosenWord() : " + runTimeMillis + " ms to run "

@@ -321,7 +321,7 @@ fun DeveloperScreen(navController: NavHostController = rememberNavController()) 
         )
         NavigationItem(
             title = "Activate swipe debug logging for 5 minutes",
-            subtitle = "Swipes and text will be logged to logcat",
+            subtitle = "Swipe timings, counts and scores will be logged to logcat",
             style = NavigationItemStyle.MiscNoArrow,
             navigate = {
                 SwipeDecoderDictionary.debugLogUntil = System.currentTimeMillis() + 5L * 60L * 1000L

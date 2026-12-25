@@ -20,6 +20,7 @@ object EmojiTracker {
 
     suspend fun Context.useEmoji(emoji: String) {
         if(isDeviceLocked) return
+        if(IncognitoMode.isEnabled(this)) return
 
         dataStore.edit { ds ->
             val combined = emoji + "<|>" + (ds[lastUsedEmoji] ?: "")

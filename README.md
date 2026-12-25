@@ -47,6 +47,24 @@ Phone-test fixes for version 1:
 - **Enter key**: the SwiftKey layout shows the return arrow for done fields (the tick in the v1 screenshot was a done action); search, send, next and go keep FUTO's search, send, next and go icons because there is no SwiftKey reference for those fields.
 - **Caret and icons**: the expand caret is smaller and shifted left to match SwiftKey; key icons (Backspace, Shift, Enter, emoji) are scaled to 70 px at 3.5 density and hint icons (microphone) to 44 px.
 - **Period pop-up**: the period key's `.` alternate was being dropped as a duplicate of the key's own code, so the pop-up only had three columns (`! , ?`) and the default column under the finger was `?`; the `.` alternate is now kept, giving the four SwiftKey columns (`! , . ?`) with `.` as the default column. The highlight now follows the finger and is redrawn when the selection changes. The four-column panel is 132 px per column (528 px wide); single-key pop-ups match the key width and multi-key letter/number pop-ups use 132 px columns. Added a unit test for the period pop-up column geometry.
+- **Pop-up geometry**: the pop-up panel height now uses the SwiftKey layout's 6 dp vertical gap (317 px at 3.5 density), the label centre sits at 0.575 of the key height (~85 px from the panel top), and the drawn highlight is inset by 2 dp on each side (118 px inside the 132 px column); touch areas stay at full column width.
+
+### Version 2 (2026-12-24)
+
+- Changed fresh-install defaults to match SwiftKey, all still changeable in Settings: clipboard history on, pinned clips kept on top, unpinned clips expire after 1 hour, holding space moves the cursor while swiping space switches language, and holding or swiping backspace deletes whole words.
+- Added **quick prediction insert** (off by default): when enabled, pressing space while a prediction is shown inserts the top prediction instead of a space. Toggle in Settings → Text Prediction → Quick prediction insert.
+- Added an **Incognito Mode** action (in the default Favorites): toggling it stops learning from typed words, stops saving new clipboard clips and screenshots, stops adding to recent emojis, and hides the quick clip in the suggestion bar. While incognito is on, the suggestion bar shows an "Incognito" badge and uses a purple tint. The setting persists until turned off.
+- Added **clipboard shortcuts**: any text clip in the clipboard manager can be given a single-word shortcut. Typing that shortcut offers the clip text in the suggestion bar; tapping it inserts the clip without adding it to the learning dictionary. Shortcuts are single words, case-insensitive, can be removed from the same dialog, and are kept when the same text is copied again. Clips with a shortcut are exempt from the unpinned age and count limits; deleting the clip still removes it.
+- Added **pinned clip reordering**: pinned clips show up and down buttons in the clipboard manager when "Keep pinned clips on top" is enabled. Copying a pinned clip again keeps its position.
+- Updated the clipboard manager's disabled message to show the retention time in hours instead of days.
+
+### Version 3 (2026-12-25)
+
+- Added **SwiftKey word import**: Settings → Text Prediction → Personal dictionary → **Import SwiftKey words** lets you pick `vocabulary.txt` from SwiftKey's OneDrive backup, shows how many words were found, how many are already in the dictionary and how many lines were skipped, and asks before adding anything. Words are added to the personal dictionary for the current keyboard language, so they are suggested, left alone by autocorrect and available to swipe typing. Imported words are marked so they do not fill the transformer model's personal-dictionary glossary, and words you added yourself are kept. The import runs off the main thread with progress and needs no internet access or Microsoft sign-in.
+- Added **Undo import** on the result screen and **Remove imported SwiftKey words** on the Personal dictionary screen. Undo removes only words added by the importer (matched by their import frequency marker), never words added by hand.
+- The importer reads plain text word lists in UTF-8 (with or without BOM), UTF-16 LE/BE (with or without BOM) or Windows-1252, with LF, CRLF or CR line endings. It keeps capitals, apostrophes, hyphens, dots inside a word (like `Google.com`) and `#hashtags`, skips blank lines, `# ` comments, numbers, phrases with spaces, overlong entries and non-words, and only strips a trailing, leading or comma-separated count when nearly every line in the file has one in the same position. It rejects SwiftKey's binary `dynamic.lm` typing model with a message pointing to `vocabulary.txt`.
+- Getting the file out of OneDrive: on a computer or in a browser, sign in to OneDrive with the Microsoft account SwiftKey uses, open **Apps → SwiftKey** (some accounts show **Apps → SwiftKey Keyboard → Dictionary**), download `vocabulary.txt`, copy it to the phone, then pick it in benboard. `dynamic.lm` is not needed and cannot be imported.
+- Added unit tests for the word-list parser, duplicate handling, skipped entries, import planning, the import marker and the transformer glossary filter.
 
 ## Licence and notices
 
@@ -67,6 +85,10 @@ git clone --recursive https://github.com/benstream/android-keyboard.git
 If you forgot to specify recursive clone, use this to fetch submodules:
 ```
 git submodule update --init --recursive
+```
+The swipe models are stored with Git LFS. If they are still 132-byte pointer files, fetch them with:
+```
+git -C java/assets/futo-swipe lfs pull --include="*.pte"
 ```
 You can then open the project in Android Studio and build it that way, or use gradle commands:
 ```

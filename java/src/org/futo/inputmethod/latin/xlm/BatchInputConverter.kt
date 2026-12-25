@@ -60,7 +60,7 @@ object BatchInputConverter {
             }
         }
 
-        println("Transformed string: [$s]")
+        println("Transformed string length: ${s.length}")
 
         return s.lowercase()
     }

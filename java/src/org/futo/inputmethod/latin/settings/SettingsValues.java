@@ -84,6 +84,8 @@ public class SettingsValues {
     // Use bigrams to predict the next word when there is no input for it yet
     public final boolean mBigramPredictionEnabled;
     public final boolean mTransformerPredictionEnabled;
+    public final boolean mQuickPredictionInsert;
+    public final boolean mNoLearning;
     public final boolean mGestureInputEnabled;
     public final boolean mGestureInputSensitive;
     public final boolean mGestureTrailEnabled;
@@ -196,6 +198,9 @@ public class SettingsValues {
                 : res.getString(R.string.auto_correction_threshold_mode_index_off);
         mTransformerPredictionEnabled = readTransformerPredictionEnabled(prefs, res);
         mBigramPredictionEnabled = readBigramPredictionEnabled(prefs, res) || mTransformerPredictionEnabled;
+        mQuickPredictionInsert = prefs.getBoolean(Settings.PREF_QUICK_PREDICTION_INSERT, false);
+        mNoLearning = inputAttributes.mNoLearning
+                || org.futo.inputmethod.latin.uix.IncognitoMode.isEnabled(context);
         mDoubleSpacePeriodTimeout = res.getInteger(R.integer.config_double_space_period_timeout);
         mHasHardwareKeyboard = Settings.readHasHardwareKeyboard(res.getConfiguration());
         mEnableMetricsLogging = prefs.getBoolean(Settings.PREF_ENABLE_METRICS_LOGGING, true);
@@ -204,13 +209,13 @@ public class SettingsValues {
         mBackspaceDeletesInsertedText = prefs.getBoolean(Settings.PREF_BACKSPACE_DELETE_INSERTED_TEXT, true);
         mBackspaceUndoesAutocorrect = prefs.getBoolean(Settings.PREF_BACKSPACE_UNDO_AUTOCORRECT, true);
 
-        int legacySpacebarMode = prefs.getInt(Settings.PREF_SPACEBAR_MODE_LEGACY, Settings.SPACEBAR_MODE_SWIPE_CURSOR_LEGACY);
+        int legacySpacebarMode = prefs.getInt(Settings.PREF_SPACEBAR_MODE_LEGACY, Settings.SPACEBAR_MODE_SWIPE_LANGUAGE_LEGACY);
         mSpacebarSwipeMode = prefs.getInt(Settings.PREF_SPACEBAR_SWIPE_MODE,
                 legacySpacebarMode == Settings.SPACEBAR_MODE_SWIPE_LANGUAGE_LEGACY ? Settings.SPACEBAR_MODE_LANGUAGE : Settings.SPACEBAR_MODE_CURSOR);
         mSpacebarHoldMode = prefs.getInt(Settings.PREF_SPACEBAR_HOLD_MODE,
                 legacySpacebarMode == Settings.SPACEBAR_MODE_SWIPE_CURSOR_LEGACY ? Settings.SPACEBAR_MODE_LANGUAGE : Settings.SPACEBAR_MODE_CURSOR);
 
-        mBackspaceMode = prefs.getInt(Settings.PREF_BACKSPACE_MODE, Settings.BACKSPACE_MODE_CHARACTERS);
+        mBackspaceMode = prefs.getInt(Settings.PREF_BACKSPACE_MODE, Settings.BACKSPACE_MODE_WORDS);
         mBackspaceModeHold = prefs.getInt(Settings.PREF_BACKSPACE_MODE_HOLD, mBackspaceMode);
         mNumberRowMode = mIsNumberRowEnabledByUser ?
                 prefs.getInt(Settings.PREF_NUMBER_ROW_MODE, Settings.NUMBER_ROW_MODE_DEFAULT)
@@ -494,6 +499,10 @@ public class SettingsValues {
         sb.append("" + mBigramPredictionEnabled);
         sb.append("\n   mTransformerPredictionEnabled = ");
         sb.append("" + mTransformerPredictionEnabled);
+        sb.append("\n   mQuickPredictionInsert = ");
+        sb.append("" + mQuickPredictionInsert);
+        sb.append("\n   mNoLearning = ");
+        sb.append("" + mNoLearning);
         sb.append("\n   mGestureInputEnabled = ");
         sb.append("" + mGestureInputEnabled);
         sb.append("\n   mGestureTrailEnabled = ");

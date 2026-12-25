@@ -8,7 +8,7 @@ attributes:
   moreKeyMode: OnlyExplicit
 overrideWidths:
   Custom1: 0.128472
-  Custom2: 0.106151
+  Custom2: 0.106150
 rows:
   - letters:
       - { type: base, spec: "£", attributes: { width: Custom1 } }

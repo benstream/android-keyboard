@@ -143,6 +143,11 @@ class IMEManager(
         currentActionInputTransactionIME?.let { endInputTransaction(it) }
     }
 
+    fun refreshSuggestionsIfNeeded() {
+        if (currentActionInputTransactionIME != null) return
+        (activeIme as? GeneralIME)?.refreshSuggestionsIfNeeded()
+    }
+
     fun clearUserHistoryDictionaries() {
         if(!created) {
             throwIfDebug(IllegalStateException("Cannot clear user history dictionaries before being created."))

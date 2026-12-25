@@ -12,6 +12,10 @@
     <string name="action_debug_title">Debug Info</string>
     <string name="action_more_actions_title">All Actions</string>
     <string name="action_bug_viewer_title">Bug Viewer</string>
+    <string name="action_incognito_title">Incognito Mode</string>
+    <string name="incognito_indicator">Incognito</string>
+    <string name="incognito_enabled_announcement">Incognito mode on. Nothing you type will be learned or saved.</string>
+    <string name="incognito_disabled_announcement">Incognito mode off</string>
     <!-- These move the text cursor up, down, left, right -->
     <string name="action_cursor_up_title">Arrow Up</string>
     <string name="action_cursor_down_title">Arrow Down</string>
@@ -55,6 +59,14 @@
     <string name="action_clipboard_manager_title">Clipboard Manager</string>
     <string name="action_clipboard_manager_unpin_item">Unpin item</string>
     <string name="action_clipboard_manager_pin_item">Pin item</string>
+    <string name="action_clipboard_manager_set_shortcut">Set shortcut</string>
+    <string name="action_clipboard_manager_move_up">Move up</string>
+    <string name="action_clipboard_manager_move_down">Move down</string>
+    <string name="action_clipboard_manager_shortcut_dialog_text">Shortcut for: %1$s</string>
+    <string name="action_clipboard_manager_shortcut_dialog_hint">Shortcut (one word)</string>
+    <string name="action_clipboard_manager_shortcut_dialog_single_word_error">Single word only, no spaces.</string>
+    <string name="action_clipboard_manager_shortcut_dialog_save">Save</string>
+    <string name="action_clipboard_manager_shortcut_dialog_remove">Remove</string>
     <string name="action_clipboard_manager_remove_item">Remove item</string>
     <string name="action_clipboard_manager_remove_item_confirm_dialog">Confirm remove:\n\"%s\"</string>
     <string name="action_clipboard_manager_remove_item_confirm_dialog_image">Confirm remove image</string>
@@ -86,6 +98,10 @@
     <string name="action_clipboard_manager_delete_corrupted_clipboard_button">Delete</string>
     <string name="action_clipboard_manager_error_clipboard_history_disabled_title">Clipboard History Inactive</string>
     <string name="action_clipboard_manager_error_clipboard_history_disabled_text_v2">To save clipboard items, you can enable clipboard history. This will keep up to <xliff:g id="numItems" example="25">%1$s</xliff:g> items for <xliff:g id="numDays" example="3">%2$s</xliff:g> days (pinned items are exempt). You can configure this in settings.</string>
+    <plurals name="action_clipboard_manager_error_clipboard_history_disabled_text_v3">
+        <item quantity="one">To save clipboard items, you can enable clipboard history. This will keep up to <xliff:g id="numItems" example="25">%1$s</xliff:g> items for <xliff:g id="numHours" example="1">%2$s</xliff:g> hour (pinned items are exempt). You can configure this in settings.</item>
+        <item quantity="other">To save clipboard items, you can enable clipboard history. This will keep up to <xliff:g id="numItems" example="25">%1$s</xliff:g> items for <xliff:g id="numHours" example="1">%2$s</xliff:g> hours (pinned items are exempt). You can configure this in settings.</item>
+    </plurals>
     <string name="action_clipboard_manager_enable_clipboard_history_button">Enable Clipboard History</string>
     <!-- This message is shown when we're typing in a text field does not support image insertion ("app" refers to the external app that is providing the text field) -->
     <string name="action_clipboard_manager_error_app_image_insertion_unsupported">App does not support image insertion</string>
@@ -620,6 +636,8 @@
     <string name="prediction_settings_word_blacklist_edit_blacklisted_words_title">View and edit blacklisted words</string>
     <string name="prediction_settings_word_blacklist_edit_blacklisted_words_subtitle">Click here to view the list of blacklisted suggestions, add or remove entries</string>
     <string name="prediction_settings_word_blacklist_remove_word_from_blacklist">Remove word</string>
+    <string name="prediction_settings_quick_prediction_insert">Quick prediction insert</string>
+    <string name="prediction_settings_quick_prediction_insert_subtitle">Pressing space inserts the top prediction instead of a space</string>
 
 
     <!-- Help & feedback menu -->
@@ -713,4 +731,56 @@ Default is %1$s</string>
     <string name="personal_dictionary_delete_additional_file">Delete extra dictionary file?</string>
     <!-- %1$s will be replaced with the custom dictionary name -->
     <string name="personal_dictionary_delete_additional_file_text">%1$s will be deleted</string>
+
+    <!-- SwiftKey word import -->
+    <string name="swiftkey_import_title">Import SwiftKey words</string>
+    <string name="swiftkey_import_menu_subtitle">From vocabulary.txt in OneDrive</string>
+    <string name="swiftkey_import_word_subtitle">Imported from SwiftKey</string>
+    <string name="swiftkey_import_loading">Reading file…</string>
+    <string name="swiftkey_import_language">Language: %1$s</string>
+    <string name="swiftkey_import_no_words">No usable words were found in this file.</string>
+    <string name="swiftkey_import_nothing_new">All of these words are already in your dictionary.</string>
+    <string name="swiftkey_import_typing_model">This is SwiftKey\'s typing model (dynamic.lm), which benboard cannot read. Pick vocabulary.txt from the same OneDrive folder instead.</string>
+    <string name="swiftkey_import_not_text">This file is not a text word list. Pick vocabulary.txt from OneDrive (Apps &gt; SwiftKey).</string>
+    <string name="swiftkey_import_read_failed">Could not read this file.</string>
+    <string name="swiftkey_import_too_large">This file is too large to import (over %1$d MB).</string>
+    <string name="swiftkey_import_too_many">This file has too many words to import (over %1$d).</string>
+    <string name="swiftkey_import_importing">Adding words… %1$d / %2$d</string>
+    <string name="swiftkey_import_undo">Undo import</string>
+    <string name="swiftkey_import_undo_confirm_title">Remove imported words?</string>
+    <string name="swiftkey_import_undo_confirm_text">This removes the words added by the SwiftKey importer for this language. Words you added yourself are kept.</string>
+    <string name="swiftkey_import_done_button">Done</string>
+    <string name="swiftkey_import_close_button">Close</string>
+    <string name="swiftkey_import_remove_menu">Remove imported SwiftKey words (%1$d)</string>
+    <string name="swiftkey_import_remove_confirm_title">Remove imported SwiftKey words?</string>
+    <string name="swiftkey_import_remove_confirm_text">This removes %1$d words added by the SwiftKey importer. Words you added yourself are kept.</string>
+    <string name="swiftkey_import_remove_confirm_button">Remove</string>
+    <plurals name="swiftkey_import_words_found">
+        <item quantity="one">Found %1$d word in this file.</item>
+        <item quantity="other">Found %1$d words in this file.</item>
+    </plurals>
+    <plurals name="swiftkey_import_words_already">
+        <item quantity="one">%1$d word is already in your dictionary.</item>
+        <item quantity="other">%1$d words are already in your dictionary.</item>
+    </plurals>
+    <plurals name="swiftkey_import_lines_skipped">
+        <item quantity="one">Skipped %1$d line (blank, a comment, a number, too long, a phrase, a duplicate or not a word).</item>
+        <item quantity="other">Skipped %1$d lines (blank, comments, numbers, too long, phrases, duplicates or not words).</item>
+    </plurals>
+    <plurals name="swiftkey_import_add_words">
+        <item quantity="one">Add %1$d word</item>
+        <item quantity="other">Add %1$d words</item>
+    </plurals>
+    <plurals name="swiftkey_import_words_added">
+        <item quantity="one">Added %1$d word.</item>
+        <item quantity="other">Added %1$d words.</item>
+    </plurals>
+    <plurals name="swiftkey_import_words_failed">
+        <item quantity="one">%1$d word could not be added.</item>
+        <item quantity="other">%1$d words could not be added.</item>
+    </plurals>
+    <plurals name="swiftkey_import_words_removed">
+        <item quantity="one">Removed %1$d imported word. Words you added yourself were kept.</item>
+        <item quantity="other">Removed %1$d imported words. Words you added yourself were kept.</item>
+    </plurals>
 </resources>

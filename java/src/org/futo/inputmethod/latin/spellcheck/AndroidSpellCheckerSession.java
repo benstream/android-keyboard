@@ -94,7 +94,7 @@ public final class AndroidSpellCheckerSession extends AndroidWordLevelSpellCheck
                 final SuggestionsInfo newSi = new SuggestionsInfo(newFlags, EMPTY_STRING_ARRAY);
                 newSi.setCookieAndSequence(si.getCookie(), si.getSequence());
                 if (DBG) {
-                    Log.d(TAG, "Override and remove old span over: " + splitText + ", "
+                    Log.d(TAG, "Override and remove old span over word of length " + splitText.length() + ", "
                             + offset + "," + newLength);
                 }
                 additionalOffsets.add(offset);
