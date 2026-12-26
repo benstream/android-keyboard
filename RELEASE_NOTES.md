@@ -43,9 +43,11 @@ The backup covers your settings, personal dictionary, clipboard history, learned
 
 You only need to do this once. Later releases use the same key as this one.
 
-## Known issue
+## Known issues
 
 Pressing a key while you're dictating can leave a wrong word, or a few, at that spot. Finish speaking before you type.
+
+Live dictation can occasionally replace words it got right with a short phrase you didn't say, most likely after a pause. If that bothers you, turn off **Settings > Voice Input > Show words while you speak**. Your words then appear only after you finish speaking.
 
 ## Reporting problems
 

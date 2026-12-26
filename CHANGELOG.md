@@ -28,9 +28,10 @@ The first public release. It contains everything from test versions 1 to 4 below
 - Dictation no longer capitalizes words in the middle of a sentence after a pause.
 - The app's normal log messages no longer include typed words, key codes, or touch positions.
 
-### Known issue
+### Known issues
 
 - Pressing a key while dictating can leave a wrong word, or a few, at that spot.
+- Live dictation can occasionally replace words it got right with a short phrase you didn't say, most likely after a pause. With **Settings > Voice Input > Show words while you speak** turned off, your words appear only after you finish speaking.
 
 ## Test versions
 
