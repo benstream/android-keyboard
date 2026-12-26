@@ -1,0 +1,170 @@
+name: Keyboard start test
+
+on:
+  push:
+    branches: [benboard-keyboard-start]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      shards: ${{ steps.config.outputs.SHARDS }}
+      cycles: ${{ steps.config.outputs.CYCLES }}
+      canary: ${{ steps.config.outputs.CANARY }}
+    steps:
+      - name: Checkout test
+        uses: actions/checkout@v4
+        with:
+          path: harness
+          fetch-depth: 1
+
+      - name: Read what to test
+        id: config
+        run: cat harness/.github/keyboard-start/config | tee -a "$GITHUB_OUTPUT"
+
+      - name: Checkout app
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.config.outputs.APP_REF }}
+          path: app
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Fetch swipe models
+        run: git -C app/java/assets/futo-swipe lfs pull --include="*.pte"
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Android SDK packages
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-37.1" "build-tools;37.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Generate temporary release key for CI
+        run: |
+          set -euo pipefail
+          PASS=$(openssl rand -hex 24)
+          printf '%s\n%s\n' "$PASS" "$PASS" | keytool -genkeypair \
+            -keystore "$RUNNER_TEMP/ci-release.jks" -alias ci \
+            -keyalg RSA -keysize 2048 -validity 1 \
+            -dname "CN=benboard CI temporary key" > /dev/null 2>&1
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=ci\nkeyPassword=%s\n' \
+            "$RUNNER_TEMP/ci-release.jks" "$PASS" "$PASS" > "$RUNNER_TEMP/keystore.properties"
+          chmod 600 "$RUNNER_TEMP/ci-release.jks" "$RUNNER_TEMP/keystore.properties"
+          echo "BENBOARD_KEYSTORE_PROPERTIES=$RUNNER_TEMP/keystore.properties" >> "$GITHUB_ENV"
+
+      - name: Build release x86_64 APKs
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: "1.0-keyboard-start-${{ github.run_number }}"
+          BRANCH_NAME: ${{ github.ref_name }}
+          BENBOARD_ABI: x86_64
+          CANARY: ${{ steps.config.outputs.CANARY }}
+        run: |
+          set -euo pipefail
+          mkdir -p apks
+          build() {
+            (cd app && ./gradlew assembleSwiftkeyRelease --stacktrace)
+            cp "$(ls app/build/outputs/apk/swiftkey/release/*.apk | head -n 1)" "apks/$1.apk"
+            cp "$(find app/build/outputs/mapping -name mapping.txt | head -n 1)" "apks/mapping-$1.txt"
+          }
+          git -C app rev-parse HEAD > apks/app-sha.txt
+          build app
+          if [ "$CANARY" = "true" ]; then
+            for kind in hang blank; do
+              python3 harness/.github/keyboard-start/canary.py app "$kind"
+              git -C app diff --stat
+              build "canary-$kind"
+              git -C app checkout -- java/src
+            done
+          fi
+          bash harness/.github/keyboard-start/box/build.sh apks/box.apk
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: apks
+          path: apks/
+
+      - name: Remove temporary signing files
+        if: always()
+        run: rm -f "$RUNNER_TEMP/ci-release.jks" "$RUNNER_TEMP/keystore.properties"
+
+  starts:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.build.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks
+          path: apks
+      - name: Install emulator packages
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platform-tools" "emulator" "system-images;android-30;google_apis;x86_64"
+      - name: Start the keyboard over and over
+        env:
+          SHARD: ${{ matrix.shard }}
+          CYCLES: ${{ needs.build.outputs.cycles }}
+          APKS: app:apks/app.apk
+          BOX_APK: apks/box.apk
+        run: python3 .github/keyboard-start/run.py
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: keyboard-start-${{ matrix.shard }}
+          path: keyboard-start/
+
+  canary:
+    needs: build
+    if: needs.build.outputs.canary == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks
+          path: apks
+      - name: Install emulator packages
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platform-tools" "emulator" "system-images;android-30;google_apis;x86_64"
+      - name: Broken keyboards must be reported as stuck
+        env:
+          CYCLES: 2
+          EXPECT: stuck
+          APKS: canary-hang:apks/canary-hang.apk,canary-blank:apks/canary-blank.apk
+          BOX_APK: apks/box.apk
+        run: python3 .github/keyboard-start/run.py
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: keyboard-start-canary
+          path: keyboard-start/
