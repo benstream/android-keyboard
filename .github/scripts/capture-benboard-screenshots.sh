@@ -799,6 +799,33 @@ if [ "$RELEASE_VARIANT" = "0" ]; then
   sleep 2
   "$ADB" exec-out screencap -p > "$OUT/22-notification.png"
   "$ADB" shell cmd statusbar collapse
+  "$ADB" shell am start -W -n "$PACKAGE/org.futo.inputmethod.latin.uix.settings.SettingsActivity" > "$OUT/start-settings-light.log" 2>&1 || true
+  sleep 2
+  if scroll_tap "Theme" 10; then
+    sleep 1
+    if scroll_tap "Light Mode" 10; then
+      sleep 1
+      "$ADB" shell input keyevent KEYCODE_BACK
+      sleep 1
+      "$ADB" exec-out screencap -p > "$OUT/24-settings-light.png"
+      if scroll_tap "Credits" 10; then
+        sleep 1
+        "$ADB" exec-out screencap -p > "$OUT/25-credits-light.png"
+        "$ADB" shell input keyevent KEYCODE_BACK
+        sleep 1
+      fi
+      scroll_top
+      if scroll_tap "Theme" 10; then
+        sleep 1
+        if scroll_tap "SwiftKey Dark" 10; then
+          sleep 1
+          "$ADB" shell input keyevent KEYCODE_BACK
+          sleep 1
+          "$ADB" exec-out screencap -p > "$OUT/26-settings-dark.png"
+        fi
+      fi
+    fi
+  fi
 fi
 
 mark_step "END"

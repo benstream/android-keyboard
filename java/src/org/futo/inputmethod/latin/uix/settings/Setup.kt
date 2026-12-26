@@ -5,7 +5,6 @@ import android.content.Intent
 import android.os.Build
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +25,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -53,13 +51,10 @@ fun SetupContainer(inner: @Composable () -> Unit) {
                 .fillMaxWidth()
                 .weight(0.75f)
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.benboard_logo_stacked),
-                contentDescription = null,
+            BenboardLogoStacked(
                 modifier = Modifier
                     .matchParentSize()
-                    .padding(24.dp),
-                contentScale = ContentScale.Fit
+                    .padding(24.dp)
             )
         }
 
