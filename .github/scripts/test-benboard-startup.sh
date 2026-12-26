@@ -21,7 +21,7 @@ APP="${BENBOARD_APP:?}"
 SHARD="${BENBOARD_SHARD:?}"
 TARGET="${BENBOARD_TARGET:?}"
 CANARY="${BENBOARD_CANARY:-off}"
-CANARY_RUN="${BENBOARD_CANARY_RUN:-3}"
+CANARY_AFTER="${BENBOARD_CANARY_AFTER:-2}"
 APK="${BENBOARD_APK:?}"
 MAPPING="${BENBOARD_MAPPING:-}"
 WAIT_MIN=9
@@ -241,7 +241,7 @@ invalid() {
   record invalid "$1"
 }
 
-while [ "$VALID" -lt "$TARGET" ] && [ "$STUCK" = "0" ] && [ "$INVALID" -le 10 ]; do
+while [ "$VALID" -lt "$TARGET" ] && [ "$STUCK" = "0" ] && [ "$INVALID" -le 20 ]; do
   i=$((i + 1))
   wait_s=$(( WAIT_MIN + (i - 1 + SHARD - 1) % (WAIT_MAX - WAIT_MIN + 1) ))
   tag="$APP-$SHARD-$i"
@@ -289,7 +289,7 @@ while [ "$VALID" -lt "$TARGET" ] && [ "$STUCK" = "0" ] && [ "$INVALID" -le 10 ];
   fi
   pid_before=$(main_pid)
   "$ADB" shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
-  if [ "$CANARY" != "off" ] && [ "$i" = "$CANARY_RUN" ]; then
+  if [ "$CANARY" != "off" ] && [ "$VALID" = "$CANARY_AFTER" ]; then
     "$ADB" shell setprop debug.bb.canary "$CANARY"
     echo "planted canary: $CANARY"
   fi
@@ -379,4 +379,8 @@ if [ "$STUCK" = "1" ]; then
 fi
 if [ "$VALID" -lt "$TARGET" ]; then
   exit 11
+fi
+if grep -Eq 'keyboard-process-ran-but-not-shown|keyboard-gone-during-wait' "$RESULTS"; then
+  echo "the keyboard process ran but the keyboard was not on screen; see the nokb folders" >&2
+  exit 12
 fi

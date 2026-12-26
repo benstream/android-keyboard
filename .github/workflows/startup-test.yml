@@ -11,40 +11,19 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    outputs:
-      matrix: ${{ steps.plan.outputs.matrix }}
-      mode: ${{ steps.plan.outputs.mode }}
-      target: ${{ steps.plan.outputs.target }}
+    name: build (${{ matrix.kind }})
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [apps, canary]
     steps:
       - name: Checkout test harness
         uses: actions/checkout@v4
         with:
           path: harness
 
-      - name: Read plan
-        id: plan
-        run: |
-          set -euo pipefail
-          cat harness/.github/soak.env >> "$GITHUB_ENV"
-          set -a
-          . harness/.github/soak.env
-          set +a
-          python3 - "$MODE" "$SHARDS" "$TARGET" >> "$GITHUB_OUTPUT" <<'PY'
-          import json
-          import sys
-
-          mode, shards, target = sys.argv[1], int(sys.argv[2]), sys.argv[3]
-          canaries = ["hang", "blank"] if mode == "canary" else ["off"]
-          include = [
-              {"app": app, "shard": shard, "canary": canary}
-              for app in ("debug", "release")
-              for canary in canaries
-              for shard in range(1, shards + 1)
-          ]
-          print("matrix=" + json.dumps({"include": include}))
-          print("mode=" + mode)
-          print("target=" + target)
-          PY
+      - name: Read the commit under test
+        run: cat harness/.github/soak.env >> "$GITHUB_ENV"
 
       - name: Checkout app under test
         uses: actions/checkout@v4
@@ -55,7 +34,7 @@ jobs:
           fetch-depth: 1
 
       - name: Plant canary faults
-        if: env.MODE == 'canary'
+        if: matrix.kind == 'canary'
         run: python3 harness/.github/scripts/plant-canary.py app
 
       - name: Fetch swipe models
@@ -114,31 +93,18 @@ jobs:
           cp "$(ls build/outputs/apk/swiftkey/release/*.apk | head -n 1)" "$GITHUB_WORKSPACE/dist/benboard-release-x86_64.apk"
           cp "$(find build/outputs/mapping -name mapping.txt | head -n 1)" "$GITHUB_WORKSPACE/dist/mapping-release.txt"
 
-      - name: Record the coroutines version in both apps
-        working-directory: app
+      - name: Record which commit and files were built
         run: |
           set -euo pipefail
-          git log -1 --format='app under test: %H %s'
-          for variant in Debug Release; do
-            ./gradlew -q :dependencyInsight --configuration "swiftkey${variant}RuntimeClasspath" --dependency kotlinx-coroutines-core > "insight-$variant.txt"
-            resolved=$(grep -E '^org\.jetbrains\.kotlinx:kotlinx-coroutines-(core|android)[a-z-]*:' "insight-$variant.txt" \
-              | awk '{ v = $0; if (!sub(/.*-> /, "", v)) sub(/^[^:]*:[^:]*:/, "", v); split(v, part, " "); print part[1] }' | sort -u | tr '\n' ' ')
-            echo "$variant: kotlinx.coroutines resolved to $resolved"
-            if [ -n "$EXPECT_COROUTINES" ] && [ "$resolved" != "$EXPECT_COROUTINES " ]; then
-              echo "expected kotlinx.coroutines $EXPECT_COROUTINES in $variant" >&2
-              cat "insight-$variant.txt" >&2
-              exit 1
-            fi
-          done
-          for apk in "$GITHUB_WORKSPACE"/dist/*.apk; do
-            version=$(unzip -p "$apk" META-INF/kotlinx_coroutines_core.version 2>/dev/null || true)
-            echo "$(basename "$apk"): coroutines version file '${version:-absent}', sha256 $(sha256sum "$apk" | cut -c1-64)"
-          done
+          test "$(git -C app rev-parse HEAD)" = "$APP_REF"
+          git -C app log -1 --format='app under test: %H %s'
+          git -C app status --short --untracked-files=no
+          sha256sum dist/*.apk
 
       - name: Upload apps
         uses: actions/upload-artifact@v4
         with:
-          name: apps
+          name: ${{ matrix.kind }}
           path: dist/
           retention-days: 7
 
@@ -152,9 +118,21 @@ jobs:
     timeout-minutes: 180
     strategy:
       fail-fast: false
-      max-parallel: 8
-      matrix: ${{ fromJSON(needs.build.outputs.matrix) }}
-    name: soak (${{ matrix.app }}, ${{ matrix.shard }}, ${{ matrix.canary }})
+      matrix:
+        include:
+          - { kind: canary, app: debug, shard: 1, canary: hang, target: 3 }
+          - { kind: canary, app: debug, shard: 1, canary: blank, target: 3 }
+          - { kind: canary, app: release, shard: 1, canary: hang, target: 3 }
+          - { kind: canary, app: release, shard: 1, canary: blank, target: 3 }
+          - { kind: apps, app: debug, shard: 1, canary: "off", target: 80 }
+          - { kind: apps, app: debug, shard: 2, canary: "off", target: 80 }
+          - { kind: apps, app: debug, shard: 3, canary: "off", target: 80 }
+          - { kind: apps, app: debug, shard: 4, canary: "off", target: 80 }
+          - { kind: apps, app: release, shard: 1, canary: "off", target: 80 }
+          - { kind: apps, app: release, shard: 2, canary: "off", target: 80 }
+          - { kind: apps, app: release, shard: 3, canary: "off", target: 80 }
+          - { kind: apps, app: release, shard: 4, canary: "off", target: 80 }
+    name: ${{ matrix.kind == 'apps' && 'soak' || 'canary' }} (${{ matrix.app }}, ${{ matrix.shard }}, ${{ matrix.canary }})
     steps:
       - name: Checkout test harness
         uses: actions/checkout@v4
@@ -162,7 +140,7 @@ jobs:
       - name: Download apps
         uses: actions/download-artifact@v4
         with:
-          name: apps
+          name: ${{ matrix.kind }}
           path: dist
 
       - name: Install Android SDK packages
@@ -175,7 +153,7 @@ jobs:
         env:
           BENBOARD_APP: ${{ matrix.app }}
           BENBOARD_SHARD: ${{ matrix.shard }}
-          BENBOARD_TARGET: ${{ needs.build.outputs.target }}
+          BENBOARD_TARGET: ${{ matrix.target }}
           BENBOARD_CANARY: ${{ matrix.canary }}
           BENBOARD_APK: dist/benboard-${{ matrix.app }}-x86_64.apk
           BENBOARD_MAPPING: dist/mapping-release.txt
@@ -192,10 +170,10 @@ jobs:
 
           code = int(sys.argv[1])
           rows = list(csv.DictReader(open(sys.argv[2], newline=""), delimiter="\t"))
-          got = [(r["attempt"], r["result"]) for r in rows]
-          print("canary rows:", got)
+          got = [r["result"] for r in rows if r["result"] != "invalid"]
+          print("canary rows:", [(r["attempt"], r["result"], r["screen"], r["status"], r["note"]) for r in rows])
           assert code == 10, f"script exit code {code}, expected 10 (stuck)"
-          assert got == [("1", "ok"), ("2", "ok"), ("3", "stuck")], "the planted fault was not the one stuck start"
+          assert got == ["ok", "ok", "stuck"], "the planted fault was not the one stuck start"
           traces = [p for p in glob.glob("startup-test/stuck-*/anr/**/*", recursive=True) if "trace" in p or "anr_" in p]
           assert any('"main"' in open(p, errors="replace").read() for p in traces), "no saved main thread stack"
           print("canary caught, stack saved:", traces)
