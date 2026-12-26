@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Starts the keyboard with new data and again after a force-stop, and checks it is drawn and types."""
+"""Starts the keyboard with new data and again after a force-stop, and checks it is drawn and types.
+
+A start counts only if Android really asked benboard to show."""
 import os
 import re
 import struct
@@ -12,6 +14,7 @@ SDK = os.environ["ANDROID_HOME"]
 ADB = f"{SDK}/platform-tools/adb"
 PACKAGE = "io.github.benstream.benboard"
 IME_ID = f"{PACKAGE}/org.futo.inputmethod.latin.LatinIME"
+SETTINGS = f"{PACKAGE}/org.futo.inputmethod.latin.uix.settings.SettingsActivity"
 BOX = "benboard.keyboardbox"
 WIDTH, HEIGHT = 1440, 3120
 KEY_H = (854, 2691)
@@ -23,6 +26,7 @@ OUT = Path(os.environ.get("OUT", "keyboard-start"))
 SHARD = int(os.environ.get("SHARD", "1"))
 CYCLES = int(os.environ.get("CYCLES", "26"))
 EXPECT = os.environ.get("EXPECT", "ok")
+MODE = os.environ.get("MODE", "normal")
 APKS = [item.split(":", 1) for item in os.environ["APKS"].split(",")]
 BOX_APK = os.environ["BOX_APK"]
 
@@ -98,6 +102,29 @@ def select_ime():
     return False
 
 
+def select_other():
+    """Android may not restart a keyboard whose data was just cleared until another one has been selected."""
+    others = [i for i in shell("ime list -s").split() if not i.startswith(PACKAGE + "/")]
+    if not others:
+        return False
+    shell(f"ime set {others[0]}")
+    return shell("settings get secure default_input_method").strip() == others[0]
+
+
+def asked_to_show():
+    dump = shell("dumpsys input_method")
+    return f"mCurMethodId={IME_ID}" in dump and "mShowRequested=true" in dump
+
+
+def first_process():
+    """What made Android start benboard's process, to show whether settings or the keyboard came first."""
+    log = adb("logcat", "-d", "-s", "ActivityManager:I")
+    found = re.search(rf"Start proc (\d+):{re.escape(PACKAGE)}/\S+ for (.+)", log)
+    if not found:
+        return "benboard process was already running"
+    return f"pid {found.group(1)} started for {found.group(2).strip()}"
+
+
 def screen_edges():
     """Sharp brightness steps along each key row. A row with key labels has many; a flat one has none."""
     raw = adb("exec-out", "screencap", binary=True)
@@ -168,16 +195,28 @@ def save_stuck(folder):
         if match:
             (folder / "main-thread.txt").write_text(match.group(0))
             print(match.group(0)[:4000], flush=True)
-            break
+            if "runBlocking" in match.group(0):
+                return "main thread in runBlocking"
+            return "main thread idle" if "nativePollOnce" in match.group(0) else "main thread busy"
+    return "no main thread stack"
 
 
-def start(label, cycle, kind, keep_picture):
+def start(label, cycle, kind, keep_picture, settings_first=False):
     """Taps the text box and reports whether the keyboard appeared, was drawn and typed a letter."""
     row = {"apk": label, "shard": SHARD, "cycle": cycle, "kind": kind, "status": "ok",
-           "drawn_ms": "-", "edges": "-", "note": "-"}
+           "taps": 0, "drawn_ms": "-", "edges": "-", "note": "-"}
+    name = f"{label}-{SHARD}-{cycle}-{kind}"
     adb("logcat", "-c")
-    selected = select_ime()
-    shell(f"am start -n {BOX}/.BoxActivity")
+    other = select_other()
+    if settings_first:
+        shell(f"ime enable {IME_ID}")
+        shell(f"am start -n {SETTINGS}")
+        time.sleep(1.0)
+        shell(f"ime set {IME_ID}; am start -n {BOX}/.BoxActivity")
+        selected = shell("settings get secure default_input_method").strip() == IME_ID
+    else:
+        selected = select_ime()
+        shell(f"am start -n {BOX}/.BoxActivity")
     box = None
     deadline = time.time() + 30
     while time.time() < deadline and box is None:
@@ -186,13 +225,24 @@ def start(label, cycle, kind, keep_picture):
             box = found.group(1), found.group(2)
         else:
             time.sleep(0.3)
-    if not selected or box is None:
+    if not other or not selected or box is None:
         row["status"] = "harness"
-        row["note"] = "keyboard not selected" if not selected else "text box did not open"
-        save_stuck(OUT / f"harness-{label}-{SHARD}-{cycle}-{kind}")
+        row["note"] = "text box did not open" if box is None else "could not switch keyboards"
+        save_stuck(OUT / f"harness-{name}")
         return row
-    shell(f"input tap {box[0]} {box[1]}")
-    tapped = time.time()
+    asked = False
+    while not asked and row["taps"] < 4:
+        shell(f"input tap {box[0]} {box[1]}")
+        tapped = time.time()
+        row["taps"] += 1
+        while not asked and time.time() - tapped < 3:
+            asked = asked_to_show()
+            if not asked:
+                time.sleep(0.2)
+    if not asked:
+        row["status"] = "not-asked"
+        save_stuck(OUT / f"not-asked-{name}")
+        return row
     shown = drawn = False
     edges = None
     while True:
@@ -207,7 +257,7 @@ def start(label, cycle, kind, keep_picture):
     if drawn:
         row["drawn_ms"] = int((time.time() - tapped) * 1000)
         if keep_picture:
-            screenshot(OUT / f"drawn-{label}-{SHARD}-{cycle}-{kind}.png")
+            screenshot(OUT / f"drawn-{name}.png")
         shell(f"input tap {KEY_H[0]} {KEY_H[1]}")
         deadline = time.time() + STUCK_S
         typed = None
@@ -220,21 +270,69 @@ def start(label, cycle, kind, keep_picture):
             row["note"] = f"box has {typed.group(1)!r}" if typed else "nothing typed"
     else:
         row["status"] = "blank" if shown else "not-shown"
-    crash = adb("logcat", "-d", "-b", "crash")
-    if PACKAGE in crash:
+    if MODE == "forced":
+        row["note"] = first_process()
+    if PACKAGE in adb("logcat", "-d", "-b", "crash"):
         row["note"] = "crash in log"
         if row["status"] == "ok":
             row["status"] = "crash"
     if row["status"] != "ok":
-        save_stuck(OUT / f"stuck-{label}-{SHARD}-{cycle}-{kind}")
+        stack = save_stuck(OUT / f"stuck-{name}")
+        row["note"] = stack if row["note"] == "-" else f"{row['note']}; {stack}"
     return row
+
+
+def fresh():
+    shell(f"am force-stop {BOX}")
+    shell(f"pm clear {PACKAGE}")
+
+
+def stopped():
+    shell(f"am force-stop {PACKAGE}")
+    shell(f"am force-stop {BOX}")
+
+
+def normal_starts(label, record, rows):
+    """Until CYCLES starts of each kind have counted, with a few spare cycles."""
+    for cycle in range(1, CYCLES + 6):
+        counted = [r for r in rows if r["apk"] == label and r["status"] not in ("not-asked", "harness")]
+        if all(sum(r["kind"] == k for r in counted) >= CYCLES for k in ("new-data", "after-force-stop")):
+            return
+        wait_s = 9 + (cycle - 1 + SHARD - 1) % 4
+        fresh()
+        opened = time.time()
+        keep = cycle % 10 == 1
+        first = start(label, cycle, "new-data", keep)
+        first["wait_s"] = wait_s
+        record(first)
+        time.sleep(max(0.0, wait_s - (time.time() - opened)))
+        stopped()
+        second = start(label, cycle, "after-force-stop", keep)
+        second["wait_s"] = wait_s
+        record(second)
+        if sum(r["status"] == "harness" for r in rows) >= 5:
+            raise SystemExit("too many test harness failures")
+
+
+def forced_starts(label, record):
+    """Ten keyboard-only starts, then ten with settings opened first. Half of each has new data."""
+    for settings_first, what in ((False, "keyboard-alone"), (True, "settings-first")):
+        for cycle in range(1, CYCLES + 1):
+            for data in ("new-data", "after-force-stop"):
+                if data == "new-data":
+                    fresh()
+                else:
+                    stopped()
+                row = start(label, cycle, f"{what}-{data}", cycle == 1, settings_first)
+                row["wait_s"] = "-"
+                record(row)
 
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     emulator = boot()
     rows = []
-    columns = ["apk", "shard", "cycle", "kind", "wait_s", "status", "drawn_ms", "edges", "note"]
+    columns = ["apk", "shard", "cycle", "kind", "wait_s", "status", "taps", "drawn_ms", "edges", "note"]
     results = open(OUT / "results.tsv", "w")
     results.write("\t".join(columns) + "\n")
 
@@ -253,37 +351,25 @@ def main():
             installed = adb("install", "-r", apk, timeout=600)
             if "Success" not in installed:
                 raise SystemExit(f"could not install {apk}: {installed}")
-            for cycle in range(1, CYCLES + 1):
-                wait_s = 9 + (cycle - 1 + SHARD - 1) % 4
-                shell(f"am force-stop {BOX}")
-                shell(f"pm clear {PACKAGE}")
-                opened = time.time()
-                keep = cycle % 10 == 1
-                first = start(label, cycle, "new-data", keep)
-                first["wait_s"] = wait_s
-                record(first)
-                time.sleep(max(0.0, wait_s - (time.time() - opened)))
-                shell(f"am force-stop {PACKAGE}")
-                shell(f"am force-stop {BOX}")
-                second = start(label, cycle, "after-force-stop", keep)
-                second["wait_s"] = wait_s
-                record(second)
-                if sum(r["status"] == "harness" for r in rows) >= 5:
-                    raise SystemExit("too many test harness failures")
+            if MODE == "forced":
+                forced_starts(label, record)
+            else:
+                normal_starts(label, record, rows)
     finally:
         (OUT / "logcat-end.txt").write_text(adb("logcat", "-d", "-v", "threadtime"))
         adb("emu", "kill")
         emulator.wait(timeout=60)
         summary = [f"## Keyboard starts, shard {SHARD}, expecting {EXPECT}"]
         for label, _ in APKS:
-            for kind in ("new-data", "after-force-stop"):
+            for kind in dict.fromkeys(r["kind"] for r in rows if r["apk"] == label):
                 mine = [r for r in rows if r["apk"] == label and r["kind"] == kind]
                 counts = {}
                 for r in mine:
                     counts[r["status"]] = counts.get(r["status"], 0) + 1
                 times = sorted(r["drawn_ms"] for r in mine if r["drawn_ms"] != "-")
                 timing = f", drawn after median {times[len(times) // 2]} ms, slowest {times[-1]} ms" if times else ""
-                summary.append(f"- {label} {kind}: {len(mine)} starts, {counts}{timing}")
+                counted = sum(r["status"] not in ("not-asked", "harness") for r in mine)
+                summary.append(f"- {label} {kind}: {counted} counted of {len(mine)} tried, {counts}{timing}")
         text = "\n".join(summary) + "\n"
         (OUT / "summary.md").write_text(text)
         print(text, flush=True)
@@ -291,15 +377,18 @@ def main():
             with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
                 f.write(text)
 
-    expected_rows = len(APKS) * CYCLES * 2
-    if len(rows) != expected_rows:
-        sys.exit(f"ran {len(rows)} of {expected_rows} starts")
+    counted = [r for r in rows if r["status"] not in ("not-asked", "harness")]
+    for label, _ in APKS:
+        have = sum(r["apk"] == label for r in counted)
+        wanted = CYCLES * (4 if MODE == "forced" else 2)
+        if have < wanted:
+            sys.exit(f"{label}: only {have} of {wanted} starts counted")
     if EXPECT == "ok":
-        sys.exit(0 if all(r["status"] == "ok" for r in rows) else "a start failed")
-    wrong = [r for r in rows if r["status"] not in ("blank", "not-shown")]
+        sys.exit(0 if all(r["status"] == "ok" for r in counted) else "a start failed")
+    wrong = [r for r in counted if r["status"] not in ("blank", "not-shown")]
     if wrong:
         sys.exit(f"the test missed a broken keyboard: {wrong}")
-    if not any(r["status"] == "blank" for r in rows if r["apk"] == "canary-blank"):
+    if not any(r["status"] == "blank" for r in counted if r["apk"] == "canary-blank"):
         sys.exit("the shown-but-blank case was not seen")
 
 

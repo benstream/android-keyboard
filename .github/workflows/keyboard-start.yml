@@ -11,10 +11,15 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    outputs:
-      shards: ${{ steps.config.outputs.SHARDS }}
-      cycles: ${{ steps.config.outputs.CYCLES }}
-      canary: ${{ steps.config.outputs.CANARY }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: old
+            ref: 8a6e96c77915bf0f118ed8f81d725ba4f83ef3c1
+          - variant: fix
+            ref: 59a80d412fd7a3c0b7b74839f7f70d76e105b030
+    name: build ${{ matrix.variant }}
     steps:
       - name: Checkout test
         uses: actions/checkout@v4
@@ -22,14 +27,10 @@ jobs:
           path: harness
           fetch-depth: 1
 
-      - name: Read what to test
-        id: config
-        run: cat harness/.github/keyboard-start/config | tee -a "$GITHUB_OUTPUT"
-
       - name: Checkout app
         uses: actions/checkout@v4
         with:
-          ref: ${{ steps.config.outputs.APP_REF }}
+          ref: ${{ matrix.ref }}
           path: app
           submodules: recursive
           fetch-depth: 1
@@ -71,7 +72,7 @@ jobs:
           VERSION_NAME: "1.0-keyboard-start-${{ github.run_number }}"
           BRANCH_NAME: ${{ github.ref_name }}
           BENBOARD_ABI: x86_64
-          CANARY: ${{ steps.config.outputs.CANARY }}
+          VARIANT: ${{ matrix.variant }}
         run: |
           set -euo pipefail
           mkdir -p apks
@@ -80,9 +81,13 @@ jobs:
             cp "$(ls app/build/outputs/apk/swiftkey/release/*.apk | head -n 1)" "apks/$1.apk"
             cp "$(find app/build/outputs/mapping -name mapping.txt | head -n 1)" "apks/mapping-$1.txt"
           }
-          git -C app rev-parse HEAD > apks/app-sha.txt
+          git -C app rev-parse HEAD | tee apks/app-sha.txt
           build app
-          if [ "$CANARY" = "true" ]; then
+          python3 harness/.github/keyboard-start/plant-slow-read.py app
+          git -C app diff --stat
+          build slow
+          git -C app checkout -- java/src
+          if [ "$VARIANT" = "old" ]; then
             for kind in hang blank; do
               python3 harness/.github/keyboard-start/canary.py app "$kind"
               git -C app diff --stat
@@ -95,67 +100,68 @@ jobs:
       - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
-          name: apks
+          name: apks-${{ matrix.variant }}
           path: apks/
 
       - name: Remove temporary signing files
         if: always()
         run: rm -f "$RUNNER_TEMP/ci-release.jks" "$RUNNER_TEMP/keystore.properties"
 
-  starts:
+  forced:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.build.outputs.shards) }}
+        variant: [old, fix]
+    name: forced ${{ matrix.variant }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
       - uses: actions/download-artifact@v4
         with:
-          name: apks
+          name: apks-${{ matrix.variant }}
           path: apks
       - name: Install emulator packages
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" "platform-tools" "emulator" "system-images;android-30;google_apis;x86_64"
-      - name: Start the keyboard over and over
+      - name: Start the keyboard
         env:
-          SHARD: ${{ matrix.shard }}
-          CYCLES: ${{ needs.build.outputs.cycles }}
-          APKS: app:apks/app.apk
+          MODE: forced
+          SHARD: 1
+          CYCLES: 5
+          APKS: slow-${{ matrix.variant }}:apks/slow.apk
           BOX_APK: apks/box.apk
         run: python3 .github/keyboard-start/run.py
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: keyboard-start-${{ matrix.shard }}
+          name: forced-${{ matrix.variant }}
           path: keyboard-start/
 
   canary:
     needs: build
-    if: needs.build.outputs.canary == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
       - uses: actions/download-artifact@v4
         with:
-          name: apks
+          name: apks-old
           path: apks
       - name: Install emulator packages
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" "platform-tools" "emulator" "system-images;android-30;google_apis;x86_64"
-      - name: Broken keyboards must be reported as stuck
+      - name: Start the keyboard
         env:
           CYCLES: 2
           EXPECT: stuck
@@ -167,4 +173,41 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: keyboard-start-canary
+          path: keyboard-start/
+
+  starts:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [old, fix]
+        shard: [1, 2, 3]
+    name: starts ${{ matrix.variant }} ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks-${{ matrix.variant }}
+          path: apks
+      - name: Install emulator packages
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platform-tools" "emulator" "system-images;android-30;google_apis;x86_64"
+      - name: Start the keyboard
+        env:
+          SHARD: ${{ matrix.shard }}
+          CYCLES: 35
+          APKS: ${{ matrix.variant }}:apks/app.apk
+          BOX_APK: apks/box.apk
+        run: python3 .github/keyboard-start/run.py
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: keyboard-start-${{ matrix.variant }}-${{ matrix.shard }}
           path: keyboard-start/
