@@ -1,0 +1,158 @@
+name: Forced startup race
+
+on:
+  push:
+    branches: [benboard-forced-start]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: forced-start
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: old
+            ref: 8a6e96c77915bf0f118ed8f81d725ba4f83ef3c1
+          - variant: rc01
+            ref: 2cd22a1bc587b95f4a7e51f7ed30f1df9cf4b4ca
+          - variant: fix
+            ref: 59a80d412fd7a3c0b7b74839f7f70d76e105b030
+    name: build ${{ matrix.variant }}
+    steps:
+      - name: Checkout test harness
+        uses: actions/checkout@v4
+        with:
+          path: harness
+
+      - name: Checkout app under test
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          path: app
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Slow the first settings read
+        run: |
+          python3 harness/.github/scripts/plant-slow-read.py app
+          git -C app log -1 --format='%H %s'
+          git -C app diff
+
+      - name: Fetch swipe models
+        run: git -C app/java/assets/futo-swipe lfs pull --include="*.pte"
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Android SDK packages
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-37.1" "build-tools;37.0.0" "ndk;28.2.13676358" "cmake;3.22.1" "platform-tools"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Generate temporary release key for CI
+        run: |
+          set -euo pipefail
+          PASS=$(openssl rand -hex 24)
+          printf '%s\n%s\n' "$PASS" "$PASS" | keytool -genkeypair \
+            -keystore "$RUNNER_TEMP/ci-release.jks" \
+            -alias ci \
+            -keyalg RSA -keysize 2048 -validity 1 \
+            -dname "CN=benboard CI temporary key" > /dev/null 2>&1
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=ci\nkeyPassword=%s\n' \
+            "$RUNNER_TEMP/ci-release.jks" "$PASS" "$PASS" > "$RUNNER_TEMP/keystore.properties"
+          chmod 600 "$RUNNER_TEMP/ci-release.jks" "$RUNNER_TEMP/keystore.properties"
+          echo "BENBOARD_KEYSTORE_PROPERTIES=$RUNNER_TEMP/keystore.properties" >> "$GITHUB_ENV"
+
+      - name: Build release x86_64 APK (temporary key)
+        working-directory: app
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: "1.0-benboard-${{ github.run_number }}"
+          BRANCH_NAME: ${{ github.ref_name }}
+          BENBOARD_ABI: x86_64
+        run: |
+          ./gradlew assembleSwiftkeyRelease --stacktrace
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          cp "$(ls build/outputs/apk/swiftkey/release/*.apk | head -n 1)" "$GITHUB_WORKSPACE/dist/app.apk"
+          cp "$(find build/outputs/mapping -name mapping.txt | head -n 1)" "$GITHUB_WORKSPACE/dist/mapping-release.txt"
+
+      - name: Upload app
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-${{ matrix.variant }}
+          path: dist/
+          retention-days: 7
+
+      - name: Remove temporary signing files
+        if: always()
+        run: rm -f "$RUNNER_TEMP/ci-release.jks" "$RUNNER_TEMP/keystore.properties"
+
+  starts:
+    needs: build
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: old
+            on: 6
+            off: 4
+          - variant: rc01
+            on: 6
+            off: 4
+          - variant: fix
+            on: 20
+            off: 10
+    name: starts ${{ matrix.variant }}
+    steps:
+      - name: Checkout test harness
+        uses: actions/checkout@v4
+
+      - name: Download app
+        uses: actions/download-artifact@v4
+        with:
+          name: app-${{ matrix.variant }}
+          path: dist
+
+      - name: Install Android SDK packages
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platform-tools" "emulator" "system-images;android-30;google_apis;x86_64"
+
+      - name: Open settings with a slow first read
+        env:
+          BENBOARD_APP: release
+          BENBOARD_SHARD: 1
+          BENBOARD_TARGET: 1
+          BENBOARD_VARIANT: ${{ matrix.variant }}
+          BENBOARD_ON_STARTS: ${{ matrix.on }}
+          BENBOARD_OFF_STARTS: ${{ matrix.off }}
+          BENBOARD_APK: dist/app.apk
+          BENBOARD_MAPPING: dist/mapping-release.txt
+        run: bash .github/scripts/test-forced-start.sh
+
+      - name: Upload output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: forced-${{ matrix.variant }}
+          path: startup-test/
+          if-no-files-found: warn
