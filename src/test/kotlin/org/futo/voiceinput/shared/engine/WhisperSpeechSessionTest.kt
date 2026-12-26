@@ -82,6 +82,8 @@ class WhisperSpeechSessionTest {
         listOf(0.1f, 0.02f, 0.12f, 0.06f)[(i / 1600) % 4]
     }
 
+    private fun sound(frames: Int, volume: Float) = FloatArray(frames * 1600) { volume }
+
     private fun silence(frames: Int) = FloatArray(frames * 1600)
 
     private fun nextPass(): Pass = passes.poll(5, TimeUnit.SECONDS).also { assertNotNull("no pass started", it) }!!
@@ -184,6 +186,160 @@ class WhisperSpeechSessionTest {
             it.result.complete("Delta.")
         }
         assertEquals(Event.Final("Alpha bravo. Charlie. Delta."), nextEvent())
+    }
+
+    private val sentence = "tomorrow morning. Please bring the blue folder with you. We can have lunch together after the meeting."
+
+    private fun nextPass(kind: PassKind, frames: Int, result: String) = nextPass().let {
+        assertEquals(kind, it.kind)
+        assertEquals(frames * 1600, it.samples)
+        it.result.complete(result)
+    }
+
+    private fun assertShown(text: String) = assertEquals(text, (nextEvent() as Event.Update).text)
+
+    /** Speaks for six seconds after half a second of silence, and shows the sentence. */
+    private fun sentenceSession(shown: String = sentence): SpeechSession {
+        val session = session()
+        session.feed(silence(5) + speech(60))
+        nextPass(PassKind.Preview, 65, shown)
+        assertShown(shown)
+        return session
+    }
+
+    /** From run 51905007838, where "Until next time" replaced the sentence. */
+    @Test
+    fun anInventedPhraseDoesNotReplaceASentence() {
+        val session = sentenceSession()
+        session.feed(silence(6))
+        nextPass(PassKind.Lock, 67, "Until next time")
+        nextPass(PassKind.Preview, 67, "To $sentence")
+        assertShown("To $sentence")
+        session.feed(speech(20))
+        nextPass().result.complete("Bye")
+        assertShown("To $sentence Bye")
+    }
+
+    @Test
+    fun theSentenceStaysWhenBothTriesLoseIt() {
+        val session = sentenceSession()
+        session.feed(silence(6))
+        nextPass(PassKind.Lock, 67, "Until next time")
+        nextPass(PassKind.Preview, 67, "Thank you.")
+        assertShown(sentence)
+        session.feed(silence(20))
+        assertNoPass()
+        session.finish()
+        assertEquals(Event.Final(sentence), nextEvent())
+    }
+
+    @Test
+    fun theSentenceStaysWhenThePreviewEndedAfterTheCut() {
+        val session = session()
+        session.feed(silence(5) + speech(60) + silence(4))
+        nextPass(PassKind.Preview, 69, sentence)
+        assertShown(sentence)
+        session.feed(silence(2))
+        nextPass(PassKind.Lock, 67, "Until next time")
+        nextPass(PassKind.Preview, 67, "Until next time")
+        assertShown(sentence)
+        session.feed(speech(20))
+        nextPass(PassKind.Preview, 22, "Bye")
+        assertShown("$sentence Bye")
+    }
+
+    /** The pause only counts as one after louder speech, so the preview already shows what follows it. */
+    @Test
+    fun aLockThatEndsAtAnEarlierPauseWritesNothingTwice() {
+        val session = session()
+        session.feed(silence(10) + speech(14) + sound(6, 0.03f) + speech(40))
+        val early = "to tomorrow morning. Please bring the blue folder with you. We can have lunch together after the"
+        nextPass(PassKind.Preview, 70, early)
+        assertShown(early)
+        session.feed(sound(5, 0.4f))
+        nextPass(PassKind.Lock, 26, "Station tomorrow morning.")
+        assertShown("Station tomorrow morning.")
+        val rest = "Please bring the blue folder with you. We can have lunch together after the meeting."
+        nextPass(PassKind.Preview, 49, rest)
+        assertShown("Station tomorrow morning. $rest")
+    }
+
+    @Test
+    fun anInventedPreviewIsSkippedAndAKeyThenLosesNothing() {
+        val session = sentenceSession()
+        session.feed(speech(8))
+        nextPass(PassKind.Preview, 73, "Thank you.")
+        assertNoEvent()
+        session.feed(speech(8))
+        nextPass(PassKind.Preview, 81, "$sentence See you there.")
+        assertEquals(Event.Update("$sentence See you there.", 81 * 1600L), nextEvent())
+    }
+
+    @Test
+    fun aRealThankYouIsWritten() {
+        val session = session()
+        session.feed(silence(8) + speech(8))
+        nextPass(PassKind.Preview, 16, "Thank you.")
+        assertShown("Thank you.")
+        session.feed(silence(6))
+        nextPass(PassKind.Lock, 18, "Thank you.")
+        assertShown("Thank you.")
+    }
+
+    @Test
+    fun aRepeatedPreviewGivesWayToAShortLock() {
+        val session = sentenceSession(List(60) { "morning" }.joinToString(" "))
+        session.feed(silence(6))
+        nextPass(PassKind.Lock, 67, "Tomorrow morning.")
+        assertShown("Tomorrow morning.")
+    }
+
+    @Test
+    fun anEmptyLockKeepsTheShownWordsAndTheNextOnesFollow() {
+        val session = session()
+        session.feed(speech(19))
+        nextPass().let { preview ->
+            session.feed(silence(3))
+            preview.result.complete("alpha")
+        }
+        assertShown("alpha")
+        session.feed(silence(3) + speech(20))
+        nextPass(PassKind.Lock, 21, "")
+        assertShown("alpha")
+        nextPass(PassKind.Preview, 26, "bravo")
+        assertShown("alpha bravo")
+    }
+
+    @Test
+    fun anInventedLastPassKeepsTheSentence() {
+        val session = sentenceSession()
+        session.finish()
+        nextPass(PassKind.Last, 65, "Until next time")
+        nextPass(PassKind.Preview, 65, "Thank you.")
+        assertEquals(Event.Final(sentence), nextEvent())
+    }
+
+    @Test
+    fun aSecondLastPassCanBringTheSentenceBack() {
+        val session = sentenceSession()
+        session.finish()
+        nextPass(PassKind.Last, 65, "Until next time")
+        nextPass(PassKind.Preview, 65, "To $sentence")
+        assertEquals(Event.Final("To $sentence"), nextEvent())
+    }
+
+    @Test
+    fun anInventedWholePassDoesNotReplaceEverything() {
+        val session = sentenceSession()
+        session.feed(silence(6) + speech(20))
+        nextPass(PassKind.Lock, 67, sentence)
+        assertShown(sentence)
+        nextPass(PassKind.Preview, 24, "See you there")
+        assertShown("$sentence See you there")
+        session.finish()
+        nextPass(PassKind.Last, 91, "Thank you.")
+        nextPass(PassKind.Last, 24, "See you there.")
+        assertEquals(Event.Final("$sentence See you there."), nextEvent())
     }
 
     @Test
