@@ -466,6 +466,14 @@ sleep 1
 mark_step "06-caps-lock"
 "$ADB" exec-out screencap -p > "$OUT/06-caps-lock.png"
 
+# Slow taps, well past the double-tap time, step through off, Shift, and Caps Lock.
+for step in 06a-slow-tap-off 06b-slow-tap-shift 06c-slow-tap-caps-lock; do
+  "$ADB" shell input tap "$SHIFT_X" "$SHIFT_Y"
+  sleep 1.5
+  mark_step "$step"
+  "$ADB" exec-out screencap -p > "$OUT/$step.png"
+done
+
 "$ADB" shell input tap "$KEY_123_X" "$BOTTOM_Y"
 sleep 1
 mark_step "07-symbols-page-1"
@@ -868,7 +876,13 @@ require_state() {
 require_state "03-first-open-auto-shift" "04-shift-off" "page=Base"
 require_state "04-shift-off" "05-shift-on" "page=ManuallyShifted"
 require_state "05-shift-on" "06-caps-lock" "code=capslock"
-require_state "06-caps-lock" "07-symbols-page-1" "kind=Symbols, page=Base"
+require_state "06-caps-lock" "06a-slow-tap-off" "onPressKey: code=shift .*page=ShiftLocked"
+require_state "06-caps-lock" "06a-slow-tap-off" "onReleaseKey: code=shift .*page=Base"
+require_state "06a-slow-tap-off" "06b-slow-tap-shift" "onPressKey: code=shift .*page=Base"
+require_state "06a-slow-tap-off" "06b-slow-tap-shift" "onReleaseKey: code=shift .*page=ManuallyShifted"
+require_state "06b-slow-tap-shift" "06c-slow-tap-caps-lock" "onPressKey: code=shift .*page=ManuallyShifted"
+require_state "06b-slow-tap-shift" "06c-slow-tap-caps-lock" "onReleaseKey: code=shift .*page=ShiftLocked"
+require_state "06c-slow-tap-caps-lock" "07-symbols-page-1" "kind=Symbols, page=Base"
 require_state "07-symbols-page-1" "08-symbols-page-2" "kind=Symbols, page=ManuallyShifted"
 require_state "08-symbols-page-2" "09-period-held" "kind=Alphabet0"
 
@@ -888,7 +902,10 @@ check_different 01-first-open-immediate.png 02-first-open-5s.png
 check_different 03-first-open-auto-shift.png 04-shift-off.png
 check_different 04-shift-off.png 05-shift-on.png
 check_different 05-shift-on.png 06-caps-lock.png
-check_different 06-caps-lock.png 07-symbols-page-1.png
+check_different 06-caps-lock.png 06a-slow-tap-off.png
+check_different 06a-slow-tap-off.png 06b-slow-tap-shift.png
+check_different 06b-slow-tap-shift.png 06c-slow-tap-caps-lock.png
+check_different 06c-slow-tap-caps-lock.png 07-symbols-page-1.png
 check_different 07-symbols-page-1.png 08-symbols-page-2.png
 check_different 08-symbols-page-2.png 09-period-held.png
 fi
