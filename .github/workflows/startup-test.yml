@@ -1,0 +1,94 @@
+name: Startup stress test
+
+on:
+  push:
+    branches: [benboard-startup-test]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  startup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Fetch swipe models
+        run: git -C java/assets/futo-swipe lfs pull --include="*.pte"
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Android SDK packages
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-37.1" "build-tools;37.0.0" "ndk;28.2.13676358" "cmake;3.22.1" "platform-tools" "emulator" "system-images;android-30;google_apis;x86_64"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build debug x86_64 APK (shared debug key)
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: "1.0-benboard-${{ github.run_number }}"
+          BRANCH_NAME: ${{ github.ref_name }}
+          BENBOARD_ABI: x86_64
+        run: |
+          ./gradlew assembleSwiftkeyDebug --stacktrace
+          mkdir -p dist
+          APK=$(ls build/outputs/apk/swiftkey/debug/*.apk | head -n 1)
+          cp "$APK" dist/benboard-debug-x86_64.apk
+
+      - name: Generate temporary release key for CI
+        run: |
+          set -euo pipefail
+          PASS=$(openssl rand -hex 24)
+          printf '%s\n%s\n' "$PASS" "$PASS" | keytool -genkeypair \
+            -keystore "$RUNNER_TEMP/ci-release.jks" \
+            -alias ci \
+            -keyalg RSA -keysize 2048 -validity 1 \
+            -dname "CN=benboard CI temporary key" > /dev/null 2>&1
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=ci\nkeyPassword=%s\n' \
+            "$RUNNER_TEMP/ci-release.jks" "$PASS" "$PASS" > "$RUNNER_TEMP/keystore.properties"
+          chmod 600 "$RUNNER_TEMP/ci-release.jks" "$RUNNER_TEMP/keystore.properties"
+          echo "BENBOARD_KEYSTORE_PROPERTIES=$RUNNER_TEMP/keystore.properties" >> "$GITHUB_ENV"
+
+      - name: Build release x86_64 APK (temporary key)
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: "1.0-benboard-${{ github.run_number }}"
+          BRANCH_NAME: ${{ github.ref_name }}
+          BENBOARD_ABI: x86_64
+        run: |
+          ./gradlew assembleSwiftkeyRelease --stacktrace
+          mkdir -p dist
+          APK=$(ls build/outputs/apk/swiftkey/release/*.apk | head -n 1)
+          cp "$APK" dist/benboard-release-x86_64.apk
+
+      - name: Run startup stress test
+        env:
+          BENBOARD_DEBUG_APK: dist/benboard-debug-x86_64.apk
+          BENBOARD_RELEASE_APK: dist/benboard-release-x86_64.apk
+        run: bash .github/scripts/test-benboard-startup.sh
+
+      - name: Upload startup test output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: startup-test
+          path: startup-test/
+          if-no-files-found: warn
+
+      - name: Remove temporary signing files
+        if: always()
+        run: rm -f "$RUNNER_TEMP/ci-release.jks" "$RUNNER_TEMP/keystore.properties"
