@@ -1,7 +1,6 @@
 package org.futo.inputmethod.keyboard.internal
 
 import android.util.Log
-import android.view.ViewConfiguration
 import android.view.inputmethod.EditorInfo
 import androidx.annotation.VisibleForTesting
 import org.futo.inputmethod.engine.DefaultStateHint
@@ -167,11 +166,7 @@ internal data class SavedKeyboardState(
  *
  * The actions are [SwitchActions]'s methods.
  */
-class KeyboardState @JvmOverloads constructor(
-    private val switchActions: SwitchActions,
-    private val doubleTapTimeout: () -> Int = { ViewConfiguration.getDoubleTapTimeout() },
-    private val currentTime: () -> Long = { System.currentTimeMillis() }
-) {
+class KeyboardState(private val switchActions: SwitchActions) {
     companion object {
         private const val TAG = "KeyboardState"
         private val DEBUG_EVENT = BuildConfig.DEBUG
@@ -360,20 +355,13 @@ class KeyboardState @JvmOverloads constructor(
         setLayout(currentLayout.copy(page = KeyboardLayoutPage.ShiftLocked))
     }
 
-    private var automaticShiftOffTime: Long? = null
     private fun onShiftTap() {
         val page = currentLayout.page
-        val now = currentTime()
-        val doubleTapFromAutomatic = page == KeyboardLayoutPage.Base &&
-                automaticShiftOffTime?.let { now <= it + doubleTapTimeout() } == true
-
-        if(isAlphabet && (page == KeyboardLayoutPage.ManuallyShifted || doubleTapFromAutomatic)) {
+        if(isAlphabet && (page == KeyboardLayoutPage.Shifted || page == KeyboardLayoutPage.ManuallyShifted)) {
             lockShift()
         } else {
             toggleShift(manually = true)
         }
-
-        automaticShiftOffTime = now.takeIf { isAlphabet && page == KeyboardLayoutPage.Shifted }
     }
 
     fun onPressKey(code: Int, isSinglePointer: Boolean, autoCapsFlags: Int) {
@@ -381,11 +369,6 @@ class KeyboardState @JvmOverloads constructor(
             Log.d(
                 TAG, "onPressKey: code=${debugCode(code)} flags($autoCapsFlags) single=$isSinglePointer state=$debugState"
             )
-        }
-
-        if (code != Constants.CODE_SHIFT) {
-            // cancel shift double tap timer
-            automaticShiftOffTime = null
         }
 
         if(currentStateHint.unshiftOnPressed && isAlphabet && code > 0) {

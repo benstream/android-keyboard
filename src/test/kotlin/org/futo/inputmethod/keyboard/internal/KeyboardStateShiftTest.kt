@@ -10,11 +10,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class KeyboardStateShiftTest {
-    private val doubleTapTimeout = 300
-    private val slow = 5000L
-    private val quick = 100L
-
-    private var time = 0L
     private var autoCaps = Constants.TextUtils.CAP_MODE_OFF
     private var layout = KeyboardLayoutElement(KeyboardLayoutKind.Alphabet0, Base)
     private val state: KeyboardState
@@ -29,7 +24,7 @@ class KeyboardStateShiftTest {
                 state.onUpdateShiftState(autoCapsFlags)
             }
         }
-        state = KeyboardState(actions, { doubleTapTimeout }, { time })
+        state = KeyboardState(actions)
     }
 
     private val page get() = layout.page
@@ -54,14 +49,12 @@ class KeyboardStateShiftTest {
         release(code)
     }
 
-    private fun tapShift(after: Long = slow): KeyboardLayoutPage {
-        time += after
+    private fun tapShift(): KeyboardLayoutPage {
         tap(Constants.CODE_SHIFT)
         return page
     }
 
     private fun longPressShift() {
-        time += slow
         press(Constants.CODE_SHIFT)
         tap(Constants.CODE_CAPSLOCK)
     }
@@ -73,7 +66,6 @@ class KeyboardStateShiftTest {
     }
 
     private fun type(letter: Char) {
-        time += quick
         press(letter.code)
         autoCaps = Constants.TextUtils.CAP_MODE_OFF
         send(letter.code)
@@ -81,7 +73,7 @@ class KeyboardStateShiftTest {
     }
 
     @Test
-    fun slowTapsStepThroughShiftCapsLockAndOff() {
+    fun tapsStepThroughShiftCapsLockAndOff() {
         repeat(2) {
             assertEquals(ManuallyShifted, tapShift())
             assertEquals(ShiftLocked, tapShift())
@@ -90,12 +82,21 @@ class KeyboardStateShiftTest {
     }
 
     @Test
-    fun quickTapsStepTheSameWay() {
-        repeat(2) {
-            assertEquals(ManuallyShifted, tapShift(quick))
-            assertEquals(ShiftLocked, tapShift(quick))
-            assertEquals(Base, tapShift(quick))
-        }
+    fun tapsFromAnAutomaticCapitalGoCapsLockOffShift() {
+        startOfSentence()
+        assertEquals(ShiftLocked, tapShift())
+        assertEquals(Base, tapShift())
+        assertEquals(ManuallyShifted, tapShift())
+        assertEquals(ShiftLocked, tapShift())
+        assertEquals(Base, tapShift())
+    }
+
+    @Test
+    fun doubleTapOnAnAutomaticCapitalEndsOff() {
+        startOfSentence()
+        tapShift()
+        tapShift()
+        assertEquals(Base, page)
     }
 
     @Test
@@ -103,12 +104,39 @@ class KeyboardStateShiftTest {
         tapShift()
         type('a')
         assertEquals(Base, page)
-        assertEquals(ManuallyShifted, tapShift(quick))
+        assertEquals(ManuallyShifted, tapShift())
+    }
+
+    @Test
+    fun typingUsesUpAnAutomaticCapital() {
+        startOfSentence()
+        type('a')
+        assertEquals(Base, page)
+        assertEquals(ManuallyShifted, tapShift())
+    }
+
+    @Test
+    fun typingBetweenTapsAfterAnAutomaticCapitalStartsAgainAtShift() {
+        startOfSentence()
+        tapShift()
+        tapShift()
+        type('a')
+        assertEquals(ManuallyShifted, tapShift())
     }
 
     @Test
     fun capsLockStaysOnWhileTypingUntilShiftIsTapped() {
         tapShift()
+        tapShift()
+        type('a')
+        type(' ')
+        assertEquals(ShiftLocked, page)
+        assertEquals(Base, tapShift())
+    }
+
+    @Test
+    fun capsLockFromAnAutomaticCapitalStaysOnWhileTyping() {
+        startOfSentence()
         tapShift()
         type('a')
         type(' ')
@@ -125,13 +153,12 @@ class KeyboardStateShiftTest {
         assertEquals(ManuallyShifted, page)
         release(Constants.CODE_SHIFT)
         assertEquals(Base, page)
-        assertEquals(ManuallyShifted, tapShift(quick))
+        assertEquals(ManuallyShifted, tapShift())
     }
 
     @Test
     fun holdingShiftThatIsAlreadyOnEndsOff() {
         tapShift()
-        time += slow
         press(Constants.CODE_SHIFT)
         type('a')
         type('b')
@@ -141,35 +168,25 @@ class KeyboardStateShiftTest {
     }
 
     @Test
-    fun oneTapTurnsOffAnAutomaticCapital() {
+    fun holdingShiftOnAnAutomaticCapitalEndsOff() {
         startOfSentence()
-        assertEquals(Base, tapShift())
-        assertEquals(ManuallyShifted, tapShift())
-        assertEquals(ShiftLocked, tapShift())
-        assertEquals(Base, tapShift())
-    }
-
-    @Test
-    fun quickDoubleTapOnAnAutomaticCapitalLocks() {
-        startOfSentence()
-        assertEquals(Base, tapShift())
-        assertEquals(ShiftLocked, tapShift(quick))
-        assertEquals(Base, tapShift(quick))
-        assertEquals(ManuallyShifted, tapShift(quick))
-    }
-
-    @Test
-    fun typingCancelsTheDoubleTapAfterAnAutomaticCapital() {
-        startOfSentence()
-        tapShift()
+        press(Constants.CODE_SHIFT)
         type('a')
-        assertEquals(ManuallyShifted, tapShift(quick))
+        assertEquals(ShiftLocked, page)
+        type('b')
+        release(Constants.CODE_SHIFT)
+        assertEquals(Base, page)
+        assertEquals(ManuallyShifted, tapShift())
     }
 
     @Test
     fun longPressLocksFromEveryState() {
+        startOfSentence()
         longPressShift()
         assertEquals(ShiftLocked, page)
+        longPressShift()
+        assertEquals(ShiftLocked, page)
+        tapShift()
         longPressShift()
         assertEquals(ShiftLocked, page)
         tapShift()
@@ -194,9 +211,7 @@ class KeyboardStateShiftTest {
     @Test
     fun shiftOnSymbolsOnlySwitchesBetweenItsTwoPages() {
         tap(Constants.CODE_SWITCH_ALPHA_SYMBOL)
-        repeat(2) {
-            assertEquals(ManuallyShifted, tapShift(quick))
-            assertEquals(Base, tapShift(quick))
+        repeat(3) {
             assertEquals(ManuallyShifted, tapShift())
             assertEquals(Base, tapShift())
         }

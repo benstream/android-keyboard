@@ -448,17 +448,14 @@ mark_step "02-first-open-5s"
 mark_step "03-first-open-auto-shift"
 "$ADB" exec-out screencap -p > "$OUT/03-first-open-auto-shift.png"
 
-# Tap Shift once to turn automatic shift off.
-"$ADB" shell input tap "$SHIFT_X" "$SHIFT_Y"
-sleep 1
-mark_step "04-shift-off"
-"$ADB" exec-out screencap -p > "$OUT/04-shift-off.png"
-
-# Tap Shift again to turn it on manually.
-"$ADB" shell input tap "$SHIFT_X" "$SHIFT_Y"
-sleep 1
-mark_step "05-shift-on"
-"$ADB" exec-out screencap -p > "$OUT/05-shift-on.png"
+# Taps from the automatic capital step through Caps Lock, off, Shift, Caps Lock, and off.
+# The last tap turns Shift on again for the long press below.
+for step in 04-auto-tap-caps-lock 04a-auto-tap-off 04b-auto-tap-shift 04c-auto-tap-caps-lock 04d-auto-tap-off 05-shift-on; do
+  "$ADB" shell input tap "$SHIFT_X" "$SHIFT_Y"
+  sleep 1
+  mark_step "$step"
+  "$ADB" exec-out screencap -p > "$OUT/$step.png"
+done
 
 # Long-pressing Shift triggers its first more-key, Caps Lock.
 "$ADB" shell input swipe "$SHIFT_X" "$SHIFT_Y" "$SHIFT_X" "$SHIFT_Y" 2000
@@ -873,8 +870,16 @@ require_state() {
     exit 1
   fi
 }
-require_state "03-first-open-auto-shift" "04-shift-off" "page=Base"
-require_state "04-shift-off" "05-shift-on" "page=ManuallyShifted"
+require_tap() {
+  require_state "$1" "$2" "onPressKey: code=shift .*page=$3)"
+  require_state "$1" "$2" "onReleaseKey: code=shift .*page=$4)"
+}
+require_tap "03-first-open-auto-shift" "04-auto-tap-caps-lock" Shifted ShiftLocked
+require_tap "04-auto-tap-caps-lock" "04a-auto-tap-off" ShiftLocked Base
+require_tap "04a-auto-tap-off" "04b-auto-tap-shift" Base ManuallyShifted
+require_tap "04b-auto-tap-shift" "04c-auto-tap-caps-lock" ManuallyShifted ShiftLocked
+require_tap "04c-auto-tap-caps-lock" "04d-auto-tap-off" ShiftLocked Base
+require_tap "04d-auto-tap-off" "05-shift-on" Base ManuallyShifted
 require_state "05-shift-on" "06-caps-lock" "code=capslock"
 require_state "06-caps-lock" "06a-slow-tap-off" "onPressKey: code=shift .*page=ShiftLocked"
 require_state "06-caps-lock" "06a-slow-tap-off" "onReleaseKey: code=shift .*page=Base"
@@ -899,8 +904,12 @@ check_different() {
   fi
 }
 check_different 01-first-open-immediate.png 02-first-open-5s.png
-check_different 03-first-open-auto-shift.png 04-shift-off.png
-check_different 04-shift-off.png 05-shift-on.png
+check_different 03-first-open-auto-shift.png 04-auto-tap-caps-lock.png
+check_different 04-auto-tap-caps-lock.png 04a-auto-tap-off.png
+check_different 04a-auto-tap-off.png 04b-auto-tap-shift.png
+check_different 04b-auto-tap-shift.png 04c-auto-tap-caps-lock.png
+check_different 04c-auto-tap-caps-lock.png 04d-auto-tap-off.png
+check_different 04d-auto-tap-off.png 05-shift-on.png
 check_different 05-shift-on.png 06-caps-lock.png
 check_different 06-caps-lock.png 06a-slow-tap-off.png
 check_different 06a-slow-tap-off.png 06b-slow-tap-shift.png
