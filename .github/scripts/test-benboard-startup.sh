@@ -17,24 +17,19 @@ IME_ID="$PACKAGE/org.futo.inputmethod.latin.LatinIME"
 ACTIVITY="$PACKAGE/org.futo.inputmethod.latin.uix.TextEditPopupActivity"
 SETTINGS="$PACKAGE/org.futo.inputmethod.latin.uix.settings.SettingsActivity"
 
-APP="${BENBOARD_APP:-release}"
-SHARD="${BENBOARD_SHARD:-1}"
-RUNS="${BENBOARD_RUNS:-26}"
-WAIT_MIN="${BENBOARD_WAIT_MIN:-9}"
-WAIT_MAX="${BENBOARD_WAIT_MAX:-12}"
-STUCK_MS="${BENBOARD_STUCK_MS:-15000}"
-DEBUG_APK="${BENBOARD_DEBUG_APK:-dist/benboard-debug-x86_64.apk}"
-RELEASE_APK="${BENBOARD_RELEASE_APK:-dist/benboard-release-x86_64.apk}"
+APP="${BENBOARD_APP:?}"
+SHARD="${BENBOARD_SHARD:?}"
+TARGET="${BENBOARD_TARGET:?}"
+CANARY="${BENBOARD_CANARY:-off}"
+CANARY_RUN="${BENBOARD_CANARY_RUN:-3}"
+APK="${BENBOARD_APK:?}"
 MAPPING="${BENBOARD_MAPPING:-}"
+WAIT_MIN=9
+WAIT_MAX=12
+STUCK_MS=15000
 OUT="startup-test"
-UI=".github/scripts/ui_helper.py"
+SCREEN="$(dirname "$0")/screen_state.py"
 AVD_NAME="benboard-startup"
-
-if [ "$APP" = "debug" ]; then
-  APK="$DEBUG_APK"
-else
-  APK="$RELEASE_APK"
-fi
 
 mkdir -p "$OUT"
 if [ -n "$MAPPING" ] && [ -f "$MAPPING" ]; then
@@ -161,42 +156,34 @@ enable_ime() {
   "$ADB" shell settings put secure show_ime_with_hard_keyboard 1 >/dev/null 2>&1 || true
 }
 
+main_pid() {
+  "$ADB" shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r'
+}
+
+keyboard_shown() {
+  local dump
+  dump=$("$ADB" shell dumpsys input_method 2>/dev/null || true)
+  echo "$dump" | grep -Eq 'mInputShown=true|mIsInputViewShown=true' && echo "$dump" | grep -q "$PACKAGE" && [ -n "$(main_pid)" ]
+}
+
 wait_keyboard() {
-  local i
-  for i in $(seq 1 30); do
-    IME_DUMP=$("$ADB" shell dumpsys input_method 2>/dev/null || true)
-    if echo "$IME_DUMP" | grep -Eq 'mInputShown=true|mIsInputViewShown=true' && echo "$IME_DUMP" | grep -q "$PACKAGE"; then
-      return 0
-    fi
+  local deadline=$(( $(now_ms) + $1 * 1000 ))
+  while true; do
+    keyboard_shown && return 0
+    [ "$(now_ms)" -ge "$deadline" ] && return 1
     sleep 1
   done
-  return 1
 }
 
 open_text_box() {
   "$ADB" shell am start -W -n "$ACTIVITY" > "$OUT/start-textbox.log" 2>&1 || true
-  if ! wait_keyboard; then
-    enable_ime
-    "$ADB" shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
-    sleep 1
-    "$ADB" shell am start -W -n "$ACTIVITY" > "$OUT/start-textbox.log" 2>&1 || true
-    wait_keyboard || return 1
-  fi
-  return 0
-}
-
-settings_visible() {
-  python3 "$UI" has "Text Prediction" 2 >/dev/null 2>&1 && return 0
-  python3 "$UI" has "Voice Input" 2 >/dev/null 2>&1 && return 0
-  python3 "$UI" has "Keyboard & Typing" 2 >/dev/null 2>&1 && return 0
-  return 1
 }
 
 save_stuck() {
   local tag="$1"
-  local dir="$OUT/stuck-$tag"
+  local dir="$OUT/$tag"
   mkdir -p "$dir"
-  screenshot "stuck-$tag"
+  screenshot "$tag"
   "$ADB" logcat -d -v threadtime > "$dir/logcat.txt" 2>&1 || true
   "$ADB" logcat -d -b crash -v threadtime > "$dir/crash.txt" 2>&1 || true
   "$ADB" shell cat /proc/loadavg > "$dir/loadavg.txt" 2>&1 || true
@@ -221,11 +208,12 @@ save_stuck() {
   for sub in files shared_prefs databases; do
     "$ADB" pull "/data/data/$PACKAGE/$sub" "$dir/app-$sub" > "$dir/pull-$sub.txt" 2>&1 || true
   done
-  echo "saved stuck data to $dir"
+  echo "saved data to $dir"
+  cat "$dir"/anr/trace_* "$dir"/anr/anr/trace_* "$dir"/anr/anr_* 2>/dev/null | grep -m1 -A40 '^"main"' || echo "no main thread trace found in $dir"
 }
 
 RESULTS="$OUT/results.tsv"
-printf 'app\tshard\trun\twait_s\tt_s\twall_ms\tstatus\twait_time_ms\ttotal_time_ms\tslow\tscreen_after_15s\tstuck\tnote\n' > "$RESULTS"
+printf 'app\tshard\tattempt\twait_s\tkb_try\tt_s\twall_ms\tstatus\tlaunch_state\twait_time_ms\ttotal_time_ms\tscreen\trender_ms\tresult\tnote\n' > "$RESULTS"
 TEST_START_MS=$(now_ms)
 
 echo "=== $APP shard $SHARD: install $APK ==="
@@ -237,88 +225,158 @@ if ! "$ADB" install -r "$APK" > "$OUT/install-$APP.log" 2>&1; then
 fi
 enable_ime
 
+VALID=0
+INVALID=0
 STUCK=0
-for i in $(seq 1 "$RUNS"); do
+i=0
+
+record() {
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    "$APP" "$SHARD" "$i" "$wait_s" "$kb_try" "$t_s" "$wall" "$status" "$launch" "$wait_time" "$total_time" "$screen" "$render" "$1" "$2" >> "$RESULTS"
+  echo "$APP-$SHARD-$i: result=$1 note=$2 valid=$VALID/$TARGET wait=${wait_s}s kb_try=$kb_try wall=${wall}ms status=$status launch=$launch total=${total_time}ms screen=$screen render=${render}ms"
+}
+
+invalid() {
+  INVALID=$((INVALID + 1))
+  record invalid "$1"
+}
+
+while [ "$VALID" -lt "$TARGET" ] && [ "$STUCK" = "0" ] && [ "$INVALID" -le 10 ]; do
+  i=$((i + 1))
   wait_s=$(( WAIT_MIN + (i - 1 + SHARD - 1) % (WAIT_MAX - WAIT_MIN + 1) ))
-  "$ADB" shell pm clear "$PACKAGE" > "$OUT/clear-$APP-$SHARD-$i.log" 2>&1 || true
+  tag="$APP-$SHARD-$i"
+  kb_try=1
+  t_s=$(( ($(now_ms) - TEST_START_MS) / 1000 ))
+  wall=- status=- launch=- wait_time=- total_time=- screen=- render=-
+
+  if [ "$("$ADB" get-state 2>/dev/null | tr -d '\r')" != "device" ]; then
+    invalid emulator-gone
+    break
+  fi
+  "$ADB" shell setprop debug.bb.canary off
+  cleared=$("$ADB" shell pm clear "$PACKAGE" 2>&1 | tr -d '\r')
+  if [ "$cleared" != "Success" ]; then
+    invalid clear-failed
+    continue
+  fi
   enable_ime
-  note="-"
-  if ! open_text_box; then
-    note="keyboard-missing"
-    echo "WARN $APP shard $SHARD run $i: keyboard did not become visible"
+  open_text_box
+  if ! wait_keyboard 12; then
+    if [ -n "$(main_pid)" ]; then
+      if ! wait_keyboard 18; then
+        save_stuck "nokb-$tag"
+        invalid keyboard-process-ran-but-not-shown
+        continue
+      fi
+    else
+      kb_try=2
+      enable_ime
+      "$ADB" shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
+      sleep 1
+      open_text_box
+      if ! wait_keyboard 30; then
+        save_stuck "nokb-$tag"
+        invalid keyboard-never-shown
+        continue
+      fi
+    fi
   fi
   sleep "$wait_s"
+  if ! keyboard_shown; then
+    save_stuck "nokb-$tag"
+    invalid keyboard-gone-during-wait
+    continue
+  fi
+  pid_before=$(main_pid)
   "$ADB" shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
-  tag="$APP-$SHARD-$i"
+  if [ "$CANARY" != "off" ] && [ "$i" = "$CANARY_RUN" ]; then
+    "$ADB" shell setprop debug.bb.canary "$CANARY"
+    echo "planted canary: $CANARY"
+  fi
+
   start=$(now_ms)
   out=$("$ADB" shell am start -S -W -n "$SETTINGS" 2>&1 | tr -d '\r')
-  end=$(now_ms)
-  wall=$((end - start))
-  t_s=$(( (start - TEST_START_MS) / 1000 ))
-  printf '%s\n' "$out" > "$OUT/start-$tag.log"
+  wall=$(( $(now_ms) - start ))
+  printf '%s\n' "$out" > "$OUT/last-start.log"
   status=$(printf '%s\n' "$out" | sed -n 's/^Status: //p' | head -n 1)
+  launch=$(printf '%s\n' "$out" | sed -n 's/^LaunchState: //p' | head -n 1)
   wait_time=$(printf '%s\n' "$out" | sed -n 's/^WaitTime: //p' | head -n 1)
   total_time=$(printf '%s\n' "$out" | sed -n 's/^TotalTime: //p' | head -n 1)
-  slow=0
-  screen="-"
-  stuck="-"
-  if [ "$wall" -gt "$STUCK_MS" ] || [ "${status:-}" != "ok" ]; then
-    slow=1
-    elapsed=$(( $(now_ms) - start ))
-    rem=$(( (STUCK_MS - elapsed + 999) / 1000 ))
-    if [ "$rem" -gt 0 ]; then
-      sleep "$rem"
-    fi
-    if settings_visible; then
-      screen="yes"
-      screenshot "slow-$tag-after-15s"
-    else
-      screen="no"
-      stuck="yes"
-      STUCK=1
-      echo "STUCK $tag: wall=${wall}ms status=${status:-?} wait=${wait_time:-?}ms at t=${t_s}s (wait ${wait_s}s)"
-      save_stuck "$tag"
-    fi
+  status=${status:--} launch=${launch:--} wait_time=${wait_time:--} total_time=${total_time:--}
+  if ! printf '%s\n' "$out" | grep -q '^Starting:'; then
+    printf '%s\n' "$out"
+    invalid settings-not-started
+    continue
   fi
-  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
-    "$APP" "$SHARD" "$i" "$wait_s" "$t_s" "$wall" "${status:-?}" "${wait_time:-?}" "${total_time:-?}" "$slow" "$screen" "$stuck" "$note" >> "$RESULTS"
-  echo "$tag: t=${t_s}s wait=${wait_s}s wall=${wall}ms status=${status:-?} wait=${wait_time:-?}ms slow=$slow screen=$screen stuck=$stuck"
-  if [ "$STUCK" = "1" ]; then
-    echo "STUCK: ending job after saving stacks"
-    break
+
+  while true; do
+    screen=$(python3 "$SCREEN" "$PACKAGE")
+    seen=$(( $(now_ms) - start ))
+    if [ "$screen" = "main" ] || [ "$screen" = "setup" ]; then
+      render=$seen
+      break
+    fi
+    [ "$seen" -ge "$STUCK_MS" ] && break
+    sleep 1
+  done
+  pid_after=$(main_pid)
+
+  if [ "$render" = "-" ]; then
+    STUCK=1
+    VALID=$((VALID + 1))
+    echo "STUCK $tag: no settings content ${seen}ms after the start (screen=$screen pid=${pid_after:-none})"
+    printf '%s\n' "$out"
+    save_stuck "stuck-$tag"
+    sleep 30
+    later=$(python3 "$SCREEN" "$PACKAGE")
+    screenshot "stuck-$tag-later"
+    record stuck "later=$later,pid=${pid_after:-none}"
+  elif [ -z "$pid_after" ] || [ "$pid_after" = "$pid_before" ]; then
+    invalid not-a-new-process
+  else
+    VALID=$((VALID + 1))
+    record ok -
+    [ "$VALID" = "1" ] && screenshot "first-ok"
   fi
 done
 
-python3 - "$RESULTS" "$OUT/results.md" "$STUCK_MS" "$APP" "$SHARD" <<'PY'
+python3 - "$RESULTS" "$OUT/results.md" "$APP" "$SHARD" "$TARGET" <<'PY'
 import csv
 import sys
 
-results, out, stuck_ms, app, shard = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4], sys.argv[5]
+results, out, app, shard, target = sys.argv[1:6]
 rows = list(csv.DictReader(open(results, newline=""), delimiter="\t"))
-lines = [f"# Startup stress test: {app} shard {shard}", ""]
-if not rows:
-    lines.append("No starts ran.")
-else:
-    walls = [int(r["wall_ms"]) for r in rows]
-    slowest = max(rows, key=lambda r: int(r["wall_ms"]))
-    slow = [r for r in rows if r["slow"] == "1"]
-    stuck = [r for r in rows if r["stuck"] == "yes"]
-    lines.append(
-        f"- {len(rows)} fresh starts, slowest {slowest['wall_ms']} ms "
-        f"(run {slowest['run']}, wait {slowest['wait_s']} s, status {slowest['status']}, t={slowest['t_s']} s), "
-        f"over {stuck_ms} ms or not ok: {len(slow)}, stuck: {len(stuck)}"
-    )
-    if stuck:
-        lines.append(f"- STUCK at run {stuck[0]['run']} (wait {stuck[0]['wait_s']} s); stacks and app data in `stuck-{app}-{shard}-{stuck[0]['run']}/`")
-lines.append("")
-lines.append("| app | shard | run | wait s | t s | wall ms | status | wait ms | total ms | slow | screen after 15 s | stuck | note |")
-lines.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
-for r in rows:
-    lines.append("| " + " | ".join(r[k] for k in ("app", "shard", "run", "wait_s", "t_s", "wall_ms", "status", "wait_time_ms", "total_time_ms", "slow", "screen_after_15s", "stuck", "note")) + " |")
+ran = [r for r in rows if r["result"] in ("ok", "stuck")]
+stuck = [r for r in rows if r["result"] == "stuck"]
+bad = [r for r in rows if r["result"] == "invalid"]
+
+
+def slowest(key):
+    values = [int(r[key]) for r in ran if r[key].isdigit()]
+    return max(values) if values else "-"
+
+
+lines = [
+    f"# Startup soak: {app} shard {shard}",
+    "",
+    f"- starts that ran: {len(ran)} of {target}, stuck: {len(stuck)}, not counted: {len(bad)}",
+    f"- slowest: am start wall {slowest('wall_ms')} ms, TotalTime {slowest('total_time_ms')} ms, content seen {slowest('render_ms')} ms",
+    f"- settings screen: main {sum(r['screen'] == 'main' for r in ran)}, setup {sum(r['screen'] == 'setup' for r in ran)}",
+    f"- keyboard shown only on the second open: {sum(r['kb_try'] == '2' for r in ran)}",
+]
+lines += [f"- not counted: attempt {r['attempt']} {r['note']}" for r in bad]
+lines += [f"- STUCK: attempt {r['attempt']} wait {r['wait_s']} s {r['note']}" for r in stuck]
 open(out, "w").write("\n".join(lines) + "\n")
-print("\n".join(lines[:8]))
+print("\n".join(lines))
 PY
 
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   cat "$OUT/results.md" >> "$GITHUB_STEP_SUMMARY"
+fi
+
+if [ "$STUCK" = "1" ]; then
+  exit 10
+fi
+if [ "$VALID" -lt "$TARGET" ]; then
+  exit 11
 fi

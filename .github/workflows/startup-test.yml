@@ -1,31 +1,65 @@
-name: Startup stress test
+name: Startup soak
 
 on:
   push:
-    branches: [benboard-startup-test]
-  workflow_dispatch:
+    branches: [benboard-startup-soak]
 
 permissions:
   contents: read
 
 jobs:
-  startup:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        app: [debug, release]
-        shard: [1, 2, 3, 4]
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      mode: ${{ steps.plan.outputs.mode }}
+      target: ${{ steps.plan.outputs.target }}
     steps:
-      - name: Checkout
+      - name: Checkout test harness
         uses: actions/checkout@v4
         with:
+          path: harness
+
+      - name: Read plan
+        id: plan
+        run: |
+          set -euo pipefail
+          cat harness/.github/soak.env >> "$GITHUB_ENV"
+          set -a
+          . harness/.github/soak.env
+          set +a
+          python3 - "$MODE" "$SHARDS" "$TARGET" >> "$GITHUB_OUTPUT" <<'PY'
+          import json
+          import sys
+
+          mode, shards, target = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+          canaries = ["hang", "blank"] if mode == "canary" else ["off"]
+          include = [
+              {"app": app, "shard": shard, "canary": canary}
+              for app in ("debug", "release")
+              for canary in canaries
+              for shard in range(1, shards + 1)
+          ]
+          print("matrix=" + json.dumps({"include": include}))
+          print("mode=" + mode)
+          print("target=" + target)
+          PY
+
+      - name: Checkout app under test
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.APP_REF }}
+          path: app
           submodules: recursive
           fetch-depth: 1
 
+      - name: Plant canary faults
+        if: env.MODE == 'canary'
+        run: python3 harness/.github/scripts/plant-canary.py app
+
       - name: Fetch swipe models
-        run: git -C java/assets/futo-swipe lfs pull --include="*.pte"
+        run: git -C app/java/assets/futo-swipe lfs pull --include="*.pte"
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -37,13 +71,13 @@ jobs:
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
-          "$SDKMANAGER" "platforms;android-37.1" "build-tools;37.0.0" "ndk;28.2.13676358" "cmake;3.22.1" "platform-tools" "emulator" "system-images;android-30;google_apis;x86_64"
+          "$SDKMANAGER" "platforms;android-37.1" "build-tools;37.0.0" "ndk;28.2.13676358" "cmake;3.22.1" "platform-tools"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build debug x86_64 APK (shared debug key)
-        if: matrix.app == 'debug'
+        working-directory: app
         env:
           VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: "1.0-benboard-${{ github.run_number }}"
@@ -51,12 +85,10 @@ jobs:
           BENBOARD_ABI: x86_64
         run: |
           ./gradlew assembleSwiftkeyDebug --stacktrace
-          mkdir -p dist
-          APK=$(ls build/outputs/apk/swiftkey/debug/*.apk | head -n 1)
-          cp "$APK" dist/benboard-debug-x86_64.apk
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          cp "$(ls build/outputs/apk/swiftkey/debug/*.apk | head -n 1)" "$GITHUB_WORKSPACE/dist/benboard-debug-x86_64.apk"
 
       - name: Generate temporary release key for CI
-        if: matrix.app == 'release'
         run: |
           set -euo pipefail
           PASS=$(openssl rand -hex 24)
@@ -71,7 +103,7 @@ jobs:
           echo "BENBOARD_KEYSTORE_PROPERTIES=$RUNNER_TEMP/keystore.properties" >> "$GITHUB_ENV"
 
       - name: Build release x86_64 APK (temporary key) and keep mapping.txt
-        if: matrix.app == 'release'
+        working-directory: app
         env:
           VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: "1.0-benboard-${{ github.run_number }}"
@@ -79,34 +111,100 @@ jobs:
           BENBOARD_ABI: x86_64
         run: |
           ./gradlew assembleSwiftkeyRelease --stacktrace
-          mkdir -p dist
-          APK=$(ls build/outputs/apk/swiftkey/release/*.apk | head -n 1)
-          cp "$APK" dist/benboard-release-x86_64.apk
-          MAPPING=$(find build/outputs/mapping -name mapping.txt | head -n 1)
-          if [ -z "$MAPPING" ]; then
-            echo "mapping.txt not found" >&2
-            exit 1
-          fi
-          cp "$MAPPING" dist/mapping-release.txt
+          cp "$(ls build/outputs/apk/swiftkey/release/*.apk | head -n 1)" "$GITHUB_WORKSPACE/dist/benboard-release-x86_64.apk"
+          cp "$(find build/outputs/mapping -name mapping.txt | head -n 1)" "$GITHUB_WORKSPACE/dist/mapping-release.txt"
 
-      - name: Run startup stress test
-        env:
-          BENBOARD_APP: ${{ matrix.app }}
-          BENBOARD_SHARD: ${{ matrix.shard }}
-          BENBOARD_RUNS: 26
-          BENBOARD_DEBUG_APK: dist/benboard-debug-x86_64.apk
-          BENBOARD_RELEASE_APK: dist/benboard-release-x86_64.apk
-          BENBOARD_MAPPING: dist/mapping-release.txt
-        run: bash .github/scripts/test-benboard-startup.sh
+      - name: Record the coroutines version in both apps
+        working-directory: app
+        run: |
+          set -euo pipefail
+          git log -1 --format='app under test: %H %s'
+          for variant in Debug Release; do
+            ./gradlew -q :dependencyInsight --configuration "swiftkey${variant}RuntimeClasspath" --dependency kotlinx-coroutines-core > "insight-$variant.txt"
+            resolved=$(grep -E '^org\.jetbrains\.kotlinx:kotlinx-coroutines-(core|android)[a-z-]*:' "insight-$variant.txt" \
+              | awk '{ v = $0; if (!sub(/.*-> /, "", v)) sub(/^[^:]*:[^:]*:/, "", v); split(v, part, " "); print part[1] }' | sort -u | tr '\n' ' ')
+            echo "$variant: kotlinx.coroutines resolved to $resolved"
+            if [ -n "$EXPECT_COROUTINES" ] && [ "$resolved" != "$EXPECT_COROUTINES " ]; then
+              echo "expected kotlinx.coroutines $EXPECT_COROUTINES in $variant" >&2
+              cat "insight-$variant.txt" >&2
+              exit 1
+            fi
+          done
+          for apk in "$GITHUB_WORKSPACE"/dist/*.apk; do
+            version=$(unzip -p "$apk" META-INF/kotlinx_coroutines_core.version 2>/dev/null || true)
+            echo "$(basename "$apk"): coroutines version file '${version:-absent}', sha256 $(sha256sum "$apk" | cut -c1-64)"
+          done
 
-      - name: Upload startup test output
-        if: always()
+      - name: Upload apps
         uses: actions/upload-artifact@v4
         with:
-          name: startup-test-${{ matrix.app }}-${{ matrix.shard }}
-          path: startup-test/
-          if-no-files-found: warn
+          name: apps
+          path: dist/
+          retention-days: 7
 
       - name: Remove temporary signing files
         if: always()
         run: rm -f "$RUNNER_TEMP/ci-release.jks" "$RUNNER_TEMP/keystore.properties"
+
+  soak:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix: ${{ fromJSON(needs.build.outputs.matrix) }}
+    name: soak (${{ matrix.app }}, ${{ matrix.shard }}, ${{ matrix.canary }})
+    steps:
+      - name: Checkout test harness
+        uses: actions/checkout@v4
+
+      - name: Download apps
+        uses: actions/download-artifact@v4
+        with:
+          name: apps
+          path: dist
+
+      - name: Install Android SDK packages
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platform-tools" "emulator" "system-images;android-30;google_apis;x86_64"
+
+      - name: Run startup soak
+        env:
+          BENBOARD_APP: ${{ matrix.app }}
+          BENBOARD_SHARD: ${{ matrix.shard }}
+          BENBOARD_TARGET: ${{ needs.build.outputs.target }}
+          BENBOARD_CANARY: ${{ matrix.canary }}
+          BENBOARD_APK: dist/benboard-${{ matrix.app }}-x86_64.apk
+          BENBOARD_MAPPING: dist/mapping-release.txt
+        run: |
+          code=0
+          bash .github/scripts/test-benboard-startup.sh || code=$?
+          if [ "$BENBOARD_CANARY" = "off" ]; then
+            exit "$code"
+          fi
+          python3 - "$code" startup-test/results.tsv <<'PY'
+          import csv
+          import glob
+          import sys
+
+          code = int(sys.argv[1])
+          rows = list(csv.DictReader(open(sys.argv[2], newline=""), delimiter="\t"))
+          got = [(r["attempt"], r["result"]) for r in rows]
+          print("canary rows:", got)
+          assert code == 10, f"script exit code {code}, expected 10 (stuck)"
+          assert got == [("1", "ok"), ("2", "ok"), ("3", "stuck")], "the planted fault was not the one stuck start"
+          traces = [p for p in glob.glob("startup-test/stuck-*/anr/**/*", recursive=True) if "trace" in p or "anr_" in p]
+          assert any('"main"' in open(p, errors="replace").read() for p in traces), "no saved main thread stack"
+          print("canary caught, stack saved:", traces)
+          PY
+
+      - name: Upload soak output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: soak-${{ matrix.app }}-${{ matrix.shard }}-${{ matrix.canary }}
+          path: startup-test/
+          if-no-files-found: warn
