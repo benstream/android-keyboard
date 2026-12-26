@@ -1,0 +1,123 @@
+name: Coroutines dependency report
+
+on:
+  push:
+    branches: [benboard-startup-fix-deps]
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout the release branch before the change
+        uses: actions/checkout@v4
+        with:
+          ref: 8a6e96c77915bf0f118ed8f81d725ba4f83ef3c1
+          submodules: recursive
+          fetch-depth: 1
+          path: before
+
+      - name: Checkout the fix
+        uses: actions/checkout@v4
+        with:
+          ref: 2cd22a1bc587b95f4a7e51f7ed30f1df9cf4b4ca
+          submodules: recursive
+          fetch-depth: 1
+          path: after
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Android SDK packages
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-37.1" "build-tools;37.0.0" "ndk;28.2.13676358" "cmake;3.22.1" > /dev/null
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+
+      - name: Print dependency trees
+        env:
+          VERSION_CODE: "1"
+          VERSION_NAME: "deps"
+          BRANCH_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/deps"
+          for side in before after; do
+            cd "$GITHUB_WORKSPACE/$side"
+            out="$GITHUB_WORKSPACE/deps"
+            ./gradlew -q buildEnvironment > "$out/$side-buildEnvironment.txt"
+            for c in swiftkeyDebugRuntimeClasspath swiftkeyReleaseRuntimeClasspath swiftkeyDebugCompileClasspath swiftkeyReleaseCompileClasspath swiftkeyDebugUnitTestRuntimeClasspath; do
+              ./gradlew -q :dependencies --configuration "$c" > "$out/$side-app-$c.txt"
+            done
+            for c in debugRuntimeClasspath releaseRuntimeClasspath debugCompileClasspath releaseCompileClasspath; do
+              ./gradlew -q :voiceinput-shared:dependencies --configuration "$c" > "$out/$side-voiceinput-$c.txt"
+            done
+            for c in swiftkeyDebugRuntimeClasspath swiftkeyReleaseRuntimeClasspath; do
+              echo "::group::$side $c"
+              cat "$out/$side-app-$c.txt"
+              echo "::endgroup::"
+              ./gradlew -q :dependencyInsight --configuration "$c" --dependency kotlinx-coroutines-core > "$out/$side-insight-$c.txt"
+            done
+          done
+
+      - name: Check resolved coroutines versions
+        run: |
+          cat > "$RUNNER_TEMP/check.py" <<'PY'
+          import collections, glob, os, re, sys
+
+          line = re.compile(r"org\.jetbrains\.kotlinx:(kotlinx-coroutines-[a-z0-9-]+)(?::(\{[^}]*\}|[^\s:{]+))?(?: -> ([^\s]+))?")
+          bad = []
+          for path in sorted(glob.glob("deps/*Classpath.txt")):
+              if "insight" in path:
+                  continue
+              found = collections.defaultdict(set)
+              requested = collections.defaultdict(set)
+              for text in open(path):
+                  m = line.search(text)
+                  if not m:
+                      continue
+                  module, declared, arrow = m.groups()
+                  if declared:
+                      requested[module].add(declared)
+                  resolved = arrow or declared
+                  if resolved:
+                      found[module].add(resolved.strip("{}").split()[-1])
+              name = os.path.basename(path)[:-4]
+              print(name)
+              for module in sorted(found):
+                  print(f"  {module}: resolved {sorted(found[module])}, requested {sorted(requested[module])}")
+              if name.startswith("after-"):
+                  if not found:
+                      bad.append(f"{name}: no coroutines modules found")
+                  for module, versions in found.items():
+                      if versions != {"1.12.0-rc01"}:
+                          bad.append(f"{name}: {module} {sorted(versions)}")
+          print("\nKotlin Gradle plugin and compiler lines:")
+          for side in ("before", "after"):
+              hits = sorted(set(t.strip(" |+\-\n") for t in open(f"deps/{side}-buildEnvironment.txt") if "kotlin-gradle-plugin:" in t or "compose-compiler-gradle-plugin:" in t))
+              print(side, hits)
+          if bad:
+              sys.exit("Old coroutines left:\n" + "\n".join(bad))
+          print("\nEvery resolved kotlinx.coroutines module in the fixed tree is 1.12.0-rc01")
+          PY
+          python3 "$RUNNER_TEMP/check.py" | tee deps/summary.txt
+          exit "${PIPESTATUS[0]}"
+
+      - name: Upload dependency report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coroutines-deps
+          path: deps/
+          if-no-files-found: error
