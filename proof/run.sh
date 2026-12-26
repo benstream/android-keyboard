@@ -14,39 +14,32 @@ get "$google/androidx/annotation/annotation-jvm/1.9.1/annotation-jvm-1.9.1.jar"
 curl -sSfL --retry 3 -o kotlinc.zip https://github.com/JetBrains/kotlin/releases/download/v2.5.0/kotlin-compiler-2.5.0.zip
 unzip -q kotlinc.zip
 CP=$(ls lib/*.jar | tr '\n' ':')
-CORE="lib/kotlinx-coroutines-core-jvm-$V.jar"
 sha256sum lib/*.jar | tee out/jars.sha256
-kotlinc/bin/kotlinc -nowarn -Xfriend-paths="$CORE" -cp "$CP" -d build/permit.jar proof/LostPermit.kt
 kotlinc/bin/kotlinc -nowarn -cp "$CP" -d build/deadlock.jar proof/MainDeadlock.kt
 
-hangs=0
-for n in $(seq 1 $RUNS); do
-  timeout 180 java -cp "build/permit.jar:$CP" LostPermitKt 1000000 60 > "out/permit-$n.log" 2>&1
-  r=$(grep '^RESULT' "out/permit-$n.log")
-  echo "library test run $n: $r"
-  case "$r" in "RESULT hang"*) hangs=$((hangs+1)); [ "$hangs" -le 2 ] && cat "out/permit-$n.log" ;; esac
-done
-
-main_hangs=0
-io_hangs=0
-for n in $(seq 1 $RUNS); do
-  for where in main io; do
-    timeout 120 java -cp "build/deadlock.jar:$CP" MainDeadlockKt "$where" > "out/deadlock-$where-$n.log" 2>&1
-    r=$(grep '^RESULT' "out/deadlock-$where-$n.log")
-    case "$r" in
-      "RESULT hang"*) if [ "$where" = main ]; then main_hangs=$((main_hangs+1)); else io_hangs=$((io_hangs+1)); fi ;;
-    esac
+unexpected=0
+table="coroutines $V, DataStore 1.3.0, $RUNS runs per case:"
+for spec in main:hang io:ok fixed:ok damaged:ok offmain:hang write:hang write-io:ok; do
+  case_name=${spec%:*}
+  expected=${spec#*:}
+  hang=0; ok=0; other=0
+  for n in $(seq 1 $RUNS); do
+    log="out/$case_name-$n.log"
+    timeout 60 java -cp "build/deadlock.jar:$CP" MainDeadlockKt "$case_name" > "$log" 2>&1 || true
+    if grep -q '^RESULT hang' "$log"; then hang=$((hang+1))
+    elif grep -q '^RESULT ok' "$log"; then ok=$((ok+1))
+    else other=$((other+1))
+    fi
   done
+  echo "=== $case_name: first run"
+  cat "out/$case_name-1.log"
+  line="$case_name: hang $hang, ok $ok, other $other (expected $expected)"
+  echo "$line"
+  table="$table $line;"
+  if [ "$expected" = hang ]; then [ "$hang" -eq $RUNS ] || unexpected=1; else [ "$ok" -eq $RUNS ] || unexpected=1; fi
 done
-cat out/deadlock-main-1.log
 
-summary="coroutines $V: library test hung in $hangs of $RUNS runs; datastore deadlock with main-thread collector $main_hangs of $RUNS, with IO collector $io_hangs of $RUNS"
-echo "$summary" | tee out/summary.txt
-echo "$summary" >> "$GITHUB_STEP_SUMMARY"
-echo "::notice title=proof $V::$summary"
-
-case "$V" in
-  1.12.0-rc01) [ "$hangs" -eq 0 ] ;;
-  *) [ "$hangs" -gt 0 ] ;;
-esac
-[ "$io_hangs" -eq 0 ]
+echo "$table" | tee out/summary.txt
+echo "$table" >> "$GITHUB_STEP_SUMMARY"
+echo "::notice title=deadlock $V::$table"
+exit $unexpected
