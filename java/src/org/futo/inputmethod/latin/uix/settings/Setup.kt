@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -49,13 +51,10 @@ fun SetupContainer(inner: @Composable () -> Unit) {
                 .fillMaxWidth()
                 .weight(0.75f)
         ) {
-            Icon(
-                painter = painterResource(id = R.drawable.ic_launcher_foreground),
-                contentDescription = null,
+            BenboardLogoStacked(
                 modifier = Modifier
                     .matchParentSize()
-                    .align(Alignment.Center),
-                tint = MaterialTheme.colorScheme.onBackground
+                    .padding(24.dp)
             )
         }
 
@@ -122,6 +121,12 @@ fun SetupEnableIME() {
                     .fillMaxWidth()
                     .padding(16.dp)
             ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_benboard_flat),
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.setup_open_input_settings))
             }
         }
@@ -163,6 +168,12 @@ fun SetupChangeDefaultIME(doublePackage: Boolean = true) {
                     .fillMaxWidth()
                     .padding(16.dp)
             ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_benboard_flat),
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.setup_switch_input_methods))
             }
         }

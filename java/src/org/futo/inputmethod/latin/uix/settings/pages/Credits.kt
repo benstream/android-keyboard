@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import org.futo.inputmethod.latin.R
+import org.futo.inputmethod.latin.uix.settings.BenboardLogoLine
 import org.futo.inputmethod.latin.uix.settings.BottomSpacer
 import org.futo.inputmethod.latin.uix.settings.NavigationItem
 import org.futo.inputmethod.latin.uix.settings.NavigationItemStyle
@@ -240,6 +241,14 @@ fun CreditsScreen(navController: NavHostController = rememberNavController()) {
     val context = LocalContext.current
     ScrollableList {
         ScreenTitle(stringResource(R.string.credits_menu_title), showBack = true, navController)
+
+        BenboardLogoLine(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 16.dp)
+                .height(40.dp),
+            height = 40.dp
+        )
 
         ParagraphText(
             "benboard is an unofficial modified version of FUTO Keyboard, styled after Microsoft SwiftKey. " +

@@ -787,6 +787,47 @@ if [ "$RELEASE_VARIANT" = "0" ]; then
   "$ADB" shell input swipe 720 3000 720 800 300
   sleep 2
   "$ADB" exec-out screencap -p > "$OUT/21-launcher.png"
+  "$ADB" shell am start -W -a android.settings.INPUT_METHOD_SETTINGS > "$OUT/start-ime-settings.log" 2>&1 || true
+  sleep 2
+  "$ADB" exec-out screencap -p > "$OUT/23-keyboard-entry.png"
+  "$ADB" shell input keyevent KEYCODE_HOME
+  sleep 1
+  ICON_DATA="data:image/png;base64,$(base64 < "$(dirname "$0")/benboard_notification_icon.png" | tr -d '\n')"
+  "$ADB" shell "cmd notification post -i '$ICON_DATA' -t 'benboard' benboard-logo-test 'Notification icon check'" > "$OUT/notification-post.log" 2>&1 || true
+  sleep 1
+  "$ADB" shell cmd statusbar expand-notifications
+  sleep 2
+  "$ADB" exec-out screencap -p > "$OUT/22-notification.png"
+  "$ADB" shell cmd statusbar collapse
+  "$ADB" shell am start -W -n "$PACKAGE/org.futo.inputmethod.latin.uix.settings.SettingsActivity" > "$OUT/start-settings-light.log" 2>&1 || true
+  sleep 2
+  if scroll_tap "Theme" 10; then
+    sleep 1
+    if scroll_tap "Light Mode" 10; then
+      sleep 1
+      "$ADB" shell input keyevent KEYCODE_BACK
+      sleep 1
+      scroll_top
+      "$ADB" exec-out screencap -p > "$OUT/24-settings-light.png"
+      if scroll_tap "Credits" 10; then
+        sleep 1
+        "$ADB" exec-out screencap -p > "$OUT/25-credits-light.png"
+        "$ADB" shell input keyevent KEYCODE_BACK
+        sleep 1
+      fi
+      scroll_top
+      if scroll_tap "Theme" 10; then
+        sleep 1
+        if scroll_tap "SwiftKey Dark" 10; then
+          sleep 1
+          "$ADB" shell input keyevent KEYCODE_BACK
+          sleep 1
+          scroll_top
+          "$ADB" exec-out screencap -p > "$OUT/26-settings-dark.png"
+        fi
+      fi
+    fi
+  fi
 fi
 
 mark_step "END"
