@@ -807,6 +807,7 @@ if [ "$RELEASE_VARIANT" = "0" ]; then
       sleep 1
       "$ADB" shell input keyevent KEYCODE_BACK
       sleep 1
+      scroll_top
       "$ADB" exec-out screencap -p > "$OUT/24-settings-light.png"
       if scroll_tap "Credits" 10; then
         sleep 1
@@ -821,6 +822,7 @@ if [ "$RELEASE_VARIANT" = "0" ]; then
           sleep 1
           "$ADB" shell input keyevent KEYCODE_BACK
           sleep 1
+          scroll_top
           "$ADB" exec-out screencap -p > "$OUT/26-settings-dark.png"
         fi
       fi
