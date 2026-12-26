@@ -19,6 +19,7 @@ SETTINGS = f"{PACKAGE}/org.futo.inputmethod.latin.uix.settings.SettingsActivity"
 BOX = "benboard.keyboardbox"
 WIDTH, HEIGHT = 1440, 3120
 KEY_H = (854, 2691)
+KEY_SHIFT = (93, 2860)
 ROWS = (2522, 2691, 2860, 3028)
 MIN_EDGES = int(os.environ.get("MIN_EDGES", "60"))
 STUCK_S = 15.0
@@ -99,6 +100,22 @@ def boot():
     return emulator
 
 
+MARK = ""
+
+
+def mark(name):
+    """`logcat -c` can leave the last few seconds behind, so every start reads only what follows its own marker."""
+    global MARK
+    MARK = f"mark-{name}-{time.time_ns()}"
+    shell(f"log -t KBMARK {MARK}")
+
+
+def since_mark(buffers, *tags):
+    filters = ["-s", "KBMARK:I", *tags] if tags else []
+    log = adb("logcat", "-d", "-b", buffers, "-v", "threadtime", *filters)
+    return log.split(MARK, 1)[1] if MARK in log else ""
+
+
 def select_ime():
     deadline = time.time() + 30
     while time.time() < deadline:
@@ -126,7 +143,7 @@ def asked_to_show():
 
 def first_process():
     """What made Android start benboard's process, to show whether settings or the keyboard came first."""
-    log = adb("logcat", "-d", "-s", "ActivityManager:I")
+    log = since_mark("main,system", "ActivityManager:I")
     found = re.search(rf"Start proc (\d+):{re.escape(PACKAGE)}/\S+ for (.+)", log)
     if not found:
         return "benboard process was already running"
@@ -135,11 +152,11 @@ def first_process():
 
 
 def settings_created():
-    return "yes" if re.search(r"on_create_called.*SettingsActivity", adb("logcat", "-d", "-b", "events")) else "no"
+    return "yes" if re.search(r"on_create_called.*SettingsActivity", since_mark("main,events")) else "no"
 
 
 def why_killed():
-    log = adb("logcat", "-d", "-s", "ActivityManager:*")
+    log = since_mark("main,system", "ActivityManager:*")
     anr = re.search(rf"ANR in {re.escape(PACKAGE)}.*?Reason: ([^\n]+)", log, re.S)
     killed = re.search(rf"Killing \d+:{re.escape(PACKAGE)}/[^:]+: ([^\n]+)", log)
     parts = []
@@ -176,7 +193,7 @@ def screen_edges():
 
 
 def box_log():
-    return adb("logcat", "-d", "-s", "KBBOX:I")
+    return since_mark("main", "KBBOX:I")
 
 
 def input_shown():
@@ -233,8 +250,11 @@ def keys_drawn():
     return edges is not None and min(edges) >= MIN_EDGES, edges
 
 
-def types_h():
-    shell(f"input tap {KEY_H[0]} {KEY_H[1]}")
+def types_h(key=KEY_H):
+    global MARK
+    start_mark = MARK
+    mark("key")
+    shell(f"input tap {key[0]} {key[1]}")
     deadline = time.time() + STUCK_S
     typed = None
     while time.time() < deadline and not typed:
@@ -242,6 +262,7 @@ def types_h():
         if not typed:
             time.sleep(0.3)
     text = typed.group(1).strip() if typed else ""
+    MARK = start_mark
     return text.lower().endswith("h"), text
 
 
@@ -277,13 +298,14 @@ def open_box():
     return None
 
 
-def start(label, number, kind, keep_picture, delay=None):
+def start(label, number, kind, keep_picture, delay=None, key=KEY_H):
     """Taps the text box. With a delay, settings is opened first and benboard selected that long after."""
     row = {"apk": label, "shard": SHARD, "number": number, "kind": kind,
            "delay_s": "-" if delay is None else delay, "status": "ok", "taps": 0, "drawn_ms": "-",
            "edges": "-", "settings_created": "-", "recovery": "-", "note": "-"}
     name = f"{label}-{SHARD}-{number}-{kind}"
     adb("logcat", "-b", "all", "-c")
+    mark(name)
     other = select_other()
     if delay is None:
         selected = select_ime()
@@ -335,10 +357,11 @@ def start(label, number, kind, keep_picture, delay=None):
         row["drawn_ms"] = int((time.time() - tapped) * 1000)
         if keep_picture:
             screenshot(OUT / f"drawn-{name}.png")
-        typed, text = types_h()
+        typed, text = types_h(key)
         if not typed:
             row["status"] = "no-type"
             row["note"] = f"box has {text!r}"
+            screenshot(OUT / f"no-type-{name}.png")
     else:
         stack = grab_stack(folder / "at-15s")
         shown = input_shown()
@@ -352,7 +375,7 @@ def start(label, number, kind, keep_picture, delay=None):
     if delay is not None:
         row["settings_created"] = settings_created()
         row["note"] = f"{first_process()}; {row['note']}"
-    if PACKAGE in adb("logcat", "-d", "-b", "crash"):
+    if re.search(rf"Process: {re.escape(PACKAGE)}|>>> {re.escape(PACKAGE)}", since_mark("main,crash")):
         row["note"] += "; crash in log"
         if row["status"] == "ok":
             row["status"] = "crash"
@@ -370,11 +393,11 @@ def stopped():
     shell(f"am force-stop {BOX}")
 
 
-def counted_start(record, label, number, kind, keep_picture, delay=None, prepare=fresh):
+def counted_start(record, label, number, kind, keep_picture, delay=None, prepare=fresh, key=KEY_H):
     """Repeats a start that Android never asked for, so that the planned number is counted."""
     for _ in range(3):
         prepare()
-        row = start(label, number, kind, keep_picture, delay)
+        row = start(label, number, kind, keep_picture, delay, key)
         record(row)
         if row["status"] not in ("not-asked", "harness"):
             return
@@ -384,6 +407,7 @@ def counted_start(record, label, number, kind, keep_picture, delay=None, prepare
 def used_data():
     """New data used by the keyboard for about ten seconds, then a force-stop."""
     fresh()
+    mark("prime")
     select_other()
     select_ime()
     opened = time.time()
@@ -412,10 +436,21 @@ def overlap_starts(label, record):
         counted_start(record, label, n * 3 + SHARD, "settings-first-new-data", n == 0, delay)
 
 
+def control_starts(label, record):
+    """The app without the fix, slowed, settings first: the same starts must freeze."""
+    for number in range(1, 6):
+        counted_start(record, label, number, "settings-first-new-data", False, 1.0)
+
+
 def canary_starts(label, record):
-    for number in range(1, 3):
-        counted_start(record, label, number, "new-data", False)
-        counted_start(record, label, number, "after-force-stop", False, prepare=stopped)
+    if label == "canary-mute":
+        # Straight after a start that typed "h", a key that types nothing must be reported.
+        for number in range(1, 3):
+            counted_start(record, label, number, "types-h", False)
+            counted_start(record, label, number, "taps-shift", False, prepare=stopped, key=KEY_SHIFT)
+        return
+    counted_start(record, label, 1, "new-data", False)
+    counted_start(record, label, 1, "after-force-stop", False, prepare=stopped)
 
 
 def main():
@@ -442,7 +477,7 @@ def main():
             installed = adb("install", "-r", apk, timeout=600)
             if "Success" not in installed:
                 raise SystemExit(f"could not install {apk}: {installed}")
-            {"forced": forced_starts, "overlap": overlap_starts, "canary": canary_starts}[MODE](label, record)
+            {"forced": forced_starts, "overlap": overlap_starts, "canary": canary_starts, "control": control_starts}[MODE](label, record)
     finally:
         (OUT / "logcat-end.txt").write_text(adb("logcat", "-d", "-v", "threadtime"))
         adb("emu", "kill")
@@ -471,8 +506,11 @@ def main():
     counted = [r for r in rows if r["status"] not in ("not-asked", "harness")]
     if EXPECT == "ok":
         sys.exit(0 if all(r["status"] == "ok" for r in counted) else "a start failed")
+    if EXPECT == "freeze" and not all(r["status"] in ("blank", "not-shown") for r in counted):
+        sys.exit("the control did not freeze every time")
     if EXPECT == "stuck":
-        wrong = [r for r in counted if r["status"] not in ("blank", "not-shown")]
+        wanted = {"types-h": ("ok",), "taps-shift": ("no-type",)}
+        wrong = [r for r in counted if r["status"] not in wanted.get(r["kind"], ("blank", "not-shown"))]
         if wrong:
             sys.exit(f"the test missed a broken keyboard: {wrong}")
         if not any(r["status"] == "blank" for r in counted if r["apk"] == "canary-blank"):

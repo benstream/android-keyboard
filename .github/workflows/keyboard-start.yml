@@ -83,12 +83,10 @@ jobs:
           }
           git -C app rev-parse HEAD | tee apks/app-sha.txt
           build app
-          if [ "$VARIANT" = "fix2" ]; then
-            python3 harness/.github/keyboard-start/plant-slow-read.py app
-            git -C app diff --stat
-            build slow
-            git -C app checkout -- java/src
-          fi
+          python3 harness/.github/keyboard-start/plant-slow-read.py app
+          git -C app diff --stat
+          build slow
+          git -C app checkout -- java/src
           if [ "$VARIANT" = "old" ]; then
             for kind in hang blank; do
               python3 harness/.github/keyboard-start/canary.py app "$kind"
@@ -130,7 +128,7 @@ jobs:
         env:
           MODE: canary
           EXPECT: stuck
-          APKS: canary-hang:apks/canary-hang.apk,canary-blank:apks/canary-blank.apk
+          APKS: canary-mute:apks/app.apk,canary-hang:apks/canary-hang.apk,canary-blank:apks/canary-blank.apk
           BOX_APK: apks/box.apk
         run: python3 .github/keyboard-start/run.py
       - name: Upload results
@@ -168,6 +166,37 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: forced-fix2
+          path: keyboard-start/
+
+  control:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks-old
+          path: apks
+      - name: Install emulator packages
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platform-tools" "emulator" "system-images;android-30;google_apis;x86_64"
+      - name: Start the keyboard
+        env:
+          MODE: control
+          EXPECT: freeze
+          APKS: slow-old:apks/slow.apk
+          BOX_APK: apks/box.apk
+        run: python3 .github/keyboard-start/run.py
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: control-old
           path: keyboard-start/
 
   overlap:
