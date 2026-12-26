@@ -1,0 +1,47 @@
+name: Lab
+on: push
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { kind: robot, model: "39", n: 900, slow: 1 }
+          - { kind: short, model: "39", n: 700, slow: 1, seed: a }
+          - { kind: short, model: "39", n: 700, slow: 2, seed: b }
+          - { kind: long, model: "39", n: 90, slow: 1 }
+          - { kind: robot, model: "244", n: 220, slow: 4 }
+          - { kind: short, model: "244", n: 180, slow: 4, seed: c }
+          - { kind: long, model: "244", n: 28, slow: 4 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Prepare
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq ffmpeg espeak-ng > /dev/null
+          python3 -m venv /tmp/v && /tmp/v/bin/pip -q install numpy
+          G="curl -fsSL --retry 8 --retry-all-errors --retry-delay 10"
+          (cd native/jni/src
+          F="-O3 -DNDEBUG -DHOST_TOOL -march=armv8.2-a+dotprod+fp16 -I. -Iggml -D_GNU_SOURCE -w"
+          mkdir /tmp/o
+          for f in ggml ggml-alloc ggml-backend ggml-quants; do gcc $F -c ggml/$f.c -o /tmp/o/$f.o; done
+          g++ $F -std=c++17 -c ggml/whisper.cpp -o /tmp/o/whisper.o
+          g++ $F -std=c++17 -c ../../../lab/serve.cpp -o /tmp/o/serve.o
+          g++ /tmp/o/*.o -o /tmp/serve -lpthread -lm)
+          $G -o /tmp/model.bin https://keyboard.futo.org/voice-input-english-${{ matrix.model }}.bin
+          mkdir /tmp/libri && $G -o /tmp/l.tgz https://www.openslr.org/resources/31/dev-clean-2.tar.gz && tar xzf /tmp/l.tgz -C /tmp/libri
+          $G -o /tmp/k.zip https://github.com/JetBrains/kotlin/releases/download/v2.2.0/kotlin-compiler-2.2.0.zip && unzip -q /tmp/k.zip -d /tmp
+          $G -o /tmp/co.jar https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/1.10.2/kotlinx-coroutines-core-jvm-1.10.2.jar
+          for v in old new; do /tmp/kotlinc/bin/kotlinc -nowarn -cp /tmp/co.jar lab/Replay.kt lab/Stub.kt $(find lab/$v -name '*.kt') -d /tmp/$v.jar; done
+          mkdir /tmp/cache; /tmp/v/bin/python lab/sessions.py ${{ matrix.kind }} ${{ matrix.n }} ${{ matrix.seed || 'x' }}
+      - name: Replay
+        run: |
+          for v in new old; do timeout 50m java -cp /tmp/$v.jar:/tmp/co.jar:/tmp/kotlinc/lib/kotlin-stdlib.jar ReplayKt /tmp/model.bin /tmp/serve /tmp/cache /tmp/list /tmp/$v.jsonl ${{ matrix.slow }} || echo "stopped early"; wc -l /tmp/$v.jsonl; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "replay-${{ matrix.kind }}-${{ matrix.model }}-${{ matrix.seed || 'x' }}", path: /tmp/*.jsonl }
