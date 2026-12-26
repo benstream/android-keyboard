@@ -11,7 +11,12 @@ permissions:
 jobs:
   startup:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [debug, release]
+        shard: [1, 2, 3, 4]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -38,6 +43,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build debug x86_64 APK (shared debug key)
+        if: matrix.app == 'debug'
         env:
           VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: "1.0-benboard-${{ github.run_number }}"
@@ -50,6 +56,7 @@ jobs:
           cp "$APK" dist/benboard-debug-x86_64.apk
 
       - name: Generate temporary release key for CI
+        if: matrix.app == 'release'
         run: |
           set -euo pipefail
           PASS=$(openssl rand -hex 24)
@@ -63,7 +70,8 @@ jobs:
           chmod 600 "$RUNNER_TEMP/ci-release.jks" "$RUNNER_TEMP/keystore.properties"
           echo "BENBOARD_KEYSTORE_PROPERTIES=$RUNNER_TEMP/keystore.properties" >> "$GITHUB_ENV"
 
-      - name: Build release x86_64 APK (temporary key)
+      - name: Build release x86_64 APK (temporary key) and keep mapping.txt
+        if: matrix.app == 'release'
         env:
           VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: "1.0-benboard-${{ github.run_number }}"
@@ -74,18 +82,28 @@ jobs:
           mkdir -p dist
           APK=$(ls build/outputs/apk/swiftkey/release/*.apk | head -n 1)
           cp "$APK" dist/benboard-release-x86_64.apk
+          MAPPING=$(find build/outputs/mapping -name mapping.txt | head -n 1)
+          if [ -z "$MAPPING" ]; then
+            echo "mapping.txt not found" >&2
+            exit 1
+          fi
+          cp "$MAPPING" dist/mapping-release.txt
 
       - name: Run startup stress test
         env:
+          BENBOARD_APP: ${{ matrix.app }}
+          BENBOARD_SHARD: ${{ matrix.shard }}
+          BENBOARD_RUNS: 26
           BENBOARD_DEBUG_APK: dist/benboard-debug-x86_64.apk
           BENBOARD_RELEASE_APK: dist/benboard-release-x86_64.apk
+          BENBOARD_MAPPING: dist/mapping-release.txt
         run: bash .github/scripts/test-benboard-startup.sh
 
       - name: Upload startup test output
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: startup-test
+          name: startup-test-${{ matrix.app }}-${{ matrix.shard }}
           path: startup-test/
           if-no-files-found: warn
 
