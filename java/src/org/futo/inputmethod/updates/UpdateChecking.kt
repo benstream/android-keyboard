@@ -72,6 +72,8 @@ suspend fun checkForUpdate(): UpdateResult? {
 }
 
 suspend fun checkForUpdateAndSaveToPreferences(context: Context): Boolean {
+    if(!BuildConfig.UPDATE_CHECKING) return false
+
     val updateResult = checkForUpdate()
     if(updateResult != null) {
         withContext(Dispatchers.IO) {

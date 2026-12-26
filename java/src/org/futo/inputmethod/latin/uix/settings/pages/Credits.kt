@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import org.futo.inputmethod.latin.R
+import org.futo.inputmethod.latin.uix.settings.BenboardLogoLine
 import org.futo.inputmethod.latin.uix.settings.BottomSpacer
 import org.futo.inputmethod.latin.uix.settings.NavigationItem
 import org.futo.inputmethod.latin.uix.settings.NavigationItemStyle
@@ -219,10 +220,16 @@ val CreditsScreenLite = UserSettingsMenu(
                 it.context.openURI("https://github.com/futo-org/futo-keyboard-layouts")
             }),
         userSettingNavigationItem(
+            title = (R.string.credits_menu_benboard_github_button),
+            style = NavigationItemStyle.Misc,
+            navigate = {
+                it.context.openURI("https://github.com/benstream/benboard")
+            }),
+        userSettingNavigationItem(
             title = (R.string.credits_menu_contribute_code_button),
             style = NavigationItemStyle.Misc,
             navigate = {
-                it.context.openURI("https://github.com/futo-org/android-keyboard/")
+                it.context.openURI("https://github.com/benstream/benboard/issues")
             })
 
     )
@@ -235,11 +242,35 @@ fun CreditsScreen(navController: NavHostController = rememberNavController()) {
     ScrollableList {
         ScreenTitle(stringResource(R.string.credits_menu_title), showBack = true, navController)
 
+        BenboardLogoLine(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 16.dp)
+                .height(40.dp),
+            height = 40.dp
+        )
+
         ParagraphText(
             "benboard is an unofficial modified version of FUTO Keyboard, styled after Microsoft SwiftKey. " +
+            "FUTO made the keyboard, including its offline predictions, swipe typing and voice typing; " +
+            "benboard changes its look and adds a few features. " +
             "It is not affiliated with FUTO Holdings, Inc. or Microsoft Corporation. " +
             "Based on FUTO Keyboard commit d1a27c820. Distributed free of charge for non-commercial use under the " +
             "FUTO Source First License 1.1-kb; FUTO's payment functionality remains in place."
+        )
+
+        NavigationItem(
+            title = "FUTO Keyboard on GitHub",
+            style = NavigationItemStyle.ExternalLink,
+            navigate = {
+                context.openURI("https://github.com/futo-org/android-keyboard")
+            }
+        )
+
+        ParagraphText(
+            "Swipe typing is powered by FUTO Swipe technology. The FUTO Swipe model weights are " +
+            "Copyright FUTO Holdings, Inc. and are licensed under the FUTO Model Weights License 1.0 " +
+            "(https://huggingface.co/futo-org/futo-swipe/blob/main/LICENSE.md)."
         )
 
         SpacedColumn(

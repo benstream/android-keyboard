@@ -10,6 +10,7 @@ import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
+import android.media.AudioRecordingConfiguration
 import android.media.MediaRecorder
 import android.media.MicrophoneDirection
 import android.net.Uri
@@ -31,6 +32,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import org.futo.voiceinput.shared.ggml.InferenceCancelledException
 import org.futo.voiceinput.shared.ggml.InvalidModelException
+import org.futo.voiceinput.shared.live.QuietLimit
 import org.futo.voiceinput.shared.types.AudioRecognizerListener
 import org.futo.voiceinput.shared.types.InferenceState
 import org.futo.voiceinput.shared.types.Language
@@ -97,7 +99,14 @@ class AudioRecognizer(
     private val lifecycleScope: LifecycleCoroutineScope,
     modelManager: ModelManager,
     private val listener: AudioRecognizerListener,
-    private val settings: AudioRecognizerSettings
+    private val settings: AudioRecognizerSettings,
+    /**
+     * Takes the audio, on the recording thread, instead of the recognition in this class. Then
+     * [finish] only stops the microphone, and no model is loaded here. Recording goes on through
+     * pauses and has no maximum length, whatever the settings say. It stops by itself when
+     * [quietLimit] is reached.
+     */
+    private val onAudio: ((FloatArray) -> Unit)? = null
 ) {
     private var isRecording = false
     private var recorder: AudioRecord? = null
@@ -108,6 +117,7 @@ class AudioRecognizer(
     private val useVAD = settings.recordingConfiguration.useVADAutoStop
 
     private var floatSamples: FloatBuffer = FloatBuffer.allocate(16000 * 30)
+    private var numRecorded = 0L
     private var recorderJob: Job? = null
     private var modelJob: Job? = null
     private var loadModelJob: Job? = null
@@ -115,6 +125,32 @@ class AudioRecognizer(
     private var focusRequest: AudioFocusRequest? = null
 
     private var communicationDevice = "unknown"
+
+    /** Only used with [onAudio]. */
+    val quietLimit = QuietLimit()
+
+    private var silencedCallback: AudioManager.AudioRecordingCallback? = null
+
+    /** Stops when Android gives the microphone to another app, as we would only get silence. */
+    private fun stopWhenSilenced(recorder: AudioRecord) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        val callback = object : AudioManager.AudioRecordingCallback() {
+            override fun onRecordingConfigChanged(configs: List<AudioRecordingConfiguration>) {
+                val silenced = configs.any {
+                    it.clientAudioSessionId == recorder.audioSessionId && it.isClientSilenced
+                }
+                if (silenced && this@AudioRecognizer.recorder == recorder) finish()
+            }
+        }
+        recorder.registerAudioRecordingCallback(context.mainExecutor, callback)
+        silencedCallback = callback
+    }
+
+    private fun stopWatchingForSilence() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        silencedCallback?.let { recorder?.unregisterAudioRecordingCallback(it) }
+        silencedCallback = null
+    }
 
     private fun focusAudio() {
         unfocusAudio()
@@ -216,7 +252,8 @@ class AudioRecognizer(
     }
 
     fun reset() {
-        recorder?.stop()
+        stopWatchingForSilence()
+        if (recorder?.state == AudioRecord.STATE_INITIALIZED) recorder?.stop()
         recorderJob?.cancel()
 
         recorder?.release()
@@ -225,7 +262,8 @@ class AudioRecognizer(
         modelJob?.cancel()
         isRecording = false
 
-        modelRunner.cancelAll()
+        // With onAudio, a model that is running belongs to someone else.
+        if (onAudio == null) modelRunner.cancelAll()
 
         unfocusAudio()
 
@@ -333,9 +371,13 @@ class AudioRecognizer(
             if (nRead <= 0) break
             yield()
 
-            var isRunningOutOfSpace = (floatSamples.remaining() < nRead.coerceAtLeast(1600)) && !expandSpaceIfAllowed()
+            val isRunningOutOfSpace = !hasSpaceFor(nRead.coerceAtLeast(1600))
 
-            val hasNotTalkedRecently = hasTalked && (numConsecutiveNonSpeech > 66) && useVAD
+            val hasNotTalkedRecently = if (onAudio != null) {
+                quietLimit.isReached(numRecorded, isSpeech = numConsecutiveSpeech > 0)
+            } else {
+                hasTalked && (numConsecutiveNonSpeech > 66) && useVAD
+            }
             if (isRunningOutOfSpace || hasNotTalkedRecently) {
                 yield()
                 withContext(Dispatchers.Main) {
@@ -345,7 +387,7 @@ class AudioRecognizer(
             }
 
             // Run VAD
-            if(useVAD && vad != null) {
+            if(vad != null) {
                 var remainingSamples = nRead
                 var offset = 0
                 while (remainingSamples > 0) {
@@ -374,11 +416,11 @@ class AudioRecognizer(
                 }
             }
 
-            floatSamples.put(samples.sliceArray(0 until nRead).map { it.toFloat() / Short.MAX_VALUE.toFloat() }.toFloatArray())
+            store(samples, nRead)
 
             // Don't set hasTalked if the start sound may still be playing, otherwise on some
             // devices the rms just explodes and `hasTalked` is always true
-            val startSoundPassed = (floatSamples.position() > 16000 * 0.6)
+            val startSoundPassed = (numRecorded > 16000 * 0.6)
             if (!startSoundPassed) {
                 numConsecutiveSpeech = 0
                 numConsecutiveNonSpeech = 0
@@ -396,7 +438,7 @@ class AudioRecognizer(
             }
 
             // Check if mic is blocked
-            val blockCheckTimePassed = (floatSamples.position() > 2 * 16000) // two seconds
+            val blockCheckTimePassed = (numRecorded > 2 * 16000) // two seconds
             if (!anyNoiseAtAll && canMicBeBlocked && blockCheckTimePassed) {
                 isMicBlocked = true
             }
@@ -424,20 +466,37 @@ class AudioRecognizer(
                     samples, 0, 1600, AudioRecord.READ_NON_BLOCKING
                 )
                 if (nRead2 > 0) {
-                    if (floatSamples.remaining() < nRead2 && !expandSpaceIfAllowed()) {
+                    if (!hasSpaceFor(nRead2)) {
                         yield()
                         withContext(Dispatchers.Main) {
                             finish()
                         }
                         break
                     }
-                    floatSamples.put(samples.sliceArray(0 until nRead2).map { it.toFloat() / Short.MAX_VALUE.toFloat() }.toFloatArray())
+                    store(samples, nRead2)
                 } else {
                     break
                 }
             }
         }
         println("isRecording loop exited")
+
+        // The microphone stopped by itself. Without this, nobody would be told.
+        if (onAudio != null && isRecording) {
+            yield()
+            withContext(Dispatchers.Main) {
+                finish()
+            }
+        }
+    }
+
+    private fun hasSpaceFor(numSamples: Int): Boolean =
+        onAudio != null || floatSamples.remaining() >= numSamples || expandSpaceIfAllowed()
+
+    private fun store(samples: ShortArray, numSamples: Int) {
+        val floats = FloatArray(numSamples) { samples[it].toFloat() / Short.MAX_VALUE.toFloat() }
+        if (onAudio != null) onAudio.invoke(floats) else floatSamples.put(floats)
+        numRecorded += numSamples
     }
 
     private fun createVad(): VadModel {
@@ -462,10 +521,11 @@ class AudioRecognizer(
             this.recorder = recorder
 
             isRecording = true
+            if (onAudio != null) stopWhenSilenced(recorder)
 
             recorderJob = lifecycleScope.launch {
                 withContext(Dispatchers.Default) {
-                    if(useVAD) {
+                    if(useVAD || onAudio != null) {
                         createVad().use { vad ->
                             recordingJob(recorder, vad)
                         }
@@ -510,6 +570,8 @@ class AudioRecognizer(
         focusAudio()
 
         listener.recordingStarted(device)
+
+        if (onAudio != null) return
 
         loadModelJob = lifecycleScope.launch {
             withContext(Dispatchers.Default) {
@@ -582,6 +644,12 @@ class AudioRecognizer(
 
         if (!isRecording) {
             throw IllegalStateException("Should not call onFinishRecording when not recording")
+        }
+
+        if (onAudio != null) {
+            reset()
+            listener.processing()
+            return
         }
 
         isRecording = false

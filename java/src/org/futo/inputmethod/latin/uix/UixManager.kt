@@ -127,7 +127,10 @@ import org.futo.inputmethod.latin.uix.actions.AllActions
 import org.futo.inputmethod.latin.uix.actions.BugViewerAction
 import org.futo.inputmethod.latin.uix.actions.BugViewerState
 import org.futo.inputmethod.latin.uix.actions.KeyboardModeAction
+import org.futo.inputmethod.latin.uix.actions.LiveVoiceInput
 import org.futo.inputmethod.latin.uix.actions.PersistentEmojiState
+import org.futo.inputmethod.latin.uix.actions.VoiceInputAction
+import org.futo.inputmethod.latin.uix.actions.VoiceInputPersistentState
 import org.futo.inputmethod.latin.uix.actions.keyCode
 import org.futo.inputmethod.latin.uix.actions.keyCodeAlt
 import org.futo.inputmethod.latin.uix.resizing.KeyboardResizers
@@ -481,6 +484,7 @@ class UixActionKeyboardManager(val uixManager: UixManager, val latinIME: LatinIM
     }
 
     override fun showResizer() {
+        uixManager.stopLiveVoiceInput()
         uixManager.resizers.displayResizer()
 
         if(uixManager.currWindowAction != KeyboardModeAction) {
@@ -633,6 +637,7 @@ class UixManager(private val latinIME: LatinIME) {
 
     private var isShowingActionEditor = mutableStateOf(false)
     fun showActionEditor() {
+        liveVoiceInput.stopNow()
         isShowingActionEditor.value = true
     }
 
@@ -644,6 +649,17 @@ class UixManager(private val latinIME: LatinIME) {
     val floatingPreeditText = mutableStateOf("")
 
     var isInputOverridden = mutableStateOf(false)
+
+    private val liveVoiceInput = LiveVoiceInput(
+        latinIME = latinIME,
+        manager = keyboardManagerForAction,
+        persistentState = {
+            persistentStates.getOrPut(VoiceInputAction) {
+                VoiceInputPersistentState(keyboardManagerForAction)
+            } as VoiceInputPersistentState
+        },
+        openVoiceWindow = { enterActionWindowView(VoiceInputAction) }
+    )
 
     var currWindowActionWindow: MutableState<ActionWindow?> = mutableStateOf(null)
 
@@ -661,6 +677,8 @@ class UixManager(private val latinIME: LatinIME) {
         else
             ActionRegistry.getActionOverride(latinIME, rawAction)
 
+        if (action == VoiceInputAction && liveVoiceInput.onMicrophoneTapped()) return
+
         if (action.windowImpl != null) {
             enterActionWindowView(action)
         } else if (action.simplePressImpl != null) {
@@ -672,7 +690,7 @@ class UixManager(private val latinIME: LatinIME) {
 
     /// public function to skip action override for voice input
     fun activateInternalVoiceIME() {
-        onActionActivatedInternal(org.futo.inputmethod.latin.uix.actions.VoiceInputAction, skipOverride = true)
+        onActionActivatedInternal(VoiceInputAction, skipOverride = true)
     }
 
     private fun onActionAltActivatedInternal(rawAction: Action) {
@@ -715,7 +733,10 @@ class UixManager(private val latinIME: LatinIME) {
                 if(!inlineStuffHiddenByTyping.value) inlineSuggestions.value else emptyList()
             }
 
-            if(actionBarShown.value || inlineSuggestions.isNotEmpty()) {
+            val liveVoiceStatus = liveVoiceInput.status.value
+
+            // The microphone must never be on without a visible sign.
+            if(actionBarShown.value || inlineSuggestions.isNotEmpty() || liveVoiceStatus != null) {
                 ActionBar(
                     suggestedWordsOrNull,
                     suggestionStripListener,
@@ -747,7 +768,15 @@ class UixManager(private val latinIME: LatinIME) {
                     onQuickClipDismiss = { quickClipState.value = null },
                     needToUseExpandableSuggestionUi = needToUseExpandableSuggestionUi,
                     loading = latinIME.imeManager.isImeLoading(),
-                    incognito = incognito
+                    incognito = incognito,
+                    liveVoiceStatus = liveVoiceStatus,
+                    onStopLiveVoice = {
+                        keyboardManagerForAction.performHapticAndAudioFeedback(
+                            Constants.CODE_TAB,
+                            view
+                        )
+                        liveVoiceInput.finish()
+                    }
                 )
             }
         }
@@ -755,6 +784,8 @@ class UixManager(private val latinIME: LatinIME) {
 
     private fun enterActionWindowView(action: Action) {
         assert(action.windowImpl != null)
+
+        liveVoiceInput.stopNow()
 
         currWindowAction.value = action
 
@@ -940,6 +971,8 @@ class UixManager(private val latinIME: LatinIME) {
 
     private var languageSwitcherDialog: DialogComposeView? = null
     fun showLanguageSwitcher() {
+        liveVoiceInput.stopNow()
+
         // Dismiss old dialog
         languageSwitcherDialog?.dismiss()
 
@@ -1297,6 +1330,7 @@ class UixManager(private val latinIME: LatinIME) {
                                 && mainKeyboardHidden.value == false
                                 && (incognito || quickClipState.value == null || inlineStuffHiddenByTyping.value)
                                 && currentNotice.value == null
+                                && liveVoiceInput.status.value == null
                                 && (inlineSuggestions.value.isEmpty() || inlineStuffHiddenByTyping.value)
                     when {
                         currWindowActionWindow.value != null -> ActionViewWithHeader(
@@ -1455,6 +1489,7 @@ class UixManager(private val latinIME: LatinIME) {
 
     fun cleanUpPersistentStates() {
         for((key, value) in persistentStates.entries) {
+            if(key == VoiceInputAction && liveVoiceInput.isActive) continue
             if(currWindowAction != key) {
                 latinIME.lifecycleScope.launch { value?.cleanUp() }
             }
@@ -1645,7 +1680,10 @@ class UixManager(private val latinIME: LatinIME) {
         floatingPreeditEditing.value = false
     }
 
+    fun stopLiveVoiceInput() = liveVoiceInput.stopNow()
+
     fun onInputFinishing() {
+        liveVoiceInput.stopNow()
         closeActionWindow()
         languageSwitcherDialog?.dismiss()
         isShowingActionEditor.value = false
@@ -1693,6 +1731,7 @@ class UixManager(private val latinIME: LatinIME) {
     }
 
     fun onDestroy() {
+        liveVoiceInput.stopNow()
         closeActionWindow()
         persistentStates.values.filterNotNull().forEach {
             it.close()

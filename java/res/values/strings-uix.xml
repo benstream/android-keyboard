@@ -54,6 +54,14 @@
     <string name="action_system_voice_input_title">Voice Input (System)</string>
     <string name="action_voice_input_no_model_for_language_x_installed">No voice input model installed for <xliff:g name="language" example="español">%s</xliff:g>, tap to check options?</string>
     <string name="action_voice_input_open_settings_button_to_grant_microphone_permission">Please go to Permissions, and enable Microphone permission to use voice input</string>
+    <!-- Shown in the suggestion bar while spoken words are written straight into the text box -->
+    <string name="live_voice_listening">Listening</string>
+    <!-- Shown for a moment after the microphone is off, until the last words are written -->
+    <string name="live_voice_finishing">Finishing</string>
+    <string name="live_voice_microphone_blocked">Microphone is blocked</string>
+    <!-- Button that turns the microphone off -->
+    <string name="live_voice_stop">Stop</string>
+    <string name="live_voice_model_error">The voice input model could not be loaded</string>
 
     <!-- For clipboard manager action -->
     <string name="action_clipboard_manager_title">Clipboard Manager</string>
@@ -598,6 +606,8 @@
 
     <string name="voice_input_settings_disable_builtin_voice_input">Disable built-in voice input</string>
     <string name="voice_input_settings_disable_builtin_voice_input_subtitle">Use voice input provided by external app</string>
+    <string name="voice_input_settings_live_text">Show words while you speak</string>
+    <string name="voice_input_settings_live_text_subtitle">Keep the keyboard open and write into the text box as you talk. Keeps listening through pauses until you stop it, or after 30 seconds without speech.</string>
     <string name="voice_input_settings_indication_sounds">Indication sounds</string>
     <string name="voice_input_settings_indication_sounds_subtitle">Play a short sound on start and cancel</string>
     <string name="voice_input_settings_verbose_progress">Verbose progress</string>
@@ -681,6 +691,7 @@
     <string name="credits_menu_contribute_translations_button">Help translate the app</string>
     <string name="credits_menu_contribute_keyboard_layouts_button">Contribute layouts</string>
     <string name="credits_menu_contribute_code_button">Contribute code</string>
+    <string name="credits_menu_benboard_github_button">benboard on GitHub</string>
     <string name="credits_menu_project_information_title">%s information</string>
     <string name="credits_menu_project_url_link">Project URL</string>
 

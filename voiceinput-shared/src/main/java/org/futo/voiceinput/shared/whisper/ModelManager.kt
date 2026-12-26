@@ -3,26 +3,25 @@ package org.futo.voiceinput.shared.whisper
 import android.content.Context
 import org.futo.voiceinput.shared.ggml.WhisperGGML
 import org.futo.voiceinput.shared.types.ModelLoader
+import java.util.concurrent.ConcurrentHashMap
 
 
 class ModelManager(
     val context: Context
 ) {
-    private val loadedModels: HashMap<Any, WhisperGGML> = hashMapOf()
+    // Loading takes a while, so it has its own lock and cancelAll never waits for it.
+    private val loadedModels = ConcurrentHashMap<Any, WhisperGGML>()
+    private val loadLock = Any()
 
     fun obtainModel(model: ModelLoader): WhisperGGML {
         val key = model.key(context)
-        if (!loadedModels.contains(key)) {
-            loadedModels[key] = model.loadGGML(context)
+        return loadedModels[key] ?: synchronized(loadLock) {
+            loadedModels[key] ?: model.loadGGML(context).also { loadedModels[key] = it }
         }
-
-        return loadedModels[key]!!
     }
 
     fun cancelAll() {
-        loadedModels.forEach {
-            it.value.cancel()
-        }
+        loadedModels.values.forEach { it.cancel() }
     }
 
     suspend fun cleanUp() {

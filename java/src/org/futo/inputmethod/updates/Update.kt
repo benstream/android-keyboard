@@ -96,6 +96,10 @@ fun Context.openURI(uri: String, newTask: Boolean = false) {
 }
 
 fun Context.openManualUpdateCheck() {
+    if(BuildConfig.FLAVOR == "swiftkey") {
+        openURI("https://github.com/benstream/benboard/releases", newTask = true)
+        return
+    }
     openURI("https://keyboard.futo.tech/manual_update?version=${BuildConfig.VERSION_CODE}&build=${BuildConfig.FLAVOR}".let {
         if(BuildConfig.BRANCH != "master") {
             it + "&branch=${BuildConfig.BRANCH}&name=${BuildConfig.VERSION_NAME}"
@@ -170,7 +174,13 @@ fun ConditionalMigrateUpdateNotice() {
             ) {
                 Box(modifier = Modifier.weight(1.0f)) {
                     Button(onClick = {
-                        context.openURI("https://keyboard.futo.tech/#downloads")
+                        context.openURI(
+                            if(BuildConfig.FLAVOR == "swiftkey") {
+                                "https://github.com/benstream/benboard/releases"
+                            } else {
+                                "https://keyboard.futo.tech/#downloads"
+                            }
+                        )
                     }, modifier = Modifier.align(Alignment.Center)) {
                         Text(stringResource(R.string.manual_update_notice_visit_site_button))
                     }

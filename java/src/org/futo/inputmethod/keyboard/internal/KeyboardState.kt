@@ -167,7 +167,11 @@ internal data class SavedKeyboardState(
  *
  * The actions are [SwitchActions]'s methods.
  */
-class KeyboardState(private val switchActions: SwitchActions) {
+class KeyboardState @JvmOverloads constructor(
+    private val switchActions: SwitchActions,
+    private val doubleTapTimeout: () -> Int = { ViewConfiguration.getDoubleTapTimeout() },
+    private val currentTime: () -> Long = { System.currentTimeMillis() }
+) {
     companion object {
         private const val TAG = "KeyboardState"
         private val DEBUG_EVENT = BuildConfig.DEBUG
@@ -352,28 +356,24 @@ class KeyboardState(private val switchActions: SwitchActions) {
     private fun lockShift() {
         if(!isAlphabet) return
 
-        alphabetShiftState.isShiftLocked = !alphabetShiftState.isShiftLocked
-        if(alphabetShiftState.isShiftLocked) {
-            setLayout(currentLayout.copy(page = KeyboardLayoutPage.ShiftLocked))
-        }
+        alphabetShiftState.isShiftLocked = true
+        setLayout(currentLayout.copy(page = KeyboardLayoutPage.ShiftLocked))
     }
 
-    private var shiftTime: Long? = null
-    private fun onShiftTapForShiftLockTimer() {
-        if(!isAlphabet) return onCancelShiftTimer()
+    private var automaticShiftOffTime: Long? = null
+    private fun onShiftTap() {
+        val page = currentLayout.page
+        val now = currentTime()
+        val doubleTapFromAutomatic = page == KeyboardLayoutPage.Base &&
+                automaticShiftOffTime?.let { now <= it + doubleTapTimeout() } == true
 
-        val shiftTimeout = ViewConfiguration.getDoubleTapTimeout()
-
-        val currentTime = System.currentTimeMillis()
-        if(shiftTime == null || (currentTime > shiftTime!! + shiftTimeout)) {
-            shiftTime = System.currentTimeMillis()
-        } else {
+        if(isAlphabet && (page == KeyboardLayoutPage.ManuallyShifted || doubleTapFromAutomatic)) {
             lockShift()
-            onCancelShiftTimer()
+        } else {
+            toggleShift(manually = true)
         }
-    }
-    private fun onCancelShiftTimer() {
-        shiftTime = null
+
+        automaticShiftOffTime = now.takeIf { isAlphabet && page == KeyboardLayoutPage.Shifted }
     }
 
     fun onPressKey(code: Int, isSinglePointer: Boolean, autoCapsFlags: Int) {
@@ -385,7 +385,7 @@ class KeyboardState(private val switchActions: SwitchActions) {
 
         if (code != Constants.CODE_SHIFT) {
             // cancel shift double tap timer
-            onCancelShiftTimer()
+            automaticShiftOffTime = null
         }
 
         if(currentStateHint.unshiftOnPressed && isAlphabet && code > 0) {
@@ -395,8 +395,7 @@ class KeyboardState(private val switchActions: SwitchActions) {
         when (code) {
             Constants.CODE_SHIFT -> {
                 shiftKeyState.onPress()
-                toggleShift(manually = true)
-                onShiftTapForShiftLockTimer()
+                onShiftTap()
             }
             Constants.CODE_CAPSLOCK -> {
                 // only in onReleaseKey?

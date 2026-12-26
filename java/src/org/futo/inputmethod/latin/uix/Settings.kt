@@ -185,8 +185,14 @@ fun forceUnlockDatastore(context: Context): DataStore<Preferences>? {
                 context.getPreferencesDataStoreFile()
             }
 
-            writeDatastoreBackup(context, newDataStore)
             unlockedDataStore = newDataStore
+
+            // Finish the first read before anything on the main thread can wait for it. DataStore
+            // completes that read in the coroutine that asked for it, so a main thread coroutine
+            // could never complete it while the main thread is blocked in runBlocking.
+            runBlocking { newDataStore.data.first() }
+
+            writeDatastoreBackup(context, newDataStore)
 
             // Send new values to the DefaultDataStore for any listeners
             @OptIn(DelicateCoroutinesApi::class)

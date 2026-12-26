@@ -162,6 +162,8 @@ tasks.register('updateContributors') {
 
 preBuild.dependsOn updateLocales
 
+def releaseSigning = null
+
 android {
     namespace 'org.futo.inputmethod.latin'
 
@@ -201,11 +203,11 @@ android {
         }
     }
 
-    final def keystorePropertiesFile = rootProject.file("keystore.properties")
-    def releaseSigning = signingConfigs.debug
+    final def keystorePropertiesPath = System.getenv('BENBOARD_KEYSTORE_PROPERTIES')
+    final def keystorePropertiesFile = keystorePropertiesPath?.trim() ? file(keystorePropertiesPath.trim()) : rootProject.file("keystore.properties")
     if (keystorePropertiesFile.exists()) {
         final def keystoreProperties = new Properties()
-        keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+        keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
         releaseSigning = signingConfigs.create("release") {
             keyAlias keystoreProperties['keyAlias']
             keyPassword keystoreProperties['keyPassword']
@@ -213,7 +215,7 @@ android {
             storePassword keystoreProperties['storePassword']
         }
     } else {
-        project.logger.lifecycle('keystore.properties not found, APK may not be signed')
+        project.logger.lifecycle('Release signing is not configured (no BENBOARD_KEYSTORE_PROPERTIES or keystore.properties); release builds will fail')
     }
 
 
@@ -236,7 +238,9 @@ android {
             minifyEnabled true
             shrinkResources false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            signingConfig releaseSigning
+            if (releaseSigning != null) {
+                signingConfig releaseSigning
+            }
         }
 
         buildTypes.each {
@@ -390,6 +394,10 @@ android {
         }
     }
 
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+
     buildFeatures {
         compose true
         viewBinding true
@@ -503,3 +511,10 @@ dependencies {
 
 project.logger.lifecycle("versionCode = ${android.defaultConfig.versionCode}")
 project.logger.lifecycle("versionName = ${android.defaultConfig.versionName}")
+
+gradle.taskGraph.whenReady { graph ->
+    final def releaseTask = graph.allTasks.find { it.name ==~ /(?i)^(assemble|bundle|package|install).*Release$/ }
+    if (releaseTask != null && releaseSigning == null) {
+        throw new GradleException("Release signing is not configured: set BENBOARD_KEYSTORE_PROPERTIES to a keystore.properties file or create keystore.properties in the repository root. Release builds never fall back to the debug key.")
+    }
+}

@@ -1,110 +1,136 @@
-# benboard
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
+    <img src="docs/images/logo-light.svg" alt="benboard" width="440">
+  </picture>
+</h1>
 
-benboard is a modified version of [FUTO Keyboard](https://keyboard.futo.tech/), made by [benstream](https://github.com/benstream) for personal use. It keeps FUTO Keyboard's offline, privacy-respecting base and changes the main typing view to closely match the Microsoft SwiftKey layout and dark theme used on my phone: the SwiftKey hint map, lowercase letters that capitalise with Shift or Caps Lock, number row, bottom-row order, "benboard" spacebar label, centred hints, key gaps, rounded dark keys, the suggestion bar, SwiftKey-style symbols pages, and SwiftKey-style key pop-ups.
+<p align="center">
+  A dark, SwiftKey-style keyboard for Android with live dictation and no internet permission.
+</p>
 
-**This is an unofficial fork.** It is not affiliated with, endorsed by, or supported by FUTO Holdings, Inc. or Microsoft Corporation. "FUTO" and "SwiftKey" are used only to describe what this fork is based on and what it is styled after.
+<p align="center">
+  <a href="https://github.com/benstream/benboard/releases"><b>Download</b></a> ·
+  <a href="#install">Install</a> ·
+  <a href="#features">Features</a> ·
+  <a href="CHANGELOG.md">Changelog</a> ·
+  <a href="https://github.com/benstream/benboard/issues">Report a problem</a>
+</p>
 
-## Download and install
+benboard is a free Android keyboard built on [FUTO Keyboard](https://keyboard.futo.tech/) and styled after Microsoft SwiftKey. Word predictions, swipe typing, and dictation all run on your phone.
 
-The APK is built on GitHub Actions by the [Build benboard APK](.github/workflows/build-benboard-apk.yml) workflow. Open the latest successful run on the [Actions page](https://github.com/benstream/android-keyboard/actions), download the `benboard` artifact, unzip it, and install `benboard.apk` on an arm64 Android phone.
+It was designed for Ben, by Ben, and it's shared here for anyone who likes their keyboard the same way.
 
-benboard uses the application ID `io.github.benstream.benboard`, so it installs beside the official FUTO Keyboard (and beside the official nightly) without replacing it. After installing:
+> [!NOTE]
+> **benboard is an unofficial, modified version of FUTO Keyboard.** FUTO made the keyboard underneath, including its predictions, swipe typing, and voice typing. benboard changes the look and adds a few features. It is not affiliated with, endorsed by, or supported by FUTO Holdings, Inc. or Microsoft Corporation.
 
-1. Open Android Settings → System → Languages & input → On-screen keyboard → Manage on-screen keyboards.
-2. Turn on **benboard**.
-3. Switch to **benboard** from the keyboard switcher or the input method picker.
+## Screenshots
 
-On first launch for an English locale, benboard selects the **SwiftKey** layout and the **SwiftKey Dark** theme automatically. Both are built into the app; no layout or theme files need to be imported. FUTO's other layouts and themes are still available in Settings → Languages and Settings → Themes.
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/typing.png" alt="The main keyboard: a number row, letter keys with small gray symbols above each letter, and three word predictions along the top"></td>
+    <td width="50%"><img src="docs/images/dictation.png" alt="The same keyboard during dictation, with a Listening sign and a Stop button in place of the predictions"></td>
+  </tr>
+  <tr>
+    <td align="center">Typing</td>
+    <td align="center">Dictation</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/symbols-1.png" alt="The first symbols page, with numbers and common punctuation"></td>
+    <td><img src="docs/images/symbols-2.png" alt="The second symbols page, with currency signs, brackets, and a Tab key"></td>
+  </tr>
+  <tr>
+    <td align="center">Symbols, page 1</td>
+    <td align="center">Symbols, page 2</td>
+  </tr>
+</table>
 
-## Changes from FUTO Keyboard
+## Features
 
-Based on FUTO Keyboard `master` at commit [`d1a27c820`](https://github.com/futo-org/android-keyboard/commit/d1a27c820908d7eccdf2758dea832b0b40c0d2c8) (2026-12-24). Later versions of benboard should add a new subsection here describing what changed from the previous version.
+benboard adds:
 
-### Version 1 (2026-12-24)
+- **A SwiftKey-style layout and dark theme**, with a number row and a symbol on every letter key. Hold a key to type its symbol.
+- **Live dictation.** Your words appear in the text box as you speak, and the keyboard stays open.
+- **Incognito mode**, which stops the keyboard from learning words or saving what you copy until you turn it off.
+- **Clipboard shortcuts.** Give a saved clip a one-word shortcut, and the clip is offered above the keys whenever you type that word.
+- **Pinned clips you can reorder.**
+- **SwiftKey word import**, which adds the words SwiftKey learned from you to your personal dictionary.
+- **Quick prediction insert**, an optional setting that lets the space bar accept the top prediction.
 
-- Added a built-in **SwiftKey** layout (`java/assets/swiftkey/swiftkey_parity.yaml`): SwiftKey hint map (`Q% W^ E~ R| T[ Y] U< I> O{ P}` / `A@ S# D& F* G- H+ J= K( L)` / `Z_ X$ C" V' B: N; M/`), lowercase letter labels that switch to capitals when Shift or Caps Lock is on (hints stay the same in both states), number row with no hints, bottom row order `123`, emoji, comma, space, period, Enter, "benboard" space label, mic hint above comma, and `,!?` period hint.
-- Added SwiftKey-style **symbols pages** (`swiftkey_symbols.yaml` and `swiftkey_symbols_shift.yaml`), opened from the `123` key. Page 1: `1-0`, `@ # $ & _ - ( ) = %`, `{&=`, `" * ' : / ! ? +`, Backspace, then `abc`, comma, space, period, Enter. Page 2 (opened by `{&=`): `£ € ¥ ¢ © ® ™ ~ ¿`, Tab, `[ ] { } < > ^ ¡`, `123`, `` ` ; ÷ \ | ¦ ¬ ``, Backspace, then `abc`, space, `× § ¶ °`, Enter. Both pages use four equal-height rows, no separate number row, no hints, a plain space-bar icon instead of a text label, and an empty suggestion bar with only the expand caret. Page 2's first and last columns are wider than the middle ones. FUTO's other layouts keep their own symbols pages.
-- Added SwiftKey-style **key pop-ups** for the SwiftKey layout: letter and number long-presses show a vertical grey panel the width of the key with the alternate symbol centred in the upper row (for example `F` shows only `*`); the period long-press shows a four-column panel with `! , . ?`, with `.` above the period key and highlighted as the starting choice. Shift and Enter keep FUTO's normal pop-ups.
-- Added **Caps Lock** styling: Shift shows a plain outline when off, an outline with a bar when on, and a filled arrow with a bar for Caps Lock, using the normal key colour.
-- Added a built-in **SwiftKey Dark** theme: `#141414` keyboard background, `#232323` keys, white letters and icons, `#777777` key hints, `#949494` secondary text (space label and non-centre suggestions), rounded corners, centred hints, and a dark rounded-rectangle Enter key.
-- Made the SwiftKey layout and theme the defaults for English on a fresh install; FUTO's other layouts and themes remain selectable.
-- Set fresh-install defaults to match the SwiftKey setup, all still changeable in Settings: number row on, numbers at the top of the symbols layout, long-press symbols on, accented characters off, arrow keys off, key pop-ups on, large key text off, and long-press duration 167 ms (the setting's range was widened to allow it).
-- Source changes for the main typing view: 6 dp horizontal and 7 dp vertical key gaps, 49 dp suggestion bar, no suggestion separators, the centre prediction always emphasised, a plain up-chevron expand button without the circle, no pinned microphone action by default, Enter key using the key colour and corner radius, grey spacebar label positioned lower, centred hints aligned with SwiftKey, and the `123` key sized to match.
-- Added the `swiftkey` product flavor with application ID `io.github.benstream.benboard`, app name **benboard**, arm64-v8a only, and FUTO's update checking disabled so it never offers an official FUTO build.
-- Added a GitHub Actions workflow that builds and uploads `benboard.apk`.
-- Added the modified-software notice to this README and to the in-app About/Credits and Settings home screens.
-- Replaced upstream download, signing, and issue-reporting text in this README so this fork's APK is not mistaken for an official FUTO build.
+FUTO Keyboard provides everything else, including offline predictions, autocorrect, swipe typing, clipboard history, and a choice of other layouts and themes.
 
-Known differences from SwiftKey in this version: the pop-up panels are drawn by FUTO's pop-up code with SwiftKey-like colours and geometry, so their exact gradients, shadows and glyph sizes are close approximations rather than pixel-identical; the accented-character and "large key text" options have no separate effect on the SwiftKey layout (accents are off because the layout lists only its explicit alternates, and the theme uses normal text size); the symbols pages are fixed to the SwiftKey layout; and the theme is dark only for now.
+## Install
 
-### Version 1.1 (2026-12-24)
+You need a 64-bit ARM phone (arm64-v8a) running Android 7.0 or later.
 
-Phone-test fixes for version 1:
+1. Download `benboard.apk` from the [Releases page](https://github.com/benstream/benboard/releases) and open it. If Android asks, allow your browser or file manager to install apps.
+2. Open benboard, tap **Open Input Method Settings**, and turn on benboard.
+3. Go back to benboard, tap **Switch Input Methods**, and choose benboard.
 
-- **Keyboard height and gaps**: the SwiftKey layout now uses a 48.29 dp base row height (169 px at 3.5 density), a 5.7 dp horizontal gap (20 px) and a 6 dp vertical gap (21 px), plus 5 dp of bottom padding on the SwiftKey layout and its symbols pages. At 1440×3120 this gives 148 px letter keys, a 123 px number row, 124 px keys with 20 px gaps, the bottom row ending at y=2933 and the number row starting at y=2135, matching SwiftKey's measured positions. The suggestion bar is 38 dp (133 px) plus the 4 dp gap, so it starts at y=1988 as in SwiftKey. The change applies on a fresh install and on an in-place update because the saved sizing setting stores only a multiplier (default 1.0), not an absolute height.
-- **Text weight and size**: SwiftKey Dark uses regular weight (400) for key text and hints, a 0.90 text-size multiplier, and SwiftKey-specific ratios for digits, `123`, comma, period and the period hint; the space-bar label is larger and semibold (600).
-- **Suggestion bar**: removed the small indicator line under predictions, set suggestion letter spacing to 0, and reduced the bar height to 38 dp.
-- **Enter key**: the SwiftKey layout shows the return arrow for done fields (the tick in the v1 screenshot was a done action); search, send, next and go keep FUTO's search, send, next and go icons because there is no SwiftKey reference for those fields.
-- **Caret and icons**: the expand caret is smaller and shifted left to match SwiftKey; key icons (Backspace, Shift, Enter, emoji) are scaled to 70 px at 3.5 density and hint icons (microphone) to 44 px.
-- **Period pop-up**: the period key's `.` alternate was being dropped as a duplicate of the key's own code, so the pop-up only had three columns (`! , ?`) and the default column under the finger was `?`; the `.` alternate is now kept, giving the four SwiftKey columns (`! , . ?`) with `.` as the default column. The highlight now follows the finger and is redrawn when the selection changes. The four-column panel is 132 px per column (528 px wide); single-key pop-ups match the key width and multi-key letter/number pop-ups use 132 px columns. Added a unit test for the period pop-up column geometry.
-- **Pop-up geometry**: the pop-up panel height now uses the SwiftKey layout's 6 dp vertical gap (317 px at 3.5 density), the label centre sits at 0.575 of the key height (~85 px from the panel top), and the drawn highlight is inset by 2 dp on each side (118 px inside the 132 px column); touch areas stay at full column width.
+benboard installs alongside FUTO Keyboard and doesn't replace it. English starts with the SwiftKey layout and dark theme. You can change them in **Settings > Languages & Models** and **Settings > Theme**.
 
-### Version 2 (2026-12-24)
+If you already have a test build of benboard, follow [Moving from a test build](RELEASE_NOTES.md#moving-from-a-test-build) first, or you'll lose your settings.
 
-- Changed fresh-install defaults to match SwiftKey, all still changeable in Settings: clipboard history on, pinned clips kept on top, unpinned clips expire after 1 hour, holding space moves the cursor while swiping space switches language, and holding or swiping backspace deletes whole words.
-- Added **quick prediction insert** (off by default): when enabled, pressing space while a prediction is shown inserts the top prediction instead of a space. Toggle in Settings → Text Prediction → Quick prediction insert.
-- Added an **Incognito Mode** action (in the default Favorites): toggling it stops learning from typed words, stops saving new clipboard clips and screenshots, stops adding to recent emojis, and hides the quick clip in the suggestion bar. While incognito is on, the suggestion bar shows an "Incognito" badge and uses a purple tint. The setting persists until turned off.
-- Added **clipboard shortcuts**: any text clip in the clipboard manager can be given a single-word shortcut. Typing that shortcut offers the clip text in the suggestion bar; tapping it inserts the clip without adding it to the learning dictionary. Shortcuts are single words, case-insensitive, can be removed from the same dialog, and are kept when the same text is copied again. Clips with a shortcut are exempt from the unpinned age and count limits; deleting the clip still removes it.
-- Added **pinned clip reordering**: pinned clips show up and down buttons in the clipboard manager when "Keep pinned clips on top" is enabled. Copying a pinned clip again keeps its position.
-- Updated the clipboard manager's disabled message to show the retention time in hours instead of days.
+### Updates
 
-### Version 3 (2026-12-25)
+benboard doesn't update itself. To update, download the new APK from the [Releases page](https://github.com/benstream/benboard/releases) and install it over the version you have.
 
-- Added **SwiftKey word import**: Settings → Text Prediction → Personal dictionary → **Import SwiftKey words** lets you pick `vocabulary.txt` from SwiftKey's OneDrive backup, shows how many words were found, how many are already in the dictionary and how many lines were skipped, and asks before adding anything. Words are added to the personal dictionary for the current keyboard language, so they are suggested, left alone by autocorrect and available to swipe typing. Imported words are marked so they do not fill the transformer model's personal-dictionary glossary, and words you added yourself are kept. The import runs off the main thread with progress and needs no internet access or Microsoft sign-in.
-- Added **Undo import** on the result screen and **Remove imported SwiftKey words** on the Personal dictionary screen. Undo removes only words added by the importer (matched by their import frequency marker), never words added by hand.
-- The importer reads plain text word lists in UTF-8 (with or without BOM), UTF-16 LE/BE (with or without BOM) or Windows-1252, with LF, CRLF or CR line endings. It keeps capitals, apostrophes, hyphens, dots inside a word (like `Google.com`) and `#hashtags`, skips blank lines, `# ` comments, numbers, phrases with spaces, overlong entries and non-words, and only strips a trailing, leading or comma-separated count when nearly every line in the file has one in the same position. It rejects SwiftKey's binary `dynamic.lm` typing model with a message pointing to `vocabulary.txt`.
-- Getting the file out of OneDrive: on a computer or in a browser, sign in to OneDrive with the Microsoft account SwiftKey uses, open **Apps → SwiftKey** (some accounts show **Apps → SwiftKey Keyboard → Dictionary**), download `vocabulary.txt`, copy it to the phone, then pick it in benboard. `dynamic.lm` is not needed and cannot be imported.
-- Added unit tests for the word-list parser, duplicate handling, skipped entries, import planning, the import marker and the transformer glossary filter.
+## Using benboard
 
-## Licence and notices
+### Dictation
 
-**Modified software notice.** benboard is a modified copy of FUTO Keyboard. The original FUTO Keyboard is Copyright FUTO Holdings, Inc. and is licensed under the [FUTO Source First License 1.1-kb](LICENSE.md). This fork is distributed free of charge for non-commercial use, keeps FUTO's copyright, licence and attribution notices, and leaves FUTO's payment functionality in place. The original [NOTICE](NOTICE) file is retained.
+Hold the comma key and start talking. To finish, tap **Stop** or hold the comma key again. Dictation also stops after 30 seconds without speech or typing.
 
-FUTO Keyboard itself is a fork of [LatinIME, The Android Open-Source Keyboard](https://android.googlesource.com/platform/packages/inputmethods/LatinIME), with significant changes made by FUTO. See the in-app Credits screen for FUTO's credits and third-party notices.
+The first time, benboard needs access to your microphone. Tap the message that asks for it, allow access, and hold the comma key again.
 
-## Reporting issues
+English works as soon as you install benboard. FUTO offers [larger voice models](https://keyboard.futo.tech/voice-input-models) that are more accurate but more demanding. Download one, then add it in **Settings > Languages & Models > Import resource file**.
 
-Report bugs in **this fork** at [https://github.com/benstream/android-keyboard/issues](https://github.com/benstream/android-keyboard/issues). Please do not send benboard bugs to FUTO; the upstream project has its own issue tracker and asks for no AI-generated pull requests or issues.
+To see your words only after you finish speaking, turn off **Settings > Voice Input > Show words while you speak**.
 
-## Building
+> [!TIP]
+> Try not to type while you're speaking. A key press in the middle of a sentence can leave a wrong word at that spot.
 
-When cloning the repository, you must perform a recursive clone to fetch all dependencies:
+### SwiftKey words
+
+If you back up SwiftKey to OneDrive, your learned words should be in a file called `vocabulary.txt`, usually under **Apps > SwiftKey**.
+
+1. Copy `vocabulary.txt` to your phone.
+2. In benboard, open **Settings > Text Prediction > Personal dictionary > Import SwiftKey words** and pick the file.
+3. Check the word count, then confirm.
+
+To take the imported words out again, go back to **Personal dictionary** and choose **Remove imported SwiftKey words**.
+
+### Other settings
+
+| To do this | Go here |
+| --- | --- |
+| Turn incognito mode on or off | Tap the arrow at the left of the suggestion bar, then **Incognito Mode** |
+| Give a saved clip a shortcut | Tap the same arrow, open **Clipboard Manager**, and tap the pencil on the clip |
+| Change how long you hold a key for its symbol | **Settings > Keyboard & Typing > Long-Press Keys & Spacebar > Long Press Duration** |
+| Accept predictions with the space bar | **Settings > Text Prediction > Quick prediction insert** |
+| Back up or restore your settings | **Settings > Miscellaneous** |
+
+## Reporting problems
+
+Open an issue on [benboard's issue page](https://github.com/benstream/benboard/issues) with your phone model, your Android version, and what happened. Please don't report benboard problems to FUTO.
+
+## Building from source
+
 ```
-git clone --recursive https://github.com/benstream/android-keyboard.git
-```
-If you forgot to specify recursive clone, use this to fetch submodules:
-```
-git submodule update --init --recursive
-```
-The swipe models are stored with Git LFS. If they are still 132-byte pointer files, fetch them with:
-```
+git clone --recursive https://github.com/benstream/benboard.git
+cd benboard
 git -C java/assets/futo-swipe lfs pull --include="*.pte"
-```
-You can then open the project in Android Studio and build it that way, or use gradle commands:
-```
 ./gradlew assembleSwiftkeyDebug
-./gradlew testSwiftkeyDebugUnitTest
 ```
-The GitHub Actions workflow runs both and uploads the APK as the `benboard` artifact. The build needs JDK 21, Android SDK platform 37.1, build-tools 37.0.0, NDK 28.2.13676358, and CMake 3.22.1.
 
-## APK signing
+[Building benboard](docs/building.md) lists the tools you need and covers tests, signing, and releases.
 
-This fork's APK is **not** signed with FUTO's official signing key. It is signed with the debug keystore already present in the upstream repository (`java/shared.keystore`), so Android treats it as a separate app from the official FUTO Keyboard. FUTO's official signing key fingerprints apply only to official FUTO builds and are not reproduced here; verify official builds through FUTO's own channels.
+## Credits and license
 
-## Layouts
+benboard is a modified copy of [FUTO Keyboard](https://github.com/futo-org/android-keyboard), Copyright FUTO Holdings, Inc., used under the [FUTO Source First License 1.1-kb](LICENSE.md). The license lets you use benboard for any purpose, and modify or share it for free and non-commercially. FUTO's copyright and license notices are intact, and so is its payment screen, which pays FUTO.
 
-The SwiftKey layout lives in `java/assets/swiftkey/` in this repository, outside the `java/assets/layouts` submodule. FUTO's layouts are in the [layouts repo](https://github.com/futo-org/futo-keyboard-layouts); the layouts and themes submodules are unchanged.
+FUTO Keyboard is itself based on [LatinIME](https://android.googlesource.com/platform/packages/inputmethods/LatinIME), the Android Open Source Project's keyboard. The [NOTICE](NOTICE) for that code is included here, and the app's Credits screen lists FUTO's contributors.
 
-## Maven repository
+Swipe typing is powered by FUTO Swipe technology. The FUTO Swipe model weights are Copyright FUTO Holdings, Inc. and are licensed under the [FUTO Model Weights License 1.0](https://huggingface.co/futo-org/futo-swipe/blob/main/LICENSE.md).
 
-FUTO's maven repository is used for a few customized dependencies and libraries. The source code for each one is available on FUTO's [Forgejo](https://code.futo.org/keyboard/-/packages).
+"FUTO" and "SwiftKey" are used here only to say what benboard is based on and what it looks like.

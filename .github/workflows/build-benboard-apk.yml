@@ -112,11 +112,32 @@ jobs:
           print("ARM APK contains full-size swipe models and arm64 libswipe_jni.so")
           PY
 
+      - name: Audit built resources for FUTO
+        run: |
+          AAPT2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | tail -n 1)
+          "$AAPT2" dump resources dist/benboard.apk > dist/resources.txt
+          {
+            echo "== aapt2 dump resources hits =="
+            grep -in 'futo' dist/resources.txt || true
+            echo "== APK entry names containing futo =="
+            unzip -l dist/benboard.apk | grep -i 'futo' || true
+          } > dist/futo-resource-hits.txt
+          cat dist/futo-resource-hits.txt
+
       - name: Upload benboard APK
         uses: actions/upload-artifact@v4
         with:
           name: benboard
           path: dist/benboard.apk
+          if-no-files-found: error
+
+      - name: Upload resource audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: benboard-resource-audit
+          path: |
+            dist/futo-resource-hits.txt
+            dist/resources.txt
           if-no-files-found: error
 
       - name: Write summary
@@ -258,3 +279,223 @@ jobs:
           echo "### benboard x86_64 swipe tests" >> "$GITHUB_STEP_SUMMARY"
           echo "Swipe outcome: ${{ steps.swipe.outcome }}" >> "$GITHUB_STEP_SUMMARY"
           echo "Download the **benboard-swipe-x86_64** artifact for the PNGs and logcat." >> "$GITHUB_STEP_SUMMARY"
+
+  release-check:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Fetch swipe models
+        run: git -C java/assets/futo-swipe lfs pull --include="*.pte"
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Android SDK packages
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-37.1" "build-tools;37.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+
+      - name: Install emulator packages
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platform-tools" "emulator" "system-images;android-30;google_apis;x86_64"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build debug x86_64 APK (shared debug key)
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: "1.0-benboard-${{ github.run_number }}"
+          BRANCH_NAME: ${{ github.ref_name }}
+          BENBOARD_ABI: x86_64
+        run: |
+          ./gradlew assembleSwiftkeyDebug --stacktrace
+          mkdir -p dist
+          APK=$(ls build/outputs/apk/swiftkey/debug/*.apk | head -n 1)
+          cp "$APK" dist/benboard-debug-x86_64.apk
+
+      - name: Generate temporary release key for CI
+        run: |
+          set -euo pipefail
+          PASS=$(openssl rand -hex 24)
+          printf '%s\n%s\n' "$PASS" "$PASS" | keytool -genkeypair \
+            -keystore "$RUNNER_TEMP/ci-release.jks" \
+            -alias ci \
+            -keyalg RSA -keysize 2048 -validity 1 \
+            -dname "CN=benboard CI temporary key" > /dev/null 2>&1
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=ci\nkeyPassword=%s\n' \
+            "$RUNNER_TEMP/ci-release.jks" "$PASS" "$PASS" > "$RUNNER_TEMP/keystore.properties"
+          chmod 600 "$RUNNER_TEMP/ci-release.jks" "$RUNNER_TEMP/keystore.properties"
+          echo "BENBOARD_KEYSTORE_PROPERTIES=$RUNNER_TEMP/keystore.properties" >> "$GITHUB_ENV"
+
+      - name: Build release x86_64 APK (temporary key) and run release unit tests
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: "1.0-benboard-${{ github.run_number }}"
+          BRANCH_NAME: ${{ github.ref_name }}
+          BENBOARD_ABI: x86_64
+        run: |
+          ./gradlew testSwiftkeyDebugUnitTest assembleSwiftkeyRelease --stacktrace
+          mkdir -p dist
+          APK=$(ls build/outputs/apk/swiftkey/release/*.apk | head -n 1)
+          cp "$APK" dist/benboard-release-x86_64.apk
+
+      - name: Build ARM release APK (temporary key)
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: "1.0-benboard-${{ github.run_number }}"
+          BRANCH_NAME: ${{ github.ref_name }}
+        run: |
+          ./gradlew assembleSwiftkeyRelease --stacktrace
+          mkdir -p dist
+          APK=$(ls build/outputs/apk/swiftkey/release/*.apk | head -n 1)
+          cp "$APK" dist/benboard-release-arm64.apk
+
+      - name: Verify release APK signing and manifest
+        run: |
+          set -euo pipefail
+          APK="dist/benboard-release-x86_64.apk"
+          APKSIGNER="$ANDROID_HOME/build-tools/37.0.0/apksigner"
+          AAPT2="$ANDROID_HOME/build-tools/37.0.0/aapt2"
+          "$APKSIGNER" verify --print-certs "$APK" | tee apksigner.txt
+          CERT=$("$APKSIGNER" verify --print-certs "$APK" | awk -F': ' '/certificate SHA-256 digest/ {print $NF; exit}' | tr -d ':' | tr 'A-F' 'a-f')
+          STOREPASS=android keytool -list -v -keystore java/shared.keystore -storepass:env STOREPASS > shared-keystore.txt 2>&1
+          DEBUG_CERT=$(awk -F': ' '/SHA256:/ {print $2; exit}' shared-keystore.txt | tr -d ':' | tr 'A-F' 'a-f')
+          echo "release cert: $CERT"
+          echo "shared debug cert: $DEBUG_CERT"
+          [ -n "$CERT" ] && [ "$CERT" != "$DEBUG_CERT" ]
+          "$AAPT2" dump badging "$APK" > badging.txt
+          if grep -q "application-debuggable" badging.txt; then echo "release APK is debuggable" >&2; exit 1; fi
+          if grep -q "android.permission.INTERNET" badging.txt; then echo "release APK requests INTERNET" >&2; exit 1; fi
+          echo "release APK checks passed"
+
+      - name: Verify release APK swipe assets
+        run: |
+          python3 - <<'PY'
+          import zipfile
+
+          expected = {
+              "assets/futo-swipe/honorable_sturgeon/model_fp32.pte": 2649856,
+              "assets/futo-swipe/magic_macaw/model_fp32.pte": 1247468,
+              "assets/futo-swipe/chosen_planarian/context_lm.pte": 6247616,
+          }
+          with zipfile.ZipFile("dist/benboard-release-x86_64.apk") as apk:
+              names = set(apk.namelist())
+              for path, size in expected.items():
+                  info = apk.getinfo(path)
+                  if info.file_size != size:
+                      raise SystemExit(f"{path} is {info.file_size} bytes, expected {size}")
+              if "lib/x86_64/libswipe_jni.so" not in names:
+                  raise SystemExit("lib/x86_64/libswipe_jni.so missing from release x86_64 APK")
+          print("release x86_64 APK contains full-size swipe models and libswipe_jni.so")
+          PY
+
+      - name: Verify ARM release APK
+        run: |
+          set -euo pipefail
+          APK="dist/benboard-release-arm64.apk"
+          AAPT2="$ANDROID_HOME/build-tools/37.0.0/aapt2"
+          "$AAPT2" dump badging "$APK" > badging-arm64.txt
+          if grep -q "application-debuggable" badging-arm64.txt; then echo "ARM release APK is debuggable" >&2; exit 1; fi
+          if grep -q "android.permission.INTERNET" badging-arm64.txt; then echo "ARM release APK requests INTERNET" >&2; exit 1; fi
+          python3 - <<'PY'
+          import zipfile
+
+          expected = {
+              "assets/futo-swipe/honorable_sturgeon/model_fp32.pte": 2649856,
+              "assets/futo-swipe/magic_macaw/model_fp32.pte": 1247468,
+              "assets/futo-swipe/chosen_planarian/context_lm.pte": 6247616,
+          }
+          with zipfile.ZipFile("dist/benboard-release-arm64.apk") as apk:
+              names = set(apk.namelist())
+              for path, size in expected.items():
+                  info = apk.getinfo(path)
+                  if info.file_size != size:
+                      raise SystemExit(f"{path} is {info.file_size} bytes, expected {size}")
+              for lib in (
+                  "lib/arm64-v8a/libswipe_jni.so",
+                  "lib/arm64-v8a/libjni_latinime.so",
+                  "lib/arm64-v8a/libjni_latinime_fast.so",
+              ):
+                  if lib not in names:
+                      raise SystemExit(f"{lib} missing from ARM release APK")
+          print("ARM release APK checks passed: not debuggable, no INTERNET, full-size swipe models, libswipe_jni.so and both jni_latinime libraries")
+          PY
+
+      - name: Capture release screenshots on emulator
+        env:
+          BENBOARD_APK: dist/benboard-release-x86_64.apk
+          BENBOARD_APK_LABEL: release
+          BENBOARD_SKIP_STATE_CHECKS: "1"
+        run: bash .github/scripts/capture-benboard-screenshots.sh
+
+      - name: Run release swipe tests on x86_64 emulator
+        env:
+          BENBOARD_APK: dist/benboard-release-x86_64.apk
+          BENBOARD_APK_LABEL: release
+          BENBOARD_OUT: screenshots-swipe
+          BENBOARD_SWIPE_MODE: x86_64
+          BENBOARD_SKIP_STATE_CHECKS: "1"
+        run: bash .github/scripts/capture-benboard-screenshots.sh
+
+      - name: Test backup and restore across the key change
+        env:
+          BENBOARD_DEBUG_APK: dist/benboard-debug-x86_64.apk
+          BENBOARD_RELEASE_APK: dist/benboard-release-x86_64.apk
+        run: bash .github/scripts/test-benboard-backup.sh
+
+      - name: Test crash dialog and keyboard recovery
+        env:
+          BENBOARD_RELEASE_APK: dist/benboard-release-x86_64.apk
+        run: bash .github/scripts/test-benboard-crash-dialog.sh
+
+      - name: Upload crash dialog test output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crash-dialog-test
+          path: crash-test/
+          if-no-files-found: warn
+
+      - name: Upload release screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-screenshots
+          path: screenshots/
+          if-no-files-found: warn
+
+      - name: Upload release swipe screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-swipe-screenshots
+          path: screenshots-swipe/
+          if-no-files-found: warn
+
+      - name: Upload backup test output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backup-test
+          path: backup-test/
+          if-no-files-found: warn
+
+      - name: Remove temporary signing files
+        if: always()
+        run: rm -f "$RUNNER_TEMP/ci-release.jks" "$RUNNER_TEMP/keystore.properties"

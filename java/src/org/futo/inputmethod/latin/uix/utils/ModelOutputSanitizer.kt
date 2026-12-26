@@ -28,8 +28,11 @@ object ModelOutputSanitizer {
         return this.isNotEmpty() && this.first().isWhitespace()
     }
 
-    private val englishIRegex = Regex("^I\\s.*")
+    private val englishIRegex = Regex("^I([\\s'’].*)?$", RegexOption.DOT_MATCHES_ALL)
     private val beforeEndsPunctRegex = Regex(".*[.:?!]$")
+
+    /** "I" on its own, or at the start as in "I think" and "I'm". */
+    internal fun startsWithEnglishI(text: String): Boolean = englishIRegex.matches(text)
 
     @JvmStatic
     fun sanitize(result: String, textContext: TextContext?): String {
@@ -68,7 +71,7 @@ object ModelOutputSanitizer {
         val isAcronym = trimmed.length >= 2 &&
                 trimmed[0].isUpperCase() &&
                 trimmed[1].isUpperCase()
-        val isEnglishI = locale.language == "en" && ((trimmed.length == 1 && trimmed.first() == 'I') || englishIRegex.matches(trimmed))
+        val isEnglishI = locale.language == "en" && startsWithEnglishI(trimmed)
         val needsLowercase = !beforeTrimmed.isEmpty() && !beforeEndsPunctRegex.matches(beforeTrimmed) && !isAcronym && !isEnglishI
         if (needsLowercase) {
             trimmed = trimmed.replaceFirstChar { it.lowercase(locale) }

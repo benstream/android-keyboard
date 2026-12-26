@@ -18,10 +18,12 @@ import org.futo.inputmethod.engine.general.ActionInputTransactionIME
 import org.futo.inputmethod.engine.general.GeneralIME
 import org.futo.inputmethod.engine.general.ChineseIME
 import org.futo.inputmethod.engine.general.JapaneseIME
+import org.futo.inputmethod.engine.general.LiveInput
+import org.futo.inputmethod.engine.general.LiveInputIME
+import org.futo.inputmethod.latin.InputConnectionUtil
 import org.futo.inputmethod.latin.LatinIME
 import org.futo.inputmethod.latin.settings.Settings
 import org.futo.inputmethod.latin.settings.SettingsValues
-import org.futo.inputmethod.latin.uix.ActionInputTransaction
 import org.futo.inputmethod.latin.uix.SettingsKey
 import org.futo.inputmethod.latin.uix.actions.throwIfDebug
 import org.futo.inputmethod.latin.uix.dataStore
@@ -80,11 +82,29 @@ class IMEManager(
             new.isGestureHandlingAvailable())
     }
 
+    /** Set while something else writes text and the user can go on typing. */
+    var liveInput: LiveInput? = null
+
+    val isInInput: Boolean get() = inInput
+
     fun getActiveIME(
         settingsValues: SettingsValues,
     ): IMEInterface {
-        currentActionInputTransactionIME?.let { return it }
+        val ime = getCurrentIME(settingsValues)
+        val input = liveInput ?: return ime
+        return LiveInputIME(
+            ime, input,
+            typing = { getTypingIME(settings.current) },
+            current = { getCurrentIME(settings.current) }
+        )
+    }
 
+    fun isActive(ime: IMEInterface): Boolean = getCurrentIME(settings.current) == ime
+
+    private fun getCurrentIME(settingsValues: SettingsValues): IMEInterface =
+        currentActionInputTransactionIME ?: getTypingIME(settingsValues)
+
+    private fun getTypingIME(settingsValues: SettingsValues): IMEInterface {
         val kind = getActiveIMEKind(settingsValues)
 
         if(
@@ -129,14 +149,16 @@ class IMEManager(
 
     private var inInput = false
     fun onStartInput() {
-        val ime = getActiveIME(settings.current)
+        liveInput?.onInputRestarted()
+        val ime = getCurrentIME(settings.current)
         inInput = true
         startIme(ime)
         prevSelection = null
     }
 
     fun onFinishInput() {
-        val ime = getActiveIME(settings.current)
+        liveInput?.onInputFinished()
+        val ime = getCurrentIME(settings.current)
         inInput = false
         ime.onFinishInput()
 
@@ -170,7 +192,7 @@ class IMEManager(
     }
 
     private var currentActionInputTransactionIME: ActionInputTransactionIME? = null
-    fun createInputTransaction(): ActionInputTransaction {
+    fun createInputTransaction(live: Boolean = false): ActionInputTransactionIME {
         if(currentActionInputTransactionIME != null) {
             throwIfDebug(IllegalStateException("Cannot create an input transaction while one is already active."))
             endInputTransaction(currentActionInputTransactionIME!!)
@@ -179,8 +201,8 @@ class IMEManager(
             throwIfDebug(IllegalStateException("Cannot create an input transaction while outside of input."))
         }
 
-        val existingIme = getActiveIME(settings.current)
-        val ime = ActionInputTransactionIME(helper)
+        val existingIme = getCurrentIME(settings.current)
+        val ime = ActionInputTransactionIME(helper, live)
         currentActionInputTransactionIME = ime
 
         var selectionUpdated = false
@@ -236,10 +258,23 @@ class IMEManager(
             inputTransactionIME.ensureFinished()
 
             if (inInput) {
-                val existingIme = getActiveIME(settings.current)
+                if (inputTransactionIME.live) refreshPrevSelection()
+                val existingIme = getCurrentIME(settings.current)
                 startIme(existingIme)
+                if (inputTransactionIME.live) {
+                    helper.keyboardSwitcher.requestUpdatingShiftState(existingIme.getCurrentAutoCapsState())
+                    refreshSuggestionsIfNeeded()
+                }
             }
         }
+    }
+
+    /** The next key can come before the report about the text that was just written. */
+    private fun refreshPrevSelection() {
+        val ic = helper.getCurrentInputConnection() ?: return
+        val (start, end) = InputConnectionUtil.extractSelection(ic)
+        if (start < 0 || end < 0) return
+        prevSelection = Selection(start, end, start, end, -1, -1, currHash())
     }
 
     data class Selection(
@@ -264,13 +299,18 @@ class IMEManager(
             it.first.cancel()
 
             val s = it.second
-            getActiveIME(settings.current).onUpdateSelection(
-                s.oldSelStart, s.oldSelEnd,
-                s.newSelStart, s.newSelEnd,
-                s.composingSpanStart, s.composingSpanEnd
-            )
+            pendingUpdateSelection = null
+            deliverSelection(s)
         }
-        pendingUpdateSelection = null
+    }
+
+    private fun deliverSelection(s: Selection) {
+        getCurrentIME(settings.current).onUpdateSelection(
+            s.oldSelStart, s.oldSelEnd,
+            s.newSelStart, s.newSelEnd,
+            s.composingSpanStart, s.composingSpanEnd
+        )
+        liveInput?.onSelectionChanged(s.newSelStart, s.newSelEnd)
     }
 
     fun onUpdateSelection(
@@ -287,12 +327,8 @@ class IMEManager(
             delay(20L)
             withContext(Dispatchers.Main) {
                 prevSelection = sel
-                getActiveIME(settings.current).onUpdateSelection(
-                    oldSelStart, oldSelEnd,
-                    newSelStart, newSelEnd,
-                    composingSpanStart, composingSpanEnd
-                )
                 pendingUpdateSelection = null
+                deliverSelection(sel)
             }
         } to sel
     }

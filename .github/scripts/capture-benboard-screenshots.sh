@@ -8,6 +8,7 @@ if [ -z "$SDK_ROOT" ]; then
 fi
 
 ADB="$SDK_ROOT/platform-tools/adb"
+export ADB
 EMULATOR="$SDK_ROOT/emulator/emulator"
 SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
 AVDMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/avdmanager"
@@ -18,7 +19,13 @@ ACTIVITY="$PACKAGE/org.futo.inputmethod.latin.uix.TextEditPopupActivity"
 
 OUT="${BENBOARD_OUT:-screenshots}"
 MODE="${BENBOARD_SWIPE_MODE:-arm}"
+RELEASE_VARIANT=0
+if [ "${BENBOARD_APK_LABEL:-}" = "release" ]; then
+  RELEASE_VARIANT=1
+fi
 mkdir -p "$OUT"
+SKIP_STATE_CHECKS="${BENBOARD_SKIP_STATE_CHECKS:-0}"
+UI=".github/scripts/ui_helper.py"
 
 export ANDROID_USER_HOME="$HOME/.android"
 export ANDROID_AVD_HOME="$HOME/.android/avd"
@@ -163,23 +170,60 @@ sleep 3
   echo "default_input_method: $("$ADB" shell settings get secure default_input_method | tr -d '\r')"
 } > "$OUT/device-info.txt"
 
-try_apk() {
-  local apk="$1"
-  local label="$2"
-  echo "Trying $label APK: $apk"
-  "$ADB" uninstall "$PACKAGE" >/dev/null 2>&1 || true
-  if ! "$ADB" install -r "$apk" > "$OUT/install-$label.log" 2>&1; then
-    echo "Install failed for $label" >&2
-    cat "$OUT/install-$label.log" >&2
+tap_text() {
+  local text="$1" timeout="${2:-20}" coords
+  if ! coords=$(python3 "$UI" wait_text "$text" "$timeout"); then
+    echo "UI text not found: $text" >&2
     return 1
   fi
-  "$ADB" shell ime enable "$IME_ID" >/dev/null 2>&1 || true
-  "$ADB" shell ime set "$IME_ID" >/dev/null 2>&1 || true
+  "$ADB" shell input tap $coords
+  sleep 1
+}
+
+scroll_tap() {
+  local text="$1" coords
+  for i in $(seq 1 8); do
+    if coords=$(python3 "$UI" wait_text "$text" 2); then
+      "$ADB" shell input tap $coords
+      sleep 1
+      return 0
+    fi
+    "$ADB" shell input swipe 720 2400 720 900 300
+    sleep 1
+  done
+  echo "UI text not found after scrolling: $text" >&2
+  return 1
+}
+
+scroll_top() {
+  for i in 1 2 3 4; do
+    "$ADB" shell input swipe 720 1000 720 2600 200
+    sleep 0.3
+  done
+}
+
+enable_ime() {
+  for i in $(seq 1 30); do
+    if "$ADB" shell ime list -a -s 2>/dev/null | tr -d '\r' | grep -qx "$IME_ID"; then
+      break
+    fi
+    sleep 1
+  done
+  for i in $(seq 1 10); do
+    "$ADB" shell ime enable "$IME_ID" >/dev/null 2>&1 || true
+    "$ADB" shell ime set "$IME_ID" >/dev/null 2>&1 || true
+    if "$ADB" shell settings get secure default_input_method 2>/dev/null | tr -d '\r' | grep -qx "$IME_ID"; then
+      break
+    fi
+    sleep 1
+  done
   "$ADB" shell settings put secure enabled_input_methods "$IME_ID" >/dev/null 2>&1 || true
   "$ADB" shell settings put secure default_input_method "$IME_ID" >/dev/null 2>&1 || true
   "$ADB" shell settings put secure show_ime_with_hard_keyboard 1 >/dev/null 2>&1 || true
-  "$ADB" logcat -c >/dev/null 2>&1 || true
-  "$ADB" shell am start -W -n "$ACTIVITY" > "$OUT/start-$label.log" 2>&1 || true
+}
+
+wait_keyboard_visible() {
+  local label="$1"
   for i in $(seq 1 30); do
     IME_DUMP=$("$ADB" shell dumpsys input_method 2>/dev/null || true)
     if echo "$IME_DUMP" | grep -Eq 'mInputShown=true|mIsInputViewShown=true'; then
@@ -191,6 +235,33 @@ try_apk() {
     fi
     sleep 1
   done
+  return 1
+}
+
+try_apk() {
+  local apk="$1"
+  local label="$2"
+  echo "Trying $label APK: $apk"
+  "$ADB" uninstall "$PACKAGE" >/dev/null 2>&1 || true
+  if ! "$ADB" install -r "$apk" > "$OUT/install-$label.log" 2>&1; then
+    echo "Install failed for $label" >&2
+    cat "$OUT/install-$label.log" >&2
+    return 1
+  fi
+  enable_ime
+  "$ADB" logcat -c >/dev/null 2>&1 || true
+  "$ADB" shell am start -W -n "$ACTIVITY" > "$OUT/start-$label.log" 2>&1 || true
+  if wait_keyboard_visible "$label"; then
+    return 0
+  fi
+  echo "Keyboard did not become visible for $label, retrying" >&2
+  enable_ime
+  "$ADB" shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
+  sleep 1
+  "$ADB" shell am start -W -n "$ACTIVITY" > "$OUT/start-$label.log" 2>&1 || true
+  if wait_keyboard_visible "$label"; then
+    return 0
+  fi
   echo "Keyboard did not become visible for $label" >&2
   "$ADB" shell dumpsys input_method > "$OUT/input-method-$label.txt" 2>&1 || true
   "$ADB" logcat -d -v threadtime > "$OUT/logcat-$label.txt" 2>&1 || true
@@ -259,20 +330,87 @@ check_keyboard_visible() {
     exit 1
   fi
 }
+log_line_count() {
+  "$ADB" logcat -d -v threadtime 2>/dev/null | wc -l | tr -d ' \r'
+}
+log_since() {
+  local start="$1"
+  "$ADB" logcat -d -v threadtime 2>/dev/null | tail -n +$((start + 1))
+}
 quick_slide() {
   local label="$1"
   local x1="$2"
   local y1="$3"
   local x2="$4"
   local y2="$5"
+  local duration="${6:-120}"
   mark_step "$label"
-  "$ADB" shell input swipe "$x1" "$y1" "$x2" "$y2" 120
+  "$ADB" shell input swipe "$x1" "$y1" "$x2" "$y2" "$duration"
   sleep 1
   check_alive "$label"
 }
 quick_slide_visible() {
-  quick_slide "$@"
-  check_keyboard_visible "$1"
+  local label="$1"
+  local text_check="${6:-1}"
+  local start_lines
+  start_lines=$(log_line_count)
+  local before_text=""
+  if [ "$RELEASE_VARIANT" = "1" ]; then
+    before_text=$(read_text_box)
+  fi
+  quick_slide "$1" "$2" "$3" "$4" "$5"
+  check_keyboard_visible "$label"
+  local step_log
+  step_log=$(log_since "$start_lines")
+  if grep -q 'Pilfer' <<< "$step_log"; then
+    echo "System gesture stole $label" >&2
+    save_failure "$label"
+    exit 1
+  fi
+  if [ "$RELEASE_VARIANT" = "1" ]; then
+    "$ADB" exec-out screencap -p > "$OUT/$label.png"
+    if [ "$text_check" = "1" ]; then
+      local after_text
+      after_text=$(read_text_box)
+      if [ "$after_text" = "$before_text" ]; then
+        echo "Text box did not change after $label: [$after_text]" >&2
+        save_failure "$label"
+        exit 1
+      fi
+    fi
+    return
+  fi
+  if ! grep -q 'KeyboardState: onPressKey' <<< "$step_log"; then
+    echo "No KeyboardState: onPressKey after $label" >&2
+    save_failure "$label"
+    exit 1
+  fi
+}
+tap_and_require_log() {
+  local label="$1"
+  local x="$2"
+  local y="$3"
+  local pattern="$4"
+  local start_lines
+  start_lines=$(log_line_count)
+  "$ADB" shell input tap "$x" "$y"
+  sleep 1
+  local tap_log
+  tap_log=$(log_since "$start_lines")
+  if grep -q 'Pilfer' <<< "$tap_log"; then
+    echo "System gesture stole $label" >&2
+    save_failure "$label"
+    exit 1
+  fi
+  if [ "$RELEASE_VARIANT" = "1" ]; then
+    "$ADB" exec-out screencap -p > "$OUT/$label.png"
+    return
+  fi
+  if ! grep -q "$pattern" <<< "$tap_log"; then
+    echo "Expected $pattern after $label" >&2
+    save_failure "$label"
+    exit 1
+  fi
 }
 
 APK="${BENBOARD_APK:-dist/benboard.apk}"
@@ -282,6 +420,10 @@ if [ "$MODE" = "x86_64" ]; then
     exit 1
   fi
 elif ! try_apk "$APK" arm64; then
+  if [ -n "${BENBOARD_APK:-}" ]; then
+    echo "Provided APK failed on emulator: $APK" >&2
+    exit 1
+  fi
   echo "arm64 APK failed on emulator; building x86_64 fallback APK"
   "$ADB" logcat -d -v threadtime > "$OUT/logcat-arm64-failure.txt" 2>&1 || true
   yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
@@ -323,6 +465,14 @@ mark_step "05-shift-on"
 sleep 1
 mark_step "06-caps-lock"
 "$ADB" exec-out screencap -p > "$OUT/06-caps-lock.png"
+
+# Slow taps, well past the double-tap time, step through off, Shift, and Caps Lock.
+for step in 06a-slow-tap-off 06b-slow-tap-shift 06c-slow-tap-caps-lock; do
+  "$ADB" shell input tap "$SHIFT_X" "$SHIFT_Y"
+  sleep 1.5
+  mark_step "$step"
+  "$ADB" exec-out screencap -p > "$OUT/$step.png"
+done
 
 "$ADB" shell input tap "$KEY_123_X" "$BOTTOM_Y"
 sleep 1
@@ -458,21 +608,19 @@ if [ -z "$AFTER_WORD" ] || [ "$AFTER_WORD" = "$BEFORE_WORD" ] || ! printf '%s' "
 fi
 
 quick_slide_visible "16-number-quick-slide" 648 2353 500 2522
-quick_slide_visible "17-space-quick-slide" 774 3028 600 3028
-quick_slide_visible "18-backspace-quick-slide" 1280 2859 1200 2859
-quick_slide_visible "19-enter-quick-slide" 1280 3028 1200 2900
+quick_slide_visible "17-space-quick-slide" 774 3028 600 3028 notext
+quick_slide_visible "18-backspace-quick-slide" 1280 2859 1200 2859 notext
+quick_slide_visible "19-enter-quick-slide" 1280 2970 1000 2900 notext
 
-"$ADB" shell input tap "$KEY_123_X" "$BOTTOM_Y"
-sleep 1
-quick_slide_visible "20-symbols-page1-quick-slide" 216 2691 100 2859
-"$ADB" shell input tap "$SYMBOLS_PAGE2_X" "$SYMBOLS_ROW2_Y"
-sleep 1
-quick_slide_visible "21-symbols-page2-quick-slide" 140 2522 200 2691
+tap_and_require_log "symbols-page-1-open" "$KEY_123_X" "$BOTTOM_Y" 'kind=Symbols, page=Base'
+quick_slide_visible "20-symbols-page1-quick-slide" 216 2691 100 2859 notext
+tap_and_require_log "symbols-page-2-open" "$SYMBOLS_PAGE2_X" "$SYMBOLS_ROW2_Y" 'kind=Symbols, page=ManuallyShifted'
+quick_slide_visible "21-symbols-page2-quick-slide" 140 2522 200 2691 notext
 "$ADB" shell input tap "$ABC_X" "$SYMBOLS_BOTTOM_Y"
 sleep 1
 
-quick_slide_visible "22-emoji-quick-slide" 216 3028 350 2900
-quick_slide_visible "23-123-quick-slide" 140 3028 200 2900
+quick_slide_visible "22-emoji-quick-slide" 216 2970 500 2900 notext
+quick_slide_visible "23-123-quick-slide" 140 2970 500 2900 notext
 fi
 
 if [ "$MODE" = "arm" ]; then
@@ -490,7 +638,7 @@ fi
 "$ADB" exec-out screencap -p > "$OUT/15-comma-quick-slide.png"
 
 clear_text_box
-quick_slide "15b-comma-drift" 360 3028 450 3028
+quick_slide "15b-comma-drift" 360 3028 450 3028 60
 check_keyboard_visible "comma-drift"
 COMMA_DRIFT_TEXT=$(read_text_box)
 COMMA_DRIFT_TEXT=${COMMA_DRIFT_TEXT% }
@@ -500,6 +648,194 @@ if [ "$COMMA_DRIFT_TEXT" != "," ]; then
   exit 1
 fi
 
+fi
+
+if [ "$MODE" = "arm" ]; then
+"$ADB" shell am start -W -n "$PACKAGE/org.futo.inputmethod.latin.uix.settings.SettingsActivity" > "$OUT/start-settings.log" 2>&1 || true
+sleep 2
+mark_step "13-settings"
+"$ADB" exec-out screencap -p > "$OUT/13-settings.png"
+
+if [ "$RELEASE_VARIANT" = "0" ]; then
+  "$ADB" exec-out screencap -p > "$OUT/13a-update-notice.png"
+  "$ADB" shell input swipe 720 2400 720 1400 300
+  sleep 1
+  "$ADB" exec-out screencap -p > "$OUT/13b-settings-home.png"
+  scroll_top
+
+  if scroll_tap "Payment" 10; then
+    sleep 1
+    "$ADB" exec-out screencap -p > "$OUT/16-payment.png"
+    "$ADB" shell input keyevent KEYCODE_BACK
+    sleep 1
+  fi
+
+  scroll_top
+  if scroll_tap "Voice Input" 10; then
+    sleep 1
+    "$ADB" exec-out screencap -p > "$OUT/17-voice-settings.png"
+    "$ADB" shell input keyevent KEYCODE_BACK
+    sleep 1
+  fi
+
+  scroll_top
+  if scroll_tap "Credits" 10; then
+    sleep 1
+    "$ADB" exec-out screencap -p > "$OUT/18-credits-top.png"
+    for i in 1 2 3 4 5 6 7 8; do
+      "$ADB" shell input swipe 720 2400 720 900 200
+      sleep 0.4
+    done
+    "$ADB" exec-out screencap -p > "$OUT/18b-credits-more.png"
+    for i in $(seq 1 60); do
+      if python3 "$UI" has_text "benboard on GitHub" 1; then
+        break
+      fi
+      "$ADB" shell input swipe 720 2400 720 900 200
+      sleep 0.4
+    done
+    "$ADB" exec-out screencap -p > "$OUT/18c-credits-bottom.png"
+    "$ADB" shell input keyevent KEYCODE_BACK
+    sleep 1
+  fi
+
+  scroll_top
+  if scroll_tap "Help & Feedback" 10; then
+    sleep 1
+    "$ADB" exec-out screencap -p > "$OUT/19-help.png"
+    "$ADB" shell input keyevent KEYCODE_BACK
+    sleep 1
+  fi
+
+  scroll_top
+fi
+
+# Turn off "Auto-stop on silence" so the voice window stays open long enough
+# to be captured on the silent emulator.
+if tap_text "Voice Input" 10; then
+  if scroll_tap "Auto-stop on silence" 10; then
+    STATE=$(python3 "$UI" checked "Auto-stop on silence" 5 || true)
+    echo "auto-stop on silence after tap: $STATE"
+    if [ "$STATE" = "true" ]; then
+      tap_text "Auto-stop on silence" 5 || true
+      STATE=$(python3 "$UI" checked "Auto-stop on silence" 5 || true)
+      echo "auto-stop on silence after second tap: $STATE"
+    fi
+  fi
+  "$ADB" shell input keyevent KEYCODE_BACK
+  sleep 1
+fi
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+
+"$ADB" shell pm grant "$PACKAGE" android.permission.RECORD_AUDIO >/dev/null 2>&1 || true
+"$ADB" shell am start -W --activity-clear-top -n "$ACTIVITY" > "$OUT/start-voice.log" 2>&1 || true
+for i in $(seq 1 30); do
+  IME_DUMP=$("$ADB" shell dumpsys input_method 2>/dev/null || true)
+  if echo "$IME_DUMP" | grep -Eq 'mInputShown=true|mIsInputViewShown=true' && echo "$IME_DUMP" | grep -q "$PACKAGE"; then
+    break
+  fi
+  sleep 1
+done
+sleep 1
+check_keyboard_visible "voice-window-before-hold"
+VOICE_PID=$("$ADB" shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r')
+if [ -z "$VOICE_PID" ]; then
+  echo "benboard process not running before voice hold" >&2
+  save_failure "voice-window"
+  exit 1
+fi
+"$ADB" shell input swipe 360 3028 360 3028 900
+sleep 2
+APPOPS=$("$ADB" shell cmd appops get "$PACKAGE" RECORD_AUDIO 2>/dev/null | tr -d '\r')
+if ! printf '%s' "$APPOPS" | grep -q 'running'; then
+  echo "Voice input did not start (RECORD_AUDIO appop: $APPOPS)" >&2
+  save_failure "voice-window"
+  exit 1
+fi
+"$ADB" exec-out screencap -p > "$OUT/14-voice-window.png"
+mark_step "14-voice-window"
+"$ADB" shell input tap 720 2705
+sleep 10
+VOICE_PID_AFTER=$("$ADB" shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r')
+if [ -z "$VOICE_PID_AFTER" ] || [ "$VOICE_PID_AFTER" != "$VOICE_PID" ]; then
+  echo "benboard process changed or died during voice input: before=$VOICE_PID now=$VOICE_PID_AFTER" >&2
+  save_failure "voice-window"
+  exit 1
+fi
+VOICE_FATAL=$("$ADB" logcat -d -v threadtime --pid="$VOICE_PID" 2>/dev/null | grep -E "FATAL EXCEPTION|Fatal signal|UnsatisfiedLinkError" || true)
+if [ -n "$VOICE_FATAL" ]; then
+  echo "benboard fatal log during voice input:" >&2
+  echo "$VOICE_FATAL" >&2
+  save_failure "voice-window"
+  exit 1
+fi
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 0.5
+fi
+
+if [ "$RELEASE_VARIANT" = "0" ]; then
+  "$ADB" shell ime disable "$IME_ID" >/dev/null 2>&1 || true
+  "$ADB" shell settings put secure enabled_input_methods "" >/dev/null 2>&1 || true
+  "$ADB" shell am start -S -W -n "$PACKAGE/org.futo.inputmethod.latin.uix.settings.SettingsActivity" > "$OUT/start-setup.log" 2>&1 || true
+  sleep 2
+  if python3 "$UI" has_text "Open Input Method Settings" 10; then
+    "$ADB" exec-out screencap -p > "$OUT/20-setup.png"
+    mark_step "20-setup"
+  else
+    echo "setup screen not shown" >&2
+    save_failure "setup"
+  fi
+  "$ADB" shell ime enable "$IME_ID" >/dev/null 2>&1 || true
+  "$ADB" shell ime set "$IME_ID" >/dev/null 2>&1 || true
+  "$ADB" shell settings put secure enabled_input_methods "$IME_ID" >/dev/null 2>&1 || true
+  "$ADB" shell settings put secure default_input_method "$IME_ID" >/dev/null 2>&1 || true
+  "$ADB" shell input keyevent KEYCODE_HOME
+  sleep 1
+  "$ADB" shell input swipe 720 3000 720 800 300
+  sleep 2
+  "$ADB" exec-out screencap -p > "$OUT/21-launcher.png"
+  "$ADB" shell am start -W -a android.settings.INPUT_METHOD_SETTINGS > "$OUT/start-ime-settings.log" 2>&1 || true
+  sleep 2
+  "$ADB" exec-out screencap -p > "$OUT/23-keyboard-entry.png"
+  "$ADB" shell input keyevent KEYCODE_HOME
+  sleep 1
+  ICON_DATA="data:image/png;base64,$(base64 < "$(dirname "$0")/benboard_notification_icon.png" | tr -d '\n')"
+  "$ADB" shell "cmd notification post -i '$ICON_DATA' -t 'benboard' benboard-logo-test 'Notification icon check'" > "$OUT/notification-post.log" 2>&1 || true
+  sleep 1
+  "$ADB" shell cmd statusbar expand-notifications
+  sleep 2
+  "$ADB" exec-out screencap -p > "$OUT/22-notification.png"
+  "$ADB" shell cmd statusbar collapse
+  "$ADB" shell am start -W -n "$PACKAGE/org.futo.inputmethod.latin.uix.settings.SettingsActivity" > "$OUT/start-settings-light.log" 2>&1 || true
+  sleep 2
+  if scroll_tap "Theme" 10; then
+    sleep 1
+    if scroll_tap "Light Mode" 10; then
+      sleep 1
+      "$ADB" shell input keyevent KEYCODE_BACK
+      sleep 1
+      scroll_top
+      "$ADB" exec-out screencap -p > "$OUT/24-settings-light.png"
+      if scroll_tap "Credits" 10; then
+        sleep 1
+        "$ADB" exec-out screencap -p > "$OUT/25-credits-light.png"
+        "$ADB" shell input keyevent KEYCODE_BACK
+        sleep 1
+      fi
+      scroll_top
+      if scroll_tap "Theme" 10; then
+        sleep 1
+        if scroll_tap "SwiftKey Dark" 10; then
+          sleep 1
+          "$ADB" shell input keyevent KEYCODE_BACK
+          sleep 1
+          scroll_top
+          "$ADB" exec-out screencap -p > "$OUT/26-settings-dark.png"
+        fi
+      fi
+    fi
+  fi
 fi
 
 mark_step "END"
@@ -523,6 +859,9 @@ state_between() {
   ' "$OUT/logcat.txt"
 }
 require_state() {
+  if [ "$SKIP_STATE_CHECKS" = "1" ]; then
+    return 0
+  fi
   local start="$1"
   local end="$2"
   local pattern="$3"
@@ -537,7 +876,13 @@ require_state() {
 require_state "03-first-open-auto-shift" "04-shift-off" "page=Base"
 require_state "04-shift-off" "05-shift-on" "page=ManuallyShifted"
 require_state "05-shift-on" "06-caps-lock" "code=capslock"
-require_state "06-caps-lock" "07-symbols-page-1" "kind=Symbols, page=Base"
+require_state "06-caps-lock" "06a-slow-tap-off" "onPressKey: code=shift .*page=ShiftLocked"
+require_state "06-caps-lock" "06a-slow-tap-off" "onReleaseKey: code=shift .*page=Base"
+require_state "06a-slow-tap-off" "06b-slow-tap-shift" "onPressKey: code=shift .*page=Base"
+require_state "06a-slow-tap-off" "06b-slow-tap-shift" "onReleaseKey: code=shift .*page=ManuallyShifted"
+require_state "06b-slow-tap-shift" "06c-slow-tap-caps-lock" "onPressKey: code=shift .*page=ManuallyShifted"
+require_state "06b-slow-tap-shift" "06c-slow-tap-caps-lock" "onReleaseKey: code=shift .*page=ShiftLocked"
+require_state "06c-slow-tap-caps-lock" "07-symbols-page-1" "kind=Symbols, page=Base"
 require_state "07-symbols-page-1" "08-symbols-page-2" "kind=Symbols, page=ManuallyShifted"
 require_state "08-symbols-page-2" "09-period-held" "kind=Alphabet0"
 
@@ -557,7 +902,10 @@ check_different 01-first-open-immediate.png 02-first-open-5s.png
 check_different 03-first-open-auto-shift.png 04-shift-off.png
 check_different 04-shift-off.png 05-shift-on.png
 check_different 05-shift-on.png 06-caps-lock.png
-check_different 06-caps-lock.png 07-symbols-page-1.png
+check_different 06-caps-lock.png 06a-slow-tap-off.png
+check_different 06a-slow-tap-off.png 06b-slow-tap-shift.png
+check_different 06b-slow-tap-shift.png 06c-slow-tap-caps-lock.png
+check_different 06c-slow-tap-caps-lock.png 07-symbols-page-1.png
 check_different 07-symbols-page-1.png 08-symbols-page-2.png
 check_different 08-symbols-page-2.png 09-period-held.png
 fi
