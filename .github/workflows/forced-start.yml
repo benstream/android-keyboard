@@ -112,14 +112,14 @@ jobs:
       matrix:
         include:
           - variant: old
-            on: 6
-            off: 4
+            enabled: 6
+            disabled: 4
           - variant: rc01
-            on: 6
-            off: 4
+            enabled: 6
+            disabled: 4
           - variant: fix
-            on: 20
-            off: 10
+            enabled: 20
+            disabled: 10
     name: starts ${{ matrix.variant }}
     steps:
       - name: Checkout test harness
@@ -143,8 +143,8 @@ jobs:
           BENBOARD_SHARD: 1
           BENBOARD_TARGET: 1
           BENBOARD_VARIANT: ${{ matrix.variant }}
-          BENBOARD_ON_STARTS: ${{ matrix.on }}
-          BENBOARD_OFF_STARTS: ${{ matrix.off }}
+          BENBOARD_ON_STARTS: ${{ matrix.enabled }}
+          BENBOARD_OFF_STARTS: ${{ matrix.disabled }}
           BENBOARD_APK: dist/app.apk
           BENBOARD_MAPPING: dist/mapping-release.txt
         run: bash .github/scripts/test-forced-start.sh
