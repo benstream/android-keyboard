@@ -17,8 +17,8 @@ jobs:
         include:
           - variant: old
             ref: 8a6e96c77915bf0f118ed8f81d725ba4f83ef3c1
-          - variant: fix
-            ref: 59a80d412fd7a3c0b7b74839f7f70d76e105b030
+          - variant: fix2
+            ref: b039af0bddbc00d10b9b09a93714ae9b4c2c2b50
     name: build ${{ matrix.variant }}
     steps:
       - name: Checkout test
@@ -83,10 +83,12 @@ jobs:
           }
           git -C app rev-parse HEAD | tee apks/app-sha.txt
           build app
-          python3 harness/.github/keyboard-start/plant-slow-read.py app
-          git -C app diff --stat
-          build slow
-          git -C app checkout -- java/src
+          if [ "$VARIANT" = "fix2" ]; then
+            python3 harness/.github/keyboard-start/plant-slow-read.py app
+            git -C app diff --stat
+            build slow
+            git -C app checkout -- java/src
+          fi
           if [ "$VARIANT" = "old" ]; then
             for kind in hang blank; do
               python3 harness/.github/keyboard-start/canary.py app "$kind"
@@ -107,47 +109,10 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/ci-release.jks" "$RUNNER_TEMP/keystore.properties"
 
-  forced:
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 75
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [old, fix]
-    name: forced ${{ matrix.variant }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
-      - uses: actions/download-artifact@v4
-        with:
-          name: apks-${{ matrix.variant }}
-          path: apks
-      - name: Install emulator packages
-        run: |
-          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          yes | "$SDKMANAGER" --licenses > /dev/null || true
-          "$SDKMANAGER" "platform-tools" "emulator" "system-images;android-30;google_apis;x86_64"
-      - name: Start the keyboard
-        env:
-          MODE: forced
-          SHARD: 1
-          CYCLES: 5
-          APKS: slow-${{ matrix.variant }}:apks/slow.apk
-          BOX_APK: apks/box.apk
-        run: python3 .github/keyboard-start/run.py
-      - name: Upload results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: forced-${{ matrix.variant }}
-          path: keyboard-start/
-
   canary:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
@@ -163,7 +128,7 @@ jobs:
           "$SDKMANAGER" "platform-tools" "emulator" "system-images;android-30;google_apis;x86_64"
       - name: Start the keyboard
         env:
-          CYCLES: 2
+          MODE: canary
           EXPECT: stuck
           APKS: canary-hang:apks/canary-hang.apk,canary-blank:apks/canary-blank.apk
           BOX_APK: apks/box.apk
@@ -175,16 +140,46 @@ jobs:
           name: keyboard-start-canary
           path: keyboard-start/
 
-  starts:
+  forced:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks-fix2
+          path: apks
+      - name: Install emulator packages
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platform-tools" "emulator" "system-images;android-30;google_apis;x86_64"
+      - name: Start the keyboard
+        env:
+          MODE: forced
+          APKS: slow-fix2:apks/slow.apk
+          BOX_APK: apks/box.apk
+        run: python3 .github/keyboard-start/run.py
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: forced-fix2
+          path: keyboard-start/
+
+  overlap:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        variant: [old, fix]
+        variant: [old, fix2]
         shard: [1, 2, 3]
-    name: starts ${{ matrix.variant }} ${{ matrix.shard }}
+    name: overlap ${{ matrix.variant }} ${{ matrix.shard }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -200,8 +195,9 @@ jobs:
           "$SDKMANAGER" "platform-tools" "emulator" "system-images;android-30;google_apis;x86_64"
       - name: Start the keyboard
         env:
+          MODE: overlap
+          EXPECT: any
           SHARD: ${{ matrix.shard }}
-          CYCLES: 35
           APKS: ${{ matrix.variant }}:apks/app.apk
           BOX_APK: apks/box.apk
         run: python3 .github/keyboard-start/run.py
@@ -209,5 +205,5 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: keyboard-start-${{ matrix.variant }}-${{ matrix.shard }}
+          name: overlap-${{ matrix.variant }}-${{ matrix.shard }}
           path: keyboard-start/
