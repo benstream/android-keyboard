@@ -21,10 +21,11 @@ The first public release. It contains everything from test versions 1 to 4 below
 
 ### Fixed
 
-- Swipe typing no longer crashes.
+- Swipe typing no longer crashes. benboard's earlier test builds were missing the real swipe models.
 - A quick slide from the period or comma key no longer starts swipe typing. Sliding left from the period types `!`, and sliding from the comma types a comma.
-- Dictation no longer repeats words after a key press, or capitalizes words in the middle of a sentence after a pause.
-- Log messages no longer include typed words, key codes, or touch positions.
+- Dictation is much less likely to repeat words after a key press.
+- Dictation no longer capitalizes words in the middle of a sentence after a pause.
+- The app's normal log messages no longer include typed words, key codes, or touch positions.
 
 ### Known issue
 
@@ -93,7 +94,7 @@ Sizes and positions adjusted to match SwiftKey on a 1440 × 3120 screen.
 - Added the SwiftKey Dark theme, now the default: `#141414` background, `#232323` keys, white letters and icons, `#777777` key symbols, and `#949494` secondary text.
 - Added SwiftKey-style pop-ups for letters, numbers, and the period key. Shift and Enter keep FUTO's pop-ups.
 - Added separate Shift icons for off, on, and Caps Lock.
-- Changed the defaults for new installs: number row on, long-press symbols on, accented characters off, arrow keys off, key pop-ups on, and a 167 ms long press. The long-press setting now accepts 25 to 1200 ms.
+- Changed the defaults for new installs: number row on, long-press symbols on, accented characters off, arrow keys off, key pop-ups on, and a 167 ms long press instead of 300 ms. The long-press slider now moves smoothly instead of in fixed steps.
 - Removed the suggestion separators and the pinned microphone button. The middle prediction is always emphasized.
 - Gave the app its own name and application ID, `io.github.benstream.benboard`, so it installs alongside FUTO Keyboard. It's built for arm64-v8a only, and FUTO's update check is off.
 - Added a GitHub Actions workflow that builds the APK.
