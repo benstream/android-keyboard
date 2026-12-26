@@ -76,6 +76,14 @@ class AudioWindowCutter(
         return loudest >= maxOf(MIN_SPEECH_RMS, background(recentFrames) * 2)
     }
 
+    /** How much of the audio from [start] to [end] is louder than the pauses in it. */
+    fun speechSamples(recentFrames: List<AudioFrame>, start: Long, end: Long): Long {
+        val window = recentFrames.filter { it.startSample >= start && it.endSample <= end }
+        if (window.isEmpty()) return 0L
+        val quietLevel = quietLevel(window, recentFrames) ?: return 0L
+        return window.filter { it.rms >= quietLevel }.sumOf { it.endSample - it.startSample }
+    }
+
     /** Whether there is speech right before and right after [sample], so that a word may be cut in two there. */
     fun isInSpeech(frames: List<AudioFrame>, sample: Long): Boolean {
         if (frames.isEmpty()) return false

@@ -73,6 +73,13 @@ class LiveTextJoinerTest {
     }
 
     @Test
+    fun lockedShownWordsStayWhenTheNextWindowIsHeard() {
+        val locked = joiner.lockShown(afterPasses("alpha bravo"))
+        assertEquals(LiveTextState(lockedText = "alpha bravo", coveredSample = 100L), locked)
+        assertEquals("alpha bravo charlie", joiner.onPass(locked, "charlie", 200L).shownText)
+    }
+
+    @Test
     fun newWindowAppendsToLockedText() {
         val locked = joiner.onLock(afterPasses("alpha bravo"), "alpha bravo", 100L)
         assertEquals(

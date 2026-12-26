@@ -129,6 +129,15 @@ class AudioWindowCutterTest {
     }
 
     @Test
+    fun pausesDoNotCountAsSpeech() {
+        val frames = framesOf(silence(5), part(10, 0.1f), silence(6), part(4, 0.1f))
+        assertEquals(14 * frame, cutter.speechSamples(frames, 0L, 25 * frame))
+        assertEquals(6 * frame, cutter.speechSamples(frames, 9 * frame, 21 * frame))
+        assertEquals(0L, cutter.speechSamples(frames, 15 * frame, 21 * frame))
+        assertEquals(0L, cutter.speechSamples(frames, 25 * frame, 25 * frame))
+    }
+
+    @Test
     fun aWordCanOnlyBeCutInTwoInsideSpeech() {
         val frames = framesOf(silence(5), part(5, 0.1f), silence(5))
         assertEquals(listOf(6, 7, 8, 9), (0..15).filter { cutter.isInSpeech(frames, it * frame) })

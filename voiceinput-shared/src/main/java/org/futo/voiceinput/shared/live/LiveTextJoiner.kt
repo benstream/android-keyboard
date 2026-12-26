@@ -37,6 +37,10 @@ class LiveTextJoiner {
         )
     }
 
+    /** Locks the words shown. The next window then has to start at [LiveTextState.coveredSample]. */
+    fun lockShown(state: LiveTextState) =
+        LiveTextState(lockedText = state.shownText, coveredSample = state.coveredSample)
+
     /** The text of the last pass, over the audio after the locked text. */
     fun finish(state: LiveTextState, passText: String): String =
         (listOf(state.lockedText) + continueText(state.lockedText, splitWords(passText)))

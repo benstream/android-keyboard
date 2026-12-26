@@ -11,9 +11,11 @@ import org.futo.voiceinput.shared.ggml.InferenceCancelledException
 import org.futo.voiceinput.shared.ggml.InferencePass
 import org.futo.voiceinput.shared.live.AudioWindowCutter
 import org.futo.voiceinput.shared.live.CutDecision
+import org.futo.voiceinput.shared.live.HeardWords
 import org.futo.voiceinput.shared.live.LiveAudioBuffer
 import org.futo.voiceinput.shared.live.LiveTextJoiner
 import org.futo.voiceinput.shared.live.LiveTextState
+import org.futo.voiceinput.shared.live.losesWords
 import org.futo.voiceinput.shared.whisper.isBlankResult
 
 enum class PassKind {
@@ -40,6 +42,10 @@ fun interface WhisperPassRunner {
  * small models. Otherwise it only goes over the audio after the last locked window, because its time
  * grows with the length of the recording. It also does that after a long pause, because Whisper can
  * invent words in silence.
+ *
+ * Whisper can also return a short invented phrase for a whole sentence. A result that loses most of
+ * the words shown is not trusted: a preview is skipped, and before a window is locked the same audio is
+ * recognised once more. If that loses them too, the words shown are kept.
  */
 class WhisperSpeechSession(
     scope: CoroutineScope,
@@ -153,13 +159,21 @@ class WhisperSpeechSession(
             val passText = runPass(windowStart, passEnd, kind) ?: return
             val newText = if (kind == PassKind.Lock) {
                 lockPassMs += now() - passStart
-                lockedSamples += passEnd - windowStart
-                windowStart = passEnd
+                val checkedText = if (losesShownWords(passText, passEnd)) {
+                    runPass(windowStart, passEnd, kind, isSecondTry = true) ?: return
+                } else {
+                    passText
+                }
+                val keepShown = text.windowWords.isNotEmpty() &&
+                        (checkedText.isEmpty() || losesShownWords(checkedText, passEnd))
+                val newStart = if (keepShown) text.coveredSample else passEnd
+                lockedSamples += newStart - windowStart
+                windowStart = newStart
                 lastPassEnd = null
-                joiner.onLock(text, passText, passEnd)
+                if (keepShown) joiner.lockShown(text) else joiner.onLock(text, checkedText, passEnd)
             } else {
                 lastPassEnd = passEnd
-                joiner.onPass(text, passText, passEnd)
+                if (losesShownWords(passText, passEnd)) text else joiner.onPass(text, passText, passEnd)
             }
             if (newText != text && newText.shownText.isNotEmpty()) publish(newText)
             text = newText
@@ -173,7 +187,9 @@ class WhisperSpeechSession(
     private suspend fun runLastPass(): String {
         if (lockedSamples > 0L && !hadLongPause && isWholePassQuick()) {
             val whole = runPass(0L, audio.size, PassKind.Last, wholePassLimitMs)
-            if (!whole.isNullOrEmpty()) return whole
+            if (!whole.isNullOrEmpty() && !losesWords(heard(text.shownText, 0L, text.coveredSample), heard(whole, 0L, audio.size))) {
+                return whole
+            }
         }
 
         val isSilent = if (lockedSamples > 0L) {
@@ -181,9 +197,23 @@ class WhisperSpeechSession(
         } else {
             audio.framesFrom(windowStart).none { it.rms >= SILENT_RMS }
         }
-        val tail = if (isSilent) null else runPass(windowStart, audio.size, PassKind.Last)
-        if (tail.isNullOrEmpty()) return text.shownText
+        var tail = if (isSilent) null else runPass(windowStart, audio.size, PassKind.Last)
+        if (tail != null && losesShownWords(tail, audio.size)) {
+            tail = runPass(windowStart, audio.size, PassKind.Last, isSecondTry = true)
+        }
+        if (tail.isNullOrEmpty() || losesShownWords(tail, audio.size)) return text.shownText
         return joiner.finish(text, tail)
+    }
+
+    /** [passText] is the result for the window up to [passEnd]. */
+    private fun losesShownWords(passText: String, passEnd: Long): Boolean = text.windowWords.isNotEmpty() && losesWords(
+        shown = heard(text.windowWords.joinToString(" "), windowStart, text.coveredSample),
+        new = heard(passText, windowStart, passEnd)
+    )
+
+    private fun heard(words: String, start: Long, end: Long): HeardWords {
+        val frames = audio.framesFrom(minOf(start, end - BACKGROUND_SAMPLES))
+        return HeardWords(words, cutter.speechSamples(frames, start, end) / SAMPLES_PER_SECOND)
     }
 
     private fun isWholePassQuick(): Boolean {
@@ -193,10 +223,11 @@ class WhisperSpeechSession(
 
     /**
      * Returns null if a live pass was cancelled, the pass took longer than [limitMs], or the session
-     * ended before the pass could start.
+     * ended before the pass could start. A second try decodes as a preview does, because the same
+     * decoding would give the same result again.
      */
     private suspend fun runPass(
-        start: Long, end: Long, kind: PassKind, limitMs: Long? = null
+        start: Long, end: Long, kind: PassKind, limitMs: Long? = null, isSecondTry: Boolean = false
     ): String? = coroutineScope {
         val pass = InferencePass()
         synchronized(lock) {
@@ -212,7 +243,7 @@ class WhisperSpeechSession(
         try {
             // Whisper returns nothing for a second of audio or less, so short audio gets silence added.
             val samples = audio.copy(start, end).let { it.copyOf(maxOf(it.size, MIN_WINDOW_SAMPLES)) }
-            val text = runner.run(samples, kind, pass).trim()
+            val text = runner.run(samples, if (isSecondTry) PassKind.Preview else kind, pass).trim()
             if (isBlankResult(text)) "" else text
         } catch (e: InferenceCancelledException) {
             if (kind == PassKind.Last && limitMs == null) throw e
@@ -224,6 +255,7 @@ class WhisperSpeechSession(
     }
 
     private companion object {
+        const val SAMPLES_PER_SECOND = 16000.0
         const val MIN_WINDOW_SAMPLES = 24000
         const val MIN_NEW_SAMPLES = 12000
         const val BACKGROUND_SAMPLES = 16000 * 30
